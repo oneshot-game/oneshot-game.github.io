@@ -73,7 +73,7 @@
       <h1>ワンパンアリーナ</h1>
       <p>弾1発で即死。先に5本取ったら勝ち。<br>
       ダッシュ（空中は方向入力で8方向・2ストック）・二段ジャンプ・壁張り付き／壁蹴り・スライディングジャンプ・急降下キャンセルで飛び回れ。<br>
-      空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。<br>
+      空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。ダッシュ中に逆方向へ入力すると、勢いを保って反転するダッシュ切り返しができる（1回のダッシュで1回まで）。<br>
       弾が近づいた瞬間にカウンター（約3秒に1回・ジャスト判定：持続0.25秒・半径56px）を押すと、返した弾が上下2発に分かれて飛ぶ。早押しでは返らない。アーマーはなく、弾1発で即死。下へ落ちても、上へ飛びすぎても場外で1本取られる（天井は高めで、高く飛ぶと画面が引いて赤い破線の上限ラインが見える）。弾は壁に当たると消える。弾速は試合が進むほど速くなる。</p>
       <p style="margin-top:6px">スマホ：左スティック移動（上にはじくとジャンプ、空中でもう一度で二段。空中で横にはじき直すとタップストレイフ）／右ボタン（縦持ちでも横画面表示になります）　PC：A・D移動（空中で逆方向をタップでタップストレイフ） W/Spaceジャンプ S下 Shiftダッシュ J撃つ Kカウンター</p>
       <div id="learnInfo">CPU学習 Lv1</div>
@@ -1461,6 +1461,7 @@ function makeFighter(x,color,dark,name,isCPU){
     dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,standPlatform:null,recoilT:0,
     momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeCount:0,strafeSpeed:0,
     strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,
+    dashReverseWindowT:0,dashReversed:false,dashReverseCount:0,
     prev:{},anim:Math.random()*10,jumpCount:0,wallJumpCount:0,
     ai:{t:0,tx:0,ty:0,act:{},jumpT:0,bandT:0,bandY:440,
       strafeT:0,strafeDir:0,strafePhase:0,topDashCd:0,topDashPulse:0}};
@@ -1470,8 +1471,8 @@ let p2=makeFighter(660,'#ff4fa3','#96204f','CPU',true);
 
 function resetPositions(){
   const sp1=currentMap.spawn[0],sp2=currentMap.spawn[1];
-  Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0});
-  Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0});
+  Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
+  Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
   bullets=[];particles=[];fightAge=0;
 }
 function startMatch(){
@@ -1515,6 +1516,7 @@ const PRACTICE_TURRET={x:892,y:248,interval:2.6,speed:440};
 function practiceSnapshot(){
   return {jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,
     strafeCount:p1.strafeCount,counterCount:p1.counterCount,
+    dashReverseCount:p1.dashReverseCount||0,
     dashStock:p1.dashStock,slideT:p1.slideT,fastFall:p1.fastFall,
     crouch:p1.crouch,wallSliding:!!p1.wallSliding,ground:p1.ground,
     shootCd:p1.shootCd};
@@ -1528,6 +1530,8 @@ function detectPracticeTechnique(){
   const a=practicePrev;
   if(p1.counterCount>a.counterCount)
     setPracticeTech('ジャストカウンター','弾が近づいた瞬間にカウンター（成功で2発に分かれる）');
+  else if((p1.dashReverseCount||0)>(a.dashReverseCount||0))
+    setPracticeTech('ダッシュ切り返し','ダッシュ中に逆方向へ入力（1回のダッシュで1回まで）');
   else if(p1.strafeCount>a.strafeCount)
     setPracticeTech('タップストレイフ','空中の勢いの間に移動を切り替える');
   else if(p1.wallJumpCount>a.wallJumpCount)
@@ -1557,6 +1561,7 @@ function respawnPracticeFighter(f){
   Object.assign(f,{x:sp.x,y:sp.y,prevX:sp.x,prevY:sp.y,vx:0,vy:0,
     face:f===p1?1:-1,alive:true,jumps:0,slideT:0,crouch:false,fastFall:false,
     momentumT:0,strafeT:0,dashStock:2,dashRegenT:0,counterCd:0,counterT:0,
+    dashReverseWindowT:0,dashReversed:false,
     counterBufT:0,shootCd:f===p1?0:999,practiceInvulnT:0.8});
 }
 function startPractice(){
@@ -1988,6 +1993,22 @@ function cpuInput(f,foe,dt){
     }
   }
   inp.x=ai.act.move||0;
+  // ダッシュ切り返し: ダッシュ中に壁へ突っ込みそう／相手が後ろにいる時は
+  // 逆方向へ入力して反転する（tapStrafeが高い個体ほどよく使う）
+  ai.reverseCd=Math.max(0,(ai.reverseCd||0)-dt);
+  // 判断はダッシュ開始直後に1回だけ（毎フレーム抽選するとほぼ確実に
+  // 切り返してしまい、読み合いにならないため）
+  if((f.dashReverseWindowT||0)>0.30&&!f.dashReversed&&Math.abs(f.vx)>350&&ai.reverseCd<=0){
+    const wallAhead=(f.vx>0&&f.x+f.w>WALL_R-170)||(f.vx<0&&f.x<WALL_L+170);
+    const foeBehind=Math.abs(dx)>90&&Math.sign(dx)!==Math.sign(f.vx);
+    ai.reversePlan=(wallAhead||foeBehind)&&
+      rand()<0.30+0.45*((par.tapStrafe===undefined)?0.5:par.tapStrafe);
+    ai.reverseCd=0.55;
+  }
+  if(ai.reversePlan&&(f.dashReverseWindowT||0)>0&&(f.dashReverseWindowT||0)<=0.30&&
+     !f.dashReversed&&Math.abs(f.vx)>350){
+    inp.x=-Math.sign(f.vx);ai.reversePlan=false;ai.strafeT=0;
+  }
   if(dy<-40)inp.y=-1; else if(dy>60)inp.y=1;
   // ジャンプは短いパルス入力にする（押しっぱなしだと二段ジャンプが入らないため）
   if(ai.act.jump&&!ai.jumpPulsed){ ai.jumpT=0.10;ai.jumpPulsed=true; }
@@ -2174,6 +2195,7 @@ function updateFighter(f,foe,inp,dt){
   f.momentumT=Math.max(0,(f.momentumT||0)-dt);
   f.strafeT=Math.max(0,(f.strafeT||0)-dt);
   f.strafeCd=Math.max(0,(f.strafeCd||0)-dt);
+  f.dashReverseWindowT=Math.max(0,(f.dashReverseWindowT||0)-dt);
   // ダッシュは2ストック制。時間で回復し、着地・壁蹴りでも1つ戻る。
   if(f.dashStock<2){
     f.dashRegenT-=dt;
@@ -2205,6 +2227,25 @@ function updateFighter(f,foe,inp,dt){
     // 短く先行入力として保持する（入力を離したら消える）。
     if(tapEdge&&!f.ground){ f.strafeBufT=0.16;f.strafeBufSign=moveSign;f.strafeBufY=inp.y; }
     if(moveSign===0||(f.strafeBufSign&&moveSign!==f.strafeBufSign))f.strafeBufT=0;
+    // ダッシュ切り返し: ダッシュ開始から0.38秒以内に逆方向へ強く入力すると、
+    // 横の勢いをほぼ保ったまま反転する（地上・空中どちらでも、1回の
+    // ダッシュで1回まで）。タップストレイフが「勢いの向きを曲げる」技なのに
+    // 対し、こちらはダッシュそのものを反転させる技。切り返した直後は
+    // 短いクールダウンで同じ入力がタップストレイフと二重に発動しないようにし、
+    // その後のタップではタップストレイフでさらに曲げられる。
+    // 狙って出す入力: ダッシュ方向と逆へスティックをはじく／逆方向キーをタップ。
+    if(tapEdge&&moveSign!==0&&(f.dashReverseWindowT||0)>0&&!f.dashReversed&&
+       f.slideT<=0&&Math.sign(f.vx)===-moveSign&&Math.abs(f.vx)>300){
+      const keep=Math.max(Math.abs(f.vx)*0.92,520);
+      f.vx=moveSign*keep;f.face=moveSign;
+      f.dashReversed=true;f.dashReverseCount=(f.dashReverseCount||0)+1;
+      f.momentumT=Math.max(f.momentumT,0.55);
+      f.strafeCd=Math.max(f.strafeCd,0.18);f.strafeBufT=0;
+      burst(f.x+f.w/2,f.y+f.h/2,'#ffe259',14,230);
+      burst(f.x+f.w/2,f.y+f.h/2,'#8df5ff',10,180);
+      playSfx('strafe',{speed:clamp(keep/800,0,1)});
+      if(!simMode&&mode==='player'&&!f.isCPU)learn.actions.strafe++;
+    }
     const tapSign=(f.strafeBufT>0&&moveSign===f.strafeBufSign)?f.strafeBufSign:0;
     const tapY=tapSign?f.strafeBufY:inp.y;
     const desiredAng=moveSign?Math.atan2(
@@ -2301,12 +2342,14 @@ function updateFighter(f,foe,inp,dt){
       f.vy=dy===0?Math.min(f.vy,-40):dy*700;
       if(dx!==0)f.face=Math.sign(dx);
       f.dashT=0.17;f.fastFall=false;
+      f.dashReverseWindowT=0.38;f.dashReversed=false; // ダッシュ切り返し受付
       f.momentumT=0.75;f.strafeChain=0; // タップストレイフ受付
       burst(f.x+f.w/2,f.y+f.h/2,f.color,12,190);
       playSfx('dash',{speed:clamp(Math.hypot(f.vx,f.vy)/700,0,1)});
     }else{
       const dir=dx!==0?dx:f.face;
       f.vx=dir*695*speedMul;f.dashT=0.16;f.face=dir;
+      f.dashReverseWindowT=0.38;f.dashReversed=false; // ダッシュ切り返し受付
       f.momentumT=Math.max(f.momentumT,0.40);f.strafeChain=0;
       burst(f.x+f.w/2,f.y+f.h/2,f.color,10,180);
       playSfx('dash',{speed:clamp(Math.hypot(f.vx,f.vy)/700,0,1)});
@@ -2857,6 +2900,7 @@ function drawHUD(){
       'スライディング：地上で下＋ダッシュ→ジャンプで勢い保持',
       '急降下：空中で下（ダッシュ／二段でキャンセル）',
       'タップストレイフ：勢いの間に移動を切り替える',
+      'ダッシュ切り返し：ダッシュ中に逆方向へ入力',
       'ジャストカウンター：弾が近づいた瞬間にカウンター',
     ];
     ctx.fillStyle='rgba(5,8,25,.55)';
@@ -3034,6 +3078,7 @@ function simulateMatch(genomeA,genomeB,seed,targetScore){
   const result={a:p1.score,b:p2.score,rounds:p1.score+p2.score,
     seconds:steps/60,timeouts,roundTimes,jumpsA:p1.jumpCount,jumpsB:p2.jumpCount,
     strafesA:p1.strafeCount,strafesB:p2.strafeCount,
+    dashReversalsA:p1.dashReverseCount||0,dashReversalsB:p2.dashReverseCount||0,
     shots:simShotStats.shots,maxBulletSpeed:Math.round(simShotStats.maxSpeed),
     avgBulletSpeed:simShotStats.shots?Math.round(simShotStats.speedSum/simShotStats.shots):0,
     grazes:simShotStats.grazes,causes:simShotStats.causes,roundDetails:simRoundStats,
@@ -3377,8 +3422,8 @@ window.OneHitArena={
   debugSet:(idx,patch)=>{ const f=idx===1?p2:p1; Object.assign(f,patch||{}); return true; },
   debugSetFightAge:(v)=>{ fightAge=v; return fightAge; },
   state:()=>({mode,roundState,winner:winner?winner.name:null,
-    p1:{name:p1.name,score:p1.score,x:p1.x,y:p1.y,vx:p1.vx,vy:p1.vy,alive:p1.alive,jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,dashStock:p1.dashStock,crouch:p1.crouch,slideT:p1.slideT,ground:p1.ground,fastFall:p1.fastFall,momentumT:p1.momentumT,strafeT:p1.strafeT,strafeCount:p1.strafeCount,counterCd:p1.counterCd,counterT:p1.counterT,counterCount:p1.counterCount,jumpBuf:+p1.jumpBuf.toFixed(2),dashBuf:+p1.dashBuf.toFixed(2),shootBuf:+p1.shootBuf.toFixed(2),strafeBufT:+p1.strafeBufT.toFixed(2)},
-    p2:{name:p2.name,score:p2.score,x:p2.x,y:p2.y,vx:p2.vx,vy:p2.vy,alive:p2.alive,jumpCount:p2.jumpCount,wallJumpCount:p2.wallJumpCount,dashStock:p2.dashStock,crouch:p2.crouch,slideT:p2.slideT,ground:p2.ground,fastFall:p2.fastFall,momentumT:p2.momentumT,strafeT:p2.strafeT,strafeCount:p2.strafeCount,counterCd:p2.counterCd,counterT:p2.counterT,counterCount:p2.counterCount,jumpBuf:+p2.jumpBuf.toFixed(2),dashBuf:+p2.dashBuf.toFixed(2),shootBuf:+p2.shootBuf.toFixed(2),strafeBufT:+p2.strafeBufT.toFixed(2)},
+    p1:{name:p1.name,score:p1.score,x:p1.x,y:p1.y,vx:p1.vx,vy:p1.vy,alive:p1.alive,jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,dashStock:p1.dashStock,crouch:p1.crouch,slideT:p1.slideT,ground:p1.ground,fastFall:p1.fastFall,momentumT:p1.momentumT,strafeT:p1.strafeT,strafeCount:p1.strafeCount,dashReverseCount:p1.dashReverseCount||0,dashReverseWindowT:+(p1.dashReverseWindowT||0).toFixed(2),counterCd:p1.counterCd,counterT:p1.counterT,counterCount:p1.counterCount,jumpBuf:+p1.jumpBuf.toFixed(2),dashBuf:+p1.dashBuf.toFixed(2),shootBuf:+p1.shootBuf.toFixed(2),strafeBufT:+p1.strafeBufT.toFixed(2)},
+    p2:{name:p2.name,score:p2.score,x:p2.x,y:p2.y,vx:p2.vx,vy:p2.vy,alive:p2.alive,jumpCount:p2.jumpCount,wallJumpCount:p2.wallJumpCount,dashStock:p2.dashStock,crouch:p2.crouch,slideT:p2.slideT,ground:p2.ground,fastFall:p2.fastFall,momentumT:p2.momentumT,strafeT:p2.strafeT,strafeCount:p2.strafeCount,dashReverseCount:p2.dashReverseCount||0,dashReverseWindowT:+(p2.dashReverseWindowT||0).toFixed(2),counterCd:p2.counterCd,counterT:p2.counterT,counterCount:p2.counterCount,jumpBuf:+p2.jumpBuf.toFixed(2),dashBuf:+p2.dashBuf.toFixed(2),shootBuf:+p2.shootBuf.toFixed(2),strafeBufT:+p2.strafeBufT.toFixed(2)},
     bulletSpeed:currentBulletSpeed(),
     bullets:bullets.map(b=>({id:b.id,x:b.x,y:b.y,vx:b.vx,vy:b.vy,speed:b.speed||Math.hypot(b.vx,b.vy),age:b.age,grazed:b.grazed,harmlessTo:b.harmlessTo?b.harmlessTo.name:null,countered:!!b.countered})),
     hitbox:{bulletCoreRadius:BULLET_CORE_RADIUS,p1:fighterHitbox(p1),p2:fighterHitbox(p2)},
