@@ -14,15 +14,17 @@
   /* touch controls */
   /* タッチ操作は中心座標（%）で配置する。配置設定でドラッグ移動でき、
      回転表示でもゲーム座標のまま崩れない。サイズは画面に合わせて少し伸縮する。 */
-  .touch { position:absolute; z-index:5; transform:translate(-50%,-50%); touch-action:none; }
-  #stickBase { width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); border-radius:50%; background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.25); left:8.1%; top:85.6%; }
+  .touch { position:absolute; z-index:5; transform:translate(-50%,-50%); touch-action:none; opacity:.60; }
+  .touch:active { opacity:.95; }
+  #game.layoutEditing .touch { opacity:1; }
+  #stickBase { width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); border-radius:50%; background:rgba(255,255,255,.06); border:2px solid rgba(255,255,255,.22); left:6.5%; top:88.5%; }
   #stickKnob { width:43.3%; height:43.3%; border-radius:50%; background:rgba(255,255,255,.35); border:2px solid rgba(255,255,255,.5); position:absolute; left:28.3%; top:28.3%; pointer-events:none; }
   .btn { width:clamp(52px,6.67cqw,68px); height:clamp(52px,6.67cqw,68px); border-radius:50%; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.35); color:#fff; font-size:clamp(10px,1.25cqw,12px); font-weight:bold; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15; }
   .btn:active { background:rgba(255,255,255,.35); }
-  #btnShoot { left:94.1%; top:75%; width:clamp(62px,8.13cqw,82px); height:clamp(62px,8.13cqw,82px); background:rgba(255,80,80,.25); border-color:rgba(255,120,120,.7); font-size:clamp(11px,1.46cqw,14px); }
-  #btnJump { left:85.4%; top:90%; background:rgba(80,200,255,.20); border-color:rgba(120,220,255,.7); }
-  #btnDash { left:94.8%; top:59.6%; background:rgba(255,210,80,.20); border-color:rgba(255,220,120,.7); }
-  #btnBlock { left:85.4%; top:74.8%; background:rgba(140,255,160,.18); border-color:rgba(150,255,170,.7); }
+  #btnShoot { left:95.5%; top:80%; width:clamp(62px,8.13cqw,82px); height:clamp(62px,8.13cqw,82px); background:rgba(255,80,80,.25); border-color:rgba(255,120,120,.7); font-size:clamp(11px,1.46cqw,14px); }
+  #btnJump { left:86.5%; top:91.5%; background:rgba(80,200,255,.20); border-color:rgba(120,220,255,.7); }
+  #btnDash { left:96%; top:60%; background:rgba(255,210,80,.20); border-color:rgba(255,220,120,.7); }
+  #btnBlock { left:86%; top:76%; background:rgba(140,255,160,.18); border-color:rgba(150,255,170,.7); }
   /* ボタン配置設定: 編集中は実物のボタンをドラッグできる */
   #game.layoutEditing .touch { z-index:16; outline:2px dashed rgba(255,226,89,.9); outline-offset:3px; cursor:grab; }
   #game.layoutEditing .touch.dragging { outline-style:solid; background-color:rgba(255,226,89,.28); }
@@ -557,14 +559,16 @@ if(!['normal','learn','strongest'].includes(cpuDifficulty))cpuDifficulty='learn'
 // layout は各タッチ操作の中心座標（ゲーム画面に対する割合 0〜1）。
 // 回転表示でもゲーム座標のままなので配置が崩れない。
 const LAYOUT_CONTROLS=[
-  {id:'stickBase',key:'stick',label:'スティック',base:120,min:84,max:120},
-  {id:'btnShoot',key:'shoot',label:'撃つ',base:78,min:62,max:82},
-  {id:'btnJump',key:'jump',label:'ジャンプ',base:64,min:52,max:68},
-  {id:'btnDash',key:'dash',label:'ダッシュ',base:64,min:52,max:68},
-  {id:'btnBlock',key:'block',label:'カウンター',base:64,min:52,max:68}]; // keyは保存済み配置互換のため'block'のまま
+  {id:'stickBase',key:'stick',label:'スティック',base:110,min:80,max:112},
+  {id:'btnShoot',key:'shoot',label:'撃つ',base:72,min:58,max:76},
+  {id:'btnJump',key:'jump',label:'ジャンプ',base:58,min:48,max:62},
+  {id:'btnDash',key:'dash',label:'ダッシュ',base:58,min:48,max:62},
+  {id:'btnBlock',key:'block',label:'カウンター',base:58,min:48,max:62}]; // keyは保存済み配置互換のため'block'のまま
+// 初期位置は画面の端・角へ寄せ、指でキャラや弾が隠れにくくする。
+// 視点を広げた分ステージの周りに余白があるので、端の指と重なりにくい。
 const DEFAULT_LAYOUT={
-  stick:{x:0.081,y:0.856},shoot:{x:0.941,y:0.750},jump:{x:0.854,y:0.900},
-  dash:{x:0.948,y:0.596},block:{x:0.854,y:0.748}};
+  stick:{x:0.065,y:0.885},shoot:{x:0.955,y:0.800},jump:{x:0.865,y:0.915},
+  dash:{x:0.960,y:0.600},block:{x:0.860,y:0.760}};
 function sanitizeLayout(raw){
   const out={};
   for(const c of LAYOUT_CONTROLS){
@@ -584,6 +588,14 @@ applyMap(settings.mapId);
 if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と別設定
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
 settings.layout=sanitizeLayout(settings.layout);
+if((savedSettings.layoutVersion||0)<2){
+  const vis={};
+  for(const c of LAYOUT_CONTROLS)vis[c.key]=settings.layout[c.key].visible;
+  settings.layout=sanitizeLayout(null);
+  for(const c of LAYOUT_CONTROLS)settings.layout[c.key].visible=vis[c.key];
+  settings.layoutVersion=2;
+  storageSet(SETTINGS_KEY,settings);
+}
 // 表示／非表示は layout.<key>.visible が正。旧ジャンプボタン設定
 // (showJumpButton) しかない保存データはそちらを引き継ぎ、以降は
 // showJumpButton を layout.jump.visible の写しとして同期する。
@@ -1448,7 +1460,11 @@ function fighterHitbox(f,x,y){
 // 危険ゾーンが画面内に見える形を維持する。
 const CEILING_Y=-200;
 const TOP_BLAST_BOTTOM=CEILING_Y;
-let camTop=0,camScale=1,camLeft=0,camRight=W; // カメラの表示範囲（描画用）
+let camTop=-95,camScale=1,camLeft=0,camRight=W,camBottom=565; // カメラの表示範囲（描画用）
+// 通常時から視点を引いて、ステージの周り（上95・下25・左右約106px）に
+// 余白を作る。相手とステージ全体が見渡せ、指やボタンと重なりにくい。
+// 高く飛んだらさらに引いて天井の上限ラインが見える形は維持する。
+const CAMERA_BASE_TOP=-95,CAMERA_BASE_BOTTOM=565;
 let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
@@ -2698,9 +2714,9 @@ function roundRect(x,y,w,h,r){
 const stars=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H*0.75,r:Math.random()*1.8+0.4,tw:Math.random()*6}));
 let timeMs=0;
 function drawBG(){
-  const g=ctx.createLinearGradient(0,camTop,0,H);
+  const g=ctx.createLinearGradient(0,camTop,0,camBottom);
   g.addColorStop(0,'#16235c');g.addColorStop(0.55,'#27408f');g.addColorStop(1,'#3a2a72');
-  ctx.fillStyle=g;ctx.fillRect(camLeft,camTop,camRight-camLeft,H-camTop);
+  ctx.fillStyle=g;ctx.fillRect(camLeft,camTop,camRight-camLeft,camBottom-camTop);
   // moon
   ctx.fillStyle='#f6f0c8';ctx.beginPath();ctx.arc(848,78,34,0,7);ctx.fill();
   ctx.fillStyle='rgba(246,240,200,.18)';ctx.beginPath();ctx.arc(848,78,52,0,7);ctx.fill();
@@ -2729,9 +2745,9 @@ function drawBG(){
   for(const x of [0,W-26]){
     const wg=ctx.createLinearGradient(x,0,x+26,0);
     wg.addColorStop(0,'#2c3f7d');wg.addColorStop(1,'#16235c');
-    ctx.fillStyle=wg;ctx.fillRect(x,CEILING_Y-70,26,H-(CEILING_Y-70));
+    ctx.fillStyle=wg;ctx.fillRect(x,CEILING_Y-70,26,camBottom-(CEILING_Y-70));
     ctx.fillStyle='rgba(140,200,255,.5)';
-    for(let y=CEILING_Y-52;y<H;y+=54)ctx.fillRect(x+ (x===0?20:2),y,4,26);
+    for(let y=CEILING_Y-52;y<camBottom;y+=54)ctx.fillRect(x+ (x===0?20:2),y,4,26);
   }
 }
 function drawPlatform(p){
@@ -2975,12 +2991,13 @@ function draw(){
   // カメラ: 誰かが高く飛んだら引いて、天井の上限ラインとステージ下部が
   // 両方画面内に入るようにする（通常時は等倍でステージ全体を表示）。
   // 高さに応じて少しずつ引く。天井に近づく頃には上限ラインが画面内に入る。
-  let wantTop=0;
+  let wantTop=CAMERA_BASE_TOP;
   for(const f of [p1,p2])if(f.alive)wantTop=Math.min(wantTop,f.y-55);
-  wantTop=clamp(wantTop,CEILING_Y-24,0);
+  wantTop=clamp(wantTop,CEILING_Y-24,CAMERA_BASE_TOP);
   camTop+=(wantTop-camTop)*0.18;
   if(Math.abs(wantTop-camTop)<0.6)camTop=wantTop;
-  const viewH=H-camTop;
+  camBottom=CAMERA_BASE_BOTTOM;
+  const viewH=camBottom-camTop;
   camScale=H/viewH;
   camLeft=W/2-(W/2)/camScale;camRight=W/2+(W/2)/camScale;
   ctx.save();
@@ -3418,7 +3435,7 @@ window.OneHitArena={
     timeBonusMax:BULLET_SPEED_TIME_BONUS_MAX},
   topBlastBottom:TOP_BLAST_BOTTOM,
   ceilingY:CEILING_Y,
-  camera:()=>({camTop,camScale,camLeft,camRight}),
+  camera:()=>({camTop,camScale,camLeft,camRight,camBottom,viewWidth:camRight-camLeft,viewHeight:camBottom-camTop}),
   debugSet:(idx,patch)=>{ const f=idx===1?p2:p1; Object.assign(f,patch||{}); return true; },
   debugSetFightAge:(v)=>{ fightAge=v; return fightAge; },
   state:()=>({mode,roundState,winner:winner?winner.name:null,
