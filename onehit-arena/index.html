@@ -142,7 +142,8 @@
 </div>
 <script>
 "use strict";
-const W=960,H=540;
+const W=960,H=540; // 画面（キャンバス）の大きさ
+const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const gameEl=document.getElementById('game');
 // 縦長画面（スマホ縦持ち等）ではゲーム全体を90度回転して横画面表示にする。
@@ -168,35 +169,35 @@ fit();
 addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---------- stage ----------
-// マップは2つ。どちらも左右の壁・場外（下）・天井（上画面外）は共通で、
+// マップは2つ。どちらも横幅1240px（壁間1188px）で、左右の壁・場外（下）・天井（上画面外）は共通で、
 // 足場配置と開始位置、CPUが目標にする段の高さ（bands）だけが違う。
 // 段差はジャンプ（約173px）で届く高さに収めてある。
 const MAPS=[
  {id:'arena',label:'スタンダード',
-  spawn:[{x:180,y:420},{x:752,y:420}],
+  spawn:[{x:210,y:420},{x:1002,y:420}],
   bands:[447,335,241,155], // CPUが移りたがる段の中心Y（低→高）
   platforms:[
-    {x:150,y:468,w:660,h:30,main:true},
-    {x:120,y:356,w:190,h:16},
-    {x:650,y:356,w:190,h:16},
-    {x:385,y:262,w:190,h:16},
-    {x:90,y:176,w:150,h:16},
-    {x:720,y:176,w:150,h:16},
+    {x:170,y:468,w:900,h:30,main:true},
+    {x:130,y:356,w:240,h:16},
+    {x:870,y:356,w:240,h:16},
+    {x:520,y:262,w:200,h:16},
+    {x:110,y:176,w:190,h:16},
+    {x:940,y:176,w:190,h:16},
   ]},
  {id:'canyon',label:'峡谷ツインタワー',
   // 左右に分かれた地面と中央の橋。橋の両脇は底なしの峡谷で、
   // 落ちたら場外。左右の塔を登って中央上段を取り合う形。
-  spawn:[{x:170,y:404},{x:762,y:404}],
+  spawn:[{x:190,y:404},{x:1022,y:404}],
   bands:[431,359,309,217],
   platforms:[
-    {x:60,y:452,w:300,h:28,main:true},
-    {x:600,y:452,w:300,h:28,main:true},
-    {x:390,y:380,w:180,h:16},
-    {x:150,y:330,w:170,h:16},
-    {x:640,y:330,w:170,h:16},
-    {x:395,y:238,w:170,h:16},
-    {x:80,y:190,w:140,h:16},
-    {x:740,y:190,w:140,h:16},
+    {x:60,y:452,w:380,h:28,main:true},
+    {x:800,y:452,w:380,h:28,main:true},
+    {x:520,y:380,w:200,h:16},
+    {x:170,y:330,w:210,h:16},
+    {x:860,y:330,w:210,h:16},
+    {x:535,y:238,w:170,h:16},
+    {x:90,y:190,w:180,h:16},
+    {x:970,y:190,w:180,h:16},
   ]},
 ];
 let currentMap=MAPS[0];
@@ -207,7 +208,7 @@ function applyMap(id){
   platforms=currentMap.platforms;
   return currentMap;
 }
-const WALL_L=26,WALL_R=W-26;
+const WALL_L=26,WALL_R=WORLD_W-26;
 
 // ---------- input ----------
 const keys={};
@@ -396,7 +397,7 @@ function saveLearn(){ storageSet(LEARN_KEY,learn); }
 const GENOME_RANGES={
   reaction:[0.10,0.26],   // 判断間隔（秒）下限0.10（即決着防止）
   aimError:[0.07,0.20],   // 狙い誤差（rad、±）下限0.07（即決着防止）
-  range:[120,340],        // 好む間合い
+  range:[120,400],        // 好む間合い
   shootProb:[0.25,0.80],
   jumpProb:[0.15,0.85],  // 必要な場面で跳ぶ確率。多用は促さない
   dashProb:[0.02,0.50],
@@ -418,7 +419,7 @@ const GENOME_RANGES={
   ceilingPress:[0,1],     // 相手が天井近くにいる時に圧をかける傾向
   counterReserve:[0,1],   // カウンターを温存する傾向（避けられる弾には使わない）
 };
-const DEFAULT_GENOME={reaction:0.19,aimError:0.18,range:260,shootProb:0.42,
+const DEFAULT_GENOME={reaction:0.19,aimError:0.18,range:290,shootProb:0.42,
   jumpProb:0.55,dashProb:0.16,counterProb:0.55,dropProb:0.35,
   lead:0.45,heightPref:0,aggression:0.40,speedMul:1,punish:0.35,tapStrafe:0.50,
   centerPref:0.45,bandSwitch:0.35,kite:0.40,counterBait:0.40,evade:0.60,
@@ -428,7 +429,7 @@ const DEFAULT_GENOME={reaction:0.19,aimError:0.18,range:260,shootProb:0.42,
 // どの戦い方が勝つかは決め打ちせず、勝率だけで選ばれる。
 const META_ARCHETYPES=[
   {range:150,aggression:0.90,dashProb:0.35,kite:0.10,counterBait:0.10,shootProb:0.65,punish:0.80}, // 詰める
-  {range:335,kite:0.90,shootProb:0.55,lead:0.80,aimError:0.10,counterBait:0.45},        // 離れて撃つ
+  {range:385,kite:0.90,shootProb:0.55,lead:0.80,aimError:0.10,counterBait:0.45},        // 離れて撃つ
   {heightPref:0.90,bandSwitch:0.70,jumpProb:0.70,range:260},                            // 高所を取る
   {counterBait:0.90,counterProb:0.90,counterReserve:0.85,range:260,bandSwitch:0.10,centerPref:0.60}, // 撃たせてカウンター（温存型）
   {tapStrafe:0.95,dashProb:0.40,aggression:0.70,range:220,evade:0.95},                  // 空中で切り返す
@@ -442,7 +443,7 @@ function archetypeGenome(i){
 // 進化した戦い方（メタ）を言葉にする。表示用で、評価には使わない。
 function metaLabel(g){
   const tags=[];
-  if(g.range>=300)tags.push('遠距離');
+  if(g.range>=345)tags.push('遠距離');
   else if(g.range<=190)tags.push('近距離');
   if(g.kite>=0.65)tags.push('カイト');
   if(g.aggression>=0.65)tags.push('攻め');
@@ -1460,11 +1461,12 @@ function fighterHitbox(f,x,y){
 // 危険ゾーンが画面内に見える形を維持する。
 const CEILING_Y=-200;
 const TOP_BLAST_BOTTOM=CEILING_Y;
-let camTop=-95,camScale=1,camLeft=0,camRight=W,camBottom=565; // カメラの表示範囲（描画用）
-// 通常時から視点を引いて、ステージの周り（上95・下25・左右約106px）に
-// 余白を作る。相手とステージ全体が見渡せ、指やボタンと重なりにくい。
-// 高く飛んだらさらに引いて天井の上限ラインが見える形は維持する。
-const CAMERA_BASE_TOP=-95,CAMERA_BASE_BOTTOM=565;
+let camTop=-178,camScale=1,camLeft=-40,camRight=WORLD_W+40,camBottom=565; // カメラの表示範囲（描画用）
+// 通常時から視点を引いて、横1240pxのステージ全体と左右約40pxの余白が
+// 見渡せる形にする（表示範囲は横約1320px・縦743px）。相手とステージ全体が
+// 見渡せ、指やボタンと重なりにくい。高く飛んだらさらに引いて天井の
+// 上限ラインが見える形は維持する。
+const CAMERA_BASE_TOP=-178,CAMERA_BASE_BOTTOM=565;
 let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
@@ -1482,8 +1484,8 @@ function makeFighter(x,color,dark,name,isCPU){
     ai:{t:0,tx:0,ty:0,act:{},jumpT:0,bandT:0,bandY:440,
       strafeT:0,strafeDir:0,strafePhase:0,topDashCd:0,topDashPulse:0}};
 }
-let p1=makeFighter(300,'#22c8f5','#0d6e96','あなた',false);
-let p2=makeFighter(660,'#ff4fa3','#96204f','CPU',true);
+let p1=makeFighter(360,'#22c8f5','#0d6e96','あなた',false);
+let p2=makeFighter(852,'#ff4fa3','#96204f','CPU',true);
 
 function resetPositions(){
   const sp1=currentMap.spawn[0],sp2=currentMap.spawn[1];
@@ -1528,7 +1530,7 @@ let practiceLastTech=null;   // {name,how,t} 直近に出した技
 let practicePrev=null;       // 技検出用の前フレーム状態
 let practiceClearBullets=false;
 let practiceTurretOn=true; // 練習装置のオン／オフ（キャラコンだけ練習したい時用）
-const PRACTICE_TURRET={x:892,y:248,interval:2.6,speed:440};
+const PRACTICE_TURRET={x:1160,y:248,interval:2.6,speed:440};
 function practiceSnapshot(){
   return {jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,
     strafeCount:p1.strafeCount,counterCount:p1.counterCount,
@@ -1611,7 +1613,7 @@ function updatePracticeTurret(dt){
   const gx=PRACTICE_TURRET.x+Math.cos(ang)*30,gy=PRACTICE_TURRET.y+Math.sin(ang)*30;
   bullets.push({id:++bulletSeq,x:gx,y:gy,px:gx,py:gy,
     vx:Math.cos(ang)*PRACTICE_TURRET.speed,vy:Math.sin(ang)*PRACTICE_TURRET.speed,
-    owner:p2,life:2.4,speed:PRACTICE_TURRET.speed,age:0,
+    owner:p2,life:3.2,speed:PRACTICE_TURRET.speed,age:0,
     threat:false,evadeCounted:false,grazed:false,harmlessTo:null});
   if(practiceStats)practiceStats.turretShots++;
   playSfx('shoot',{cpu:true,speed:0});
@@ -1704,7 +1706,7 @@ function observePlayer(inp,dt){
     const cy=p1.y+p1.h/2,cx=p1.x+p1.w/2;
     const band=cy>430?0:(cy>340?1:(cy>240?2:3));
     learn.bands[band]++;
-    learn.sides[cx<W/3?0:(cx<W*2/3?1:2)]++;
+    learn.sides[cx<WORLD_W/3?0:(cx<WORLD_W*2/3?1:2)]++;
   }
   const jumpEdge=inp.jump&&!obsPrev.jump;
   const dashEdge=inp.dash&&!obsPrev.dash;
@@ -1821,13 +1823,13 @@ function cpuInput(f,foe,dt){
     else if(f.counterCd<=0)want-=18*(par.counterBait||0);
     if(foe.counterCd>0.4)want-=42*(par.punish||0);
     if(habit)want+=(habit.shootT*75-habit.counterT*40)*hs;
-    want=clamp(want,130,340+45*speedRatio)+(rand()-0.5)*70;
+    want=clamp(want,130,400+45*speedRatio)+(rand()-0.5)*70;
     if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
     else if(Math.abs(dx)<150+(par.kite||0)*85)ai.act.move=-Math.sign(dx); // 近すぎたら離れる（至近即当て防止＋カイト）
     else ai.act.move=rand()<0.25+par.aggression*0.4?Math.sign(dx):0;
     // 中央支配: 端に寄ったら中央へ戻る（場外・壁際の不利を避ける）
     const cx=f.x+f.w/2;
-    if((cx<235||cx>725)&&rand()<(par.centerPref||0)*0.6)ai.act.move=cx<W/2?1:-1;
+    if((cx<300||cx>940)&&rand()<(par.centerPref||0)*0.6)ai.act.move=cx<WORLD_CX?1:-1;
     // 高さ: 相手の高さ／よくいる段へ寄せる。加えて数秒ごとに目標の段を変えて
     // 足場を移り、地上に張り付かないようにする。
     ai.bandT-=ai.t+0.15;
@@ -1861,7 +1863,7 @@ function cpuInput(f,foe,dt){
     }
     // 壁際で相手が上／弾が来たら壁へ寄って壁蹴り
     if((f.x<WALL_L+80||f.x+f.w>WALL_R-80)&&!f.ground&&(dy<-60||f.vy>420)){
-      ai.act.move=f.x<W/2?-1:1;
+      ai.act.move=f.x<WORLD_CX?-1:1;
       const touching=f.x<=WALL_L+3||f.x+f.w>=WALL_R-3;
       if(touching&&rand()<par.jumpProb)ai.act.jump=true; // 壁蹴り
     }
@@ -2497,7 +2499,7 @@ function updateFighter(f,foe,inp,dt){
     const gx=f.x+f.w/2+Math.cos(ang)*26, gy=f.y+20+Math.sin(ang)*26;
     bullets.push({id:++bulletSeq,x:gx,y:gy,px:gx,py:gy,
       vx:Math.cos(ang)*bulletSpeed,vy:Math.sin(ang)*bulletSpeed,owner:f,
-      speed:bulletSpeed,life:Math.max(1.6,1300/bulletSpeed),
+      speed:bulletSpeed,life:Math.max(1.6,1500/bulletSpeed),
       age:0,threat:false,evadeCounted:false,grazed:false,harmlessTo:null});
     if(simMode&&simShotStats){ simShotStats.shots++;simShotStats.speedSum+=bulletSpeed;
       simShotStats.maxSpeed=Math.max(simShotStats.maxSpeed,bulletSpeed); }
@@ -2711,15 +2713,15 @@ function roundRect(x,y,w,h,r){
   ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
   ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
 }
-const stars=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H*0.75,r:Math.random()*1.8+0.4,tw:Math.random()*6}));
+const stars=Array.from({length:110},()=>({x:Math.random()*WORLD_W,y:Math.random()*H*0.75,r:Math.random()*1.8+0.4,tw:Math.random()*6}));
 let timeMs=0;
 function drawBG(){
   const g=ctx.createLinearGradient(0,camTop,0,camBottom);
   g.addColorStop(0,'#16235c');g.addColorStop(0.55,'#27408f');g.addColorStop(1,'#3a2a72');
   ctx.fillStyle=g;ctx.fillRect(camLeft,camTop,camRight-camLeft,camBottom-camTop);
   // moon
-  ctx.fillStyle='#f6f0c8';ctx.beginPath();ctx.arc(848,78,34,0,7);ctx.fill();
-  ctx.fillStyle='rgba(246,240,200,.18)';ctx.beginPath();ctx.arc(848,78,52,0,7);ctx.fill();
+  ctx.fillStyle='#f6f0c8';ctx.beginPath();ctx.arc(1120,78,34,0,7);ctx.fill();
+  ctx.fillStyle='rgba(246,240,200,.18)';ctx.beginPath();ctx.arc(1120,78,52,0,7);ctx.fill();
   for(const s of stars){
     ctx.globalAlpha=0.45+0.4*Math.sin(timeMs/700+s.tw);
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();
@@ -2727,7 +2729,7 @@ function drawBG(){
   ctx.globalAlpha=1;
   // distant floating islands
   ctx.fillStyle='rgba(20,32,84,.75)';
-  for(const [x,y,w] of [[60,300,150],[760,270,170],[400,120,130],[180,90,90]]){
+  for(const [x,y,w] of [[60,300,170],[1010,270,190],[520,120,150],[220,90,110],[820,80,120]]){
     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w*0.72,y+34);ctx.lineTo(x+w*0.3,y+34);ctx.closePath();ctx.fill();
   }
   // 上限ライン（天井・上画面外判定の目印）: 線より上の危険ゾーン＋赤い破線。
@@ -2735,14 +2737,14 @@ function drawBG(){
   const tg=ctx.createLinearGradient(0,CEILING_Y-70,0,CEILING_Y+34);
   tg.addColorStop(0,'rgba(255,70,70,.40)');tg.addColorStop(0.67,'rgba(255,70,70,.34)');
   tg.addColorStop(1,'rgba(255,70,70,0)');
-  ctx.fillStyle=tg;ctx.fillRect(26,CEILING_Y-70,W-52,104);
+  ctx.fillStyle=tg;ctx.fillRect(26,CEILING_Y-70,WORLD_W-52,104);
   ctx.save();
   ctx.strokeStyle='rgba(255,90,90,.95)';ctx.lineWidth=3;ctx.setLineDash([16,10]);
-  ctx.beginPath();ctx.moveTo(26,CEILING_Y);ctx.lineTo(W-26,CEILING_Y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(26,CEILING_Y);ctx.lineTo(WORLD_W-26,CEILING_Y);ctx.stroke();
   ctx.setLineDash([]);
   ctx.restore();
   // side walls（天井まで伸ばす）
-  for(const x of [0,W-26]){
+  for(const x of [0,WORLD_W-26]){
     const wg=ctx.createLinearGradient(x,0,x+26,0);
     wg.addColorStop(0,'#2c3f7d');wg.addColorStop(1,'#16235c');
     ctx.fillStyle=wg;ctx.fillRect(x,CEILING_Y-70,26,camBottom-(CEILING_Y-70));
@@ -2999,11 +3001,11 @@ function draw(){
   camBottom=CAMERA_BASE_BOTTOM;
   const viewH=camBottom-camTop;
   camScale=H/viewH;
-  camLeft=W/2-(W/2)/camScale;camRight=W/2+(W/2)/camScale;
+  camLeft=WORLD_CX-(W/2)/camScale;camRight=WORLD_CX+(W/2)/camScale;
   ctx.save();
   if(shake>0)ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
   ctx.translate(W/2,H/2);ctx.scale(camScale,camScale);
-  ctx.translate(-W/2,-(camTop+viewH/2));
+  ctx.translate(-WORLD_CX,-(camTop+viewH/2));
   drawBG();
   for(const p of platforms)drawPlatform(p);
   drawPracticeTurret();
@@ -3050,8 +3052,8 @@ function simulateMatch(genomeA,genomeB,seed,targetScore){
   simMode=true;rng=mulberry32(seed||1);
   simShotStats={shots:0,speedSum:0,maxSpeed:0,grazes:0,causes:{},counterTry:0,counterHit:0,topContexts:[]};
   simRoundStats=[];
-  p1=makeFighter(300,'#22c8f5','#0d6e96','CPU-A',true);
-  p2=makeFighter(660,'#ff4fa3','#96204f','CPU-B',true);
+  p1=makeFighter(360,'#22c8f5','#0d6e96','CPU-A',true);
+  p2=makeFighter(852,'#ff4fa3','#96204f','CPU-B',true);
   p1.params=clampGenome(genomeA);p2.params=clampGenome(genomeB);
   resetPositions();
   roundState='fight';winner=null;
@@ -3426,7 +3428,7 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
-  toggleBgm,setBgmTrack,setMap,mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),platforms:platforms.map(p=>({...p})),spawn:currentMap.spawn}),
+  toggleBgm,setBgmTrack,setMap,mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   bulletSpeed:()=>currentBulletSpeed(),
   bulletSpeedInfo:()=>bulletSpeedProgress(),
