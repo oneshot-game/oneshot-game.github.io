@@ -260,7 +260,7 @@ addEventListener('keyup',e=>{
   keys[e.code]=false;
   const i=moveKeyOrder.indexOf(e.code); if(i>=0)moveKeyOrder.splice(i,1);
 });
-const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0};
+const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false};
 const stickBase=document.getElementById('stickBase'),stickKnob=document.getElementById('stickKnob');
 let stickId=null;
 let stickPrevY=0,stickPrevT=0,stickJumpArmed=true,stickJumpCdUntil=0;
@@ -304,7 +304,11 @@ function bindBtn(id,prop,layoutKey){
   el.addEventListener('pointerdown',e=>{ if(layoutEditing||!isControlVisible(layoutKey||prop))return; e.preventDefault();
     activeId=e.pointerId;try{el.setPointerCapture(e.pointerId);}catch(err){}
     touch[prop]=true;
+    if(prop==='shoot')touch.shootQueued=true; // 開幕カウント中に押しても、開始後に弾が出るよう覚える
     if(prop==='counter')queuePlayerCounter();});
+  // pointerdownが潰れる環境向けの保険: clickでも射撃を予約する
+  el.addEventListener('click',e=>{ if(layoutEditing||!isControlVisible(layoutKey||prop))return;
+    if(prop==='shoot')touch.shootQueued=true; });
   const end=e=>{ if(e.pointerId===activeId){activeId=null;touch[prop]=false;} };
   el.addEventListener('pointerup',end);
   el.addEventListener('pointercancel',end);
@@ -335,6 +339,14 @@ function queuePlayerCounter(){
     p1.counterBufT=COUNTER_INPUT_BUFFER;
   }
 }
+function consumeShootQueue(){
+  // カウント中に押した射撃は捨てず、fightに入った最初の入力で1回だけ返す。
+  // （開幕直後に撃つボタンを押しても「玉が出ない」にならないため）
+  if(touch.shootQueued&&typeof roundState!=='undefined'&&roundState==='fight'){
+    touch.shootQueued=false;return true;
+  }
+  return false;
+}
 function playerInput(){
   let x=0,y=0;
   const lastMove=moveKeyOrder[moveKeyOrder.length-1];
@@ -359,7 +371,7 @@ function playerInput(){
     // 高く跳べる（はじいた瞬間だけ跳んで、入れっぱなしでは再発動しない）。
     jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62),
     dash:!!(keys.ShiftLeft||keys.ShiftRight||keys.KeyL||touch.dash),
-    shoot:!!(keys.KeyJ||keys.KeyZ||touch.shoot),
+    shoot:!!(keys.KeyJ||keys.KeyZ||touch.shoot||consumeShootQueue()),
     counter:!!(keys.KeyK||keys.KeyX||touch.counter)};
 }
 
@@ -1591,7 +1603,7 @@ function resetPositions(){
   const sp1=currentMap.spawn[0],sp2=currentMap.spawn[1];
   Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
   Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
-  bullets=[];particles=[];fightAge=0;
+  bullets=[];particles=[];fightAge=0;touch.shootQueued=false;
 }
 function startMatch(){
   mode='player';
@@ -2963,7 +2975,7 @@ function updateFighter(f,foe,inp,dt){
   else if(wasGround&&f.vy>0){ /* coyote already set */ }
 
   // shoot（先行入力付き: 連射間隔の終わり直前に押しても狙った弾が出る）
-  if(inp.shoot&&!f.prev.shoot){ f.shootBuf=0.15;f.shootBufY=inp.y; }
+  if(inp.shoot&&!f.prev.shoot){ f.shootBuf=Math.max(0.15,Math.min(f.shootCd+0.08,1.0));f.shootBufY=inp.y; }
   if((inp.shoot||f.shootBuf>0)&&f.shootCd<=0){
     const shootY=inp.shoot?inp.y:f.shootBufY;f.shootBuf=0;
     f.shootCd=0.65; // 連射間隔（旧0.36。弾幕で即決着しないよう）
@@ -4029,6 +4041,8 @@ function step(now){
   if(roundState==='count'&&mode==='online'&&online.role==='guest'){
     onlineGuestInterpolate(dt);
   }else if(roundState==='count'){
+    p1.shootCd=Math.max(0,p1.shootCd-dt);
+    p2.shootCd=Math.max(0,p2.shootCd-dt);
     roundTimer-=dt;
     if(roundTimer<=0){ roundState='fight';playSfx('go'); }
   }else if(roundState==='fight'){
