@@ -54,6 +54,8 @@
   .smallBtn:active { background:rgba(255,255,255,.32); }
   .smallBtn:disabled { opacity:.45; cursor:default; }
   .diffBtn.active, .trainCountBtn.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
+  #trainCountRow { margin-top:7px; padding:7px 10px; background:rgba(255,226,89,.14); border:2px solid rgba(255,226,89,.65); border-radius:999px; }
+  #trainCountRow .trainCountBtn, #trainCountRow #trainBtn { font-size:13px; padding:7px 16px; }
   #learnInfo { margin-top:5px; font-size:clamp(11px,2cqw,14px); color:#ffe9a8; font-weight:bold; }
   #trainProgressWrap { width:min(520px,86%); height:12px; margin-top:8px; background:rgba(255,255,255,.14); border-radius:999px; overflow:hidden; }
   #trainProgressBar { height:100%; width:0%; background:linear-gradient(90deg,#22c8f5,#ff4fa3); transition:width .15s; }
@@ -82,12 +84,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-spectate-button</div>
-      <p>弾1発で即死。先に5本取ったら勝ち。<br>
-      ダッシュ（空中は方向入力で8方向・2ストック）・二段ジャンプ・壁張り付き／壁蹴り・スライディングジャンプ・急降下キャンセルで飛び回れ。<br>
-      空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。ダッシュ中に逆方向へ入力すると、勢いを保って反転するダッシュ切り返しができる（1回のダッシュで1回まで）。<br>
-      弾が近づいた瞬間にカウンター（約3秒に1回・ジャスト判定：持続0.25秒・半径56px）を押すと、返した弾が上下2発に分かれて飛ぶ。早押しでは返らない。アーマーはなく、弾1発で即死。下へ落ちても、上へ飛びすぎても場外で1本取られる（天井は高めで、高く飛ぶと画面が引いて赤い破線の上限ラインが見える）。弾は壁に当たると消える。弾速は試合が進むほど速くなる。</p>
-      <p style="margin-top:6px">スマホ：左スティック移動（上にはじくとジャンプ、空中でもう一度で二段。空中で横にはじき直すとタップストレイフ）／右ボタン（縦持ちでも横画面表示になります）　PC：A・D移動（空中で逆方向をタップでタップストレイフ） W/Spaceジャンプ S下 Shiftダッシュ J撃つ Kカウンター</p>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-train-count</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -126,13 +123,18 @@
         </div>
       </div>
       <div class="btnRow" id="trainCountRow">
-        <span style="font-size:11px;color:#cfdcff;font-weight:bold">鍛える試合数</span>
+        <span style="font-size:13px;color:#ffe9a8;font-weight:bold">鍛える試合数</span>
         <button class="smallBtn trainCountBtn" data-count="100">100試合</button>
         <button class="smallBtn trainCountBtn" data-count="1000">1000試合</button>
-      </div>
-      <div class="btnRow">
         <button class="smallBtn" id="trainBtn">CPU同士で鍛える（100試合）</button>
         <button class="smallBtn hidden" id="trainStopBtn">鍛錬を止める</button>
+      </div>
+      <p>弾1発で即死。先に5本取ったら勝ち。<br>
+      ダッシュ（空中は方向入力で8方向・2ストック）・二段ジャンプ・壁張り付き／壁蹴り・スライディングジャンプ・急降下キャンセルで飛び回れ。<br>
+      空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。ダッシュ中に逆方向へ入力すると、勢いを保って反転するダッシュ切り返しができる（1回のダッシュで1回まで）。<br>
+      弾が近づいた瞬間にカウンター（約3秒に1回・ジャスト判定：持続0.25秒・半径56px）を押すと、返した弾が上下2発に分かれて飛ぶ。早押しでは返らない。アーマーはなく、弾1発で即死。下へ落ちても、上へ飛びすぎても場外で1本取られる（天井は高めで、高く飛ぶと画面が引いて赤い破線の上限ラインが見える）。弾は壁に当たると消える。弾速は試合が進むほど速くなる。</p>
+      <p style="margin-top:6px">スマホ：左スティック移動（上にはじくとジャンプ、空中でもう一度で二段。空中で横にはじき直すとタップストレイフ）／右ボタン（縦持ちでも横画面表示になります）　PC：A・D移動（空中で逆方向をタップでタップストレイフ） W/Spaceジャンプ S下 Shiftダッシュ J撃つ Kカウンター</p>
+      <div class="btnRow">
         <button class="smallBtn" id="resetLearnBtn">学習リセット</button>
         <button class="smallBtn" id="jumpBtnToggle">ジャンプボタン：表示</button>
         <button class="smallBtn" id="layoutBtn">ボタン配置</button>
@@ -178,7 +180,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.23-spectate-button';
+const BUILD_VERSION='v2026.12.23-train-count';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -3848,17 +3850,27 @@ document.querySelectorAll('.diffBtn').forEach(btn=>{
   });
 });
 document.querySelectorAll('.trainCountBtn').forEach(btn=>{
-  btn.addEventListener('pointerdown',e=>{
+  let lastAt=-1000;
+  const handler=e=>{
+    const now=performance.now();if(now-lastAt<600)return;lastAt=now;
     e.preventDefault();if(training)return;
     settings.trainMatches=Number(btn.dataset.count)===1000?1000:100;
     storageSet(SETTINGS_KEY,settings);
     updateLearnInfo();
-  });
+  };
+  btn.addEventListener('pointerdown',handler);
+  btn.addEventListener('click',handler);
 });
-document.getElementById('trainBtn').addEventListener('pointerdown',async e=>{
-  e.preventDefault();if(training)return;
-  await trainChampion(settings.trainMatches);
-});
+{ let lastAt=-1000;
+  const handler=async e=>{
+    const now=performance.now();if(now-lastAt<600)return;lastAt=now;
+    e.preventDefault();if(training)return;
+    await trainChampion(settings.trainMatches);
+  };
+  const trainBtnEl=document.getElementById('trainBtn');
+  trainBtnEl.addEventListener('pointerdown',handler);
+  trainBtnEl.addEventListener('click',handler);
+}
 document.getElementById('trainStopBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();stopTraining();
 });
