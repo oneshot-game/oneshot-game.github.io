@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>ワンパンアリーナ - 1v1 シューティング</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -81,6 +82,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-spectate-bullets</div>
       <p>弾1発で即死。先に5本取ったら勝ち。<br>
       ダッシュ（空中は方向入力で8方向・2ストック）・二段ジャンプ・壁張り付き／壁蹴り・スライディングジャンプ・急降下キャンセルで飛び回れ。<br>
       空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。ダッシュ中に逆方向へ入力すると、勢いを保って反転するダッシュ切り返しができる（1回のダッシュで1回まで）。<br>
@@ -176,6 +178,7 @@
 </div>
 <script>
 "use strict";
+const BUILD_VERSION='v2026.12.23-spectate-bullets';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -3485,7 +3488,7 @@ function drawHUD(){
     ctx.fillText('オンライン対戦　'+(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）')+
       (stale?'　相手の通信待ち…':'　接続中'),W/2,66);
   }else if(mode==='spectate'){
-    ctx.fillText('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習',W/2,66);
+    ctx.fillText('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION,W/2,66);
   }else if(cpuDifficulty==='strongest'){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
   }else if(cpuDifficulty==='learn'){
@@ -3936,6 +3939,7 @@ updateLearnInfo();
 
 // テスト・確認用API（通常プレイでは使わない）
 window.OneHitArena={
+  version:BUILD_VERSION,
   learn:()=>JSON.parse(JSON.stringify(learn)),
   champion:()=>JSON.parse(JSON.stringify(champion)),
   profile:()=>habitProfile(),
@@ -4051,10 +4055,13 @@ function step(now){
   }else if(roundState==='fight'){
     fightAge+=dt;
     if(mode==='spectate'){
-      const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt);
-      updateFighter(p1,p2,in1,dt);
-      if(roundState==='fight')updateFighter(p2,p1,in2,dt);
-      updateBullets(dt); // 観戦でも弾を動かす（ないと弾が止まって溜まる）
+      try{
+        const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt);
+        updateFighter(p1,p2,in1,dt);
+        if(roundState==='fight')updateFighter(p2,p1,in2,dt);
+      }finally{
+        updateBullets(dt); // 観戦でも弾を動かす（CPU側で例外が出ても弾だけ止めない）
+      }
     }else if(mode==='practice'){
       const pin=playerInput();
       updateFighter(p1,p2,pin,dt);
