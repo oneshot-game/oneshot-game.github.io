@@ -59,6 +59,12 @@
   #bgmCredit { margin-top:3px; font-size:9px; line-height:1.3; color:#9fb4e8; max-width:94%; word-break:break-all; }
   #stopBtn { position:absolute; z-index:8; right:12px; top:52px; padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
   #practiceTurretBtn { position:absolute; z-index:8; right:12px; top:94px; padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
+  #onlinePanel { width:min(620px,96%); margin-top:6px; padding:10px 12px; background:rgba(10,16,44,.92); border:2px solid rgba(141,245,255,.55); border-radius:16px; }
+  #onlinePanel h2 { font-size:clamp(15px,2.4cqw,20px); margin-bottom:4px; }
+  #onlineCode { font-size:clamp(22px,4cqw,32px); font-weight:bold; letter-spacing:.18em; color:#ffe259; min-height:1.2em; }
+  #onlineStatus { min-height:2.6em; margin-top:4px; font-size:clamp(10px,1.6cqw,12px); line-height:1.45; color:#cfdcff; }
+  #onlineJoinCode { width:150px; padding:7px 10px; font-size:16px; font-weight:bold; text-align:center; letter-spacing:.14em; text-transform:uppercase; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; }
+  #onlineManualText { width:96%; height:64px; margin-top:6px; padding:7px; font-size:10px; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:10px; resize:none; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -87,6 +93,32 @@
       <button id="startBtn">対戦スタート</button>
       <div class="btnRow">
         <button class="smallBtn" id="practiceBtn" style="font-size:13px;padding:7px 18px">訓練場（キャラコン練習）</button>
+        <button class="smallBtn" id="onlineBtn" style="font-size:13px;padding:7px 18px">オンライン対戦</button>
+      </div>
+      <div id="onlinePanel" class="hidden">
+        <h2>オンライン対戦（1v1）</h2>
+        <p>部屋を作った人がホスト（青・左）、参加した人がゲスト（ピンク・右）。判定はホスト側で行う。マップはホストの設定になる。</p>
+        <div class="btnRow">
+          <button class="smallBtn" id="onlineCreateBtn">部屋を作る</button>
+          <input id="onlineJoinCode" maxlength="6" placeholder="コード" autocomplete="off" autocapitalize="characters">
+          <button class="smallBtn" id="onlineJoinBtn">コードで参加</button>
+          <button class="smallBtn" id="onlineCancelBtn">やめる</button>
+        </div>
+        <div id="onlineCode"></div>
+        <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。Wi-Fi同士がつながりやすい。スマホ回線（4G/5G）同士はNATの壁でつながらない場合がある。</div>
+        <div class="btnRow">
+          <button class="smallBtn" id="onlineManualToggle">つながらない場合：手動コード交換</button>
+        </div>
+        <div id="onlineManual" class="hidden">
+          <p>1) ホストが「招待コードを作る」→出た長いコードを相手へ送る　2) ゲストが貼って「返信コードを作る」→返信をホストへ送る　3) ホストが返信を貼って「接続する」</p>
+          <textarea id="onlineManualText" placeholder="ここにコードを貼る／作ったコードが出る"></textarea>
+          <div class="btnRow">
+            <button class="smallBtn" id="onlineManualHostBtn">招待コードを作る（ホスト）</button>
+            <button class="smallBtn" id="onlineManualGuestBtn">返信コードを作る（ゲスト）</button>
+            <button class="smallBtn" id="onlineManualConnectBtn">返信で接続する（ホスト）</button>
+            <button class="smallBtn" id="onlineManualCopyBtn">コードをコピー</button>
+          </div>
+        </div>
       </div>
       <div class="btnRow" id="trainCountRow">
         <span style="font-size:11px;color:#cfdcff;font-weight:bold">鍛える試合数</span>
@@ -287,7 +319,16 @@ bindBtn('btnBlock','counter','block'); // 配置キーは保存互換のため'b
 // 入力は短く先行入力として保持し、使えるようになった瞬間に発動する。
 // 関数本体は後方で定義する（イベント発生時点では初期化済み）。
 function queuePlayerCounter(){
-  if(typeof mode==='undefined'||mode!=='player'||roundState!=='fight'||!p1.alive)return;
+  if(typeof mode==='undefined'||roundState!=='fight')return;
+  if(mode==='online'){
+    // ゲストは押した瞬間をホストへ送る（入力サンプリング待ちでジャストがずれないように）
+    if(online.role==='guest'){ onlineSend({t:'counter'}); return; }
+    if(!p1.alive)return;
+    if(p1.counterCd<=0){ if(activateCounter(p1,p2))p1.prev.counter=true; }
+    else if(p1.counterCd<=COUNTER_INPUT_BUFFER)p1.counterBufT=COUNTER_INPUT_BUFFER;
+    return;
+  }
+  if(mode!=='player'||!p1.alive)return;
   if(p1.counterCd<=0){
     if(activateCounter(p1,p2))p1.prev.counter=true;
   }else if(p1.counterCd<=COUNTER_INPUT_BUFFER){
@@ -760,7 +801,48 @@ function closeLayoutEditor(save){
   syncLayoutSizeUI();
   document.getElementById('layoutOverlay').classList.add('hidden');
   document.getElementById('overlay').classList.remove('hidden');
-  applyLayout(settings.layout);
+  document.getElementById('onlineBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');
+  const panel=document.getElementById('onlinePanel');
+  panel.classList.toggle('hidden');
+  if(!panel.classList.contains('hidden'))panel.scrollIntoView({block:'nearest'});
+});
+document.getElementById('onlineCreateBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');onlineCreateRoom(0);
+});
+document.getElementById('onlineJoinBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');onlineJoinRoom();
+});
+document.getElementById('onlineCancelBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');onlineLeave();
+  document.getElementById('onlinePanel').classList.add('hidden');
+});
+document.getElementById('onlineManualToggle').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');
+  document.getElementById('onlineManual').classList.toggle('hidden');
+});
+document.getElementById('onlineManualHostBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');onlineManualHost();
+});
+document.getElementById('onlineManualGuestBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');onlineManualGuest();
+});
+document.getElementById('onlineManualConnectBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();playSfx('ui');onlineManualConnect();
+});
+document.getElementById('onlineManualCopyBtn').addEventListener('pointerdown',async e=>{
+  e.preventDefault();playSfx('ui');
+  const ta=document.getElementById('onlineManualText');
+  ta.select();
+  try{ await navigator.clipboard.writeText(ta.value);
+    onlineSetStatus('コードをコピーしたよ。相手に送ってね。','');
+  }catch(err){
+    try{ document.execCommand('copy');
+      onlineSetStatus('コードをコピーしたよ。相手に送ってね。','');
+    }catch(e2){ onlineSetStatus('コピーできなかったよ。コードを長押しで選んでコピーしてね。',''); }
+  }
+});
+applyLayout(settings.layout);
   applyJumpButtonSetting();
 }
 for(const c of LAYOUT_CONTROLS){
@@ -793,7 +875,7 @@ for(const c of LAYOUT_CONTROLS){
   el.addEventListener('pointerup',endDrag);
   el.addEventListener('pointercancel',endDrag);
 }
-let mode='player'; // 'player' | 'spectate' | 'practice'（訓練場）
+let mode='player'; // 'player' | 'spectate' | 'practice'（訓練場） | 'online'
 let simMode=false;
 let training=false;
 let trainCancelRequested=false; // 鍛錬の途中停止フラグ（試合の区切りで止まる）
@@ -1630,6 +1712,415 @@ function stopToTitle(){
   updateLearnInfo();
   updateBgm();
 }
+
+// ---------- オンライン対戦 ----------
+// WebRTC P2P＋ルームコード。合図交換はPeerJSの無料公開ブローカー
+// （登録・課金なし。混雑・停止時はつながらないことがある）を使い、
+// ゲーム中の通信は2人のブラウザ同士で直接行う。ブローカーが使えない
+// 環境向けに、招待コード／返信コードを手で交換する予備も付ける。
+// 同期はホスト権威方式: ホストが物理・弾・死亡判定を持ち、ゲストは
+// 入力を送って画面状態（スナップショット）を受け取り補間して描く。
+// 運要素は入れない。スマホ回線同士はNATの壁でつながらない場合がある
+// （中継TURNサーバーは無料では使わない）。Wi-Fi同士が成功しやすい。
+const ONLINE_PREFIX='onehit-arena-';
+const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const online={role:null,peer:null,conn:null,pc:null,dc:null,code:'',
+  connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
+  lastRemoteAt:0,lastSentAt:0,seq:0,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
+  joinTimer:0,manualRole:null,manualConnected:false};
+function onlineEl(id){ return document.getElementById(id); }
+function onlineSetStatus(msg,code){
+  const st=onlineEl('onlineStatus'); if(st)st.textContent=msg;
+  if(code!==undefined){ const c=onlineEl('onlineCode'); if(c)c.textContent=code; }
+}
+function onlineOpenPanel(){
+  onlineEl('onlinePanel').classList.remove('hidden');
+  onlineEl('onlinePanel').scrollIntoView({block:'nearest'});
+}
+function onlineMakeCode(){
+  let code='';
+  const buf=new Uint32Array(6);
+  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(buf);
+  for(let i=0;i<6;i++)code+=ONLINE_CODE_CHARS[(buf[i]||Math.floor(Math.random()*1e9))%ONLINE_CODE_CHARS.length];
+  return code;
+}
+function onlineSend(obj){
+  try{
+    if(online.conn&&online.conn.open){ online.conn.send(obj); return true; }
+    if(online.dc&&online.dc.readyState==='open'){ online.dc.send(JSON.stringify(obj)); return true; }
+  }catch(e){}
+  return false;
+}
+function onlineCleanup(){
+  clearTimeout(online.joinTimer);
+  try{ if(online.conn)online.conn.close(); }catch(e){}
+  try{ if(online.peer)online.peer.destroy(); }catch(e){}
+  try{ if(online.dc)online.dc.close(); }catch(e){}
+  try{ if(online.pc)online.pc.close(); }catch(e){}
+  online.peer=null;online.conn=null;online.pc=null;online.dc=null;
+  online.connected=false;online.connecting=false;online.role=null;online.code='';
+  online.targets=null;online.manualRole=null;online.manualConnected=false;
+  online.remoteInput={x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false};
+}
+function onlineFail(msg){
+  const wasInMatch=(mode==='online');
+  onlineCleanup();
+  if(wasInMatch)stopToTitle();
+  onlineOpenPanel();
+  onlineSetStatus(msg,'');
+}
+function startOnlineMatch(role){
+  mode='online';online.role=role;online.connected=true;online.connecting=false;
+  online.lastRemoteAt=performance.now();online.lastSentAt=0;online.seq=0;
+  online.targets=null;online.prevScores=[0,0];online.prevBulletIds=new Set();
+  p1.isCPU=false;p2.isCPU=false;
+  p1.params=Object.assign({},DEFAULT_GENOME);p2.params=Object.assign({},DEFAULT_GENOME);
+  p1.name=(role==='host')?'あなた':'相手';
+  p2.name=(role==='host')?'相手':'あなた';
+  p1.score=0;p2.score=0;winner=null;resetPositions();
+  roundState='count';roundTimer=1.0;
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('practiceTurretBtn').classList.add('hidden');
+  const stopBtn=document.getElementById('stopBtn');
+  stopBtn.textContent='オンラインを出てタイトルへ';
+  stopBtn.classList.remove('hidden');
+  updateBgm();
+}
+function onlineFighterState(f){
+  return {x:Math.round(f.x*10)/10,y:Math.round(f.y*10)/10,
+    vx:Math.round(f.vx),vy:Math.round(f.vy),face:f.face,alive:f.alive,
+    ground:f.ground,crouch:f.crouch,slideT:+f.slideT.toFixed(3),
+    dashT:+f.dashT.toFixed(3),strafeT:+f.strafeT.toFixed(3),
+    fastFall:f.fastFall,wallSliding:!!f.wallSliding,
+    dashStock:f.dashStock,counterCd:+f.counterCd.toFixed(3),
+    counterT:+f.counterT.toFixed(3),anim:+f.anim.toFixed(3),score:f.score};
+}
+function onlineSnapshot(){
+  return {t:'snap',seq:++online.seq,mapId:currentMap.id,
+    roundState,roundTimer:+roundTimer.toFixed(3),fightAge:+fightAge.toFixed(3),
+    winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
+    p1:onlineFighterState(p1),p2:onlineFighterState(p2),
+    bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x*10)/10,y:Math.round(b.y*10)/10,
+      vx:Math.round(b.vx),vy:Math.round(b.vy),owner:b.owner===p1?0:1,
+      speed:Math.round(b.speed||Math.hypot(b.vx,b.vy)),age:+b.age.toFixed(3),
+      countered:!!b.countered}))};
+}
+function onlineApplyFighter(f,st){
+  if(!st)return;
+  const dx=st.x-f.x,dy=st.y-f.y;
+  if(Math.hypot(dx,dy)>220||!online.targets){ f.x=st.x;f.y=st.y; }
+  f.prevX=f.x;f.prevY=f.y;
+  f.vx=st.vx;f.vy=st.vy;f.face=st.face;f.alive=st.alive;f.ground=st.ground;
+  f.crouch=st.crouch;f.slideT=st.slideT;f.dashT=st.dashT;f.strafeT=st.strafeT;
+  f.fastFall=st.fastFall;f.wallSliding=st.wallSliding;f.dashStock=st.dashStock;
+  f.counterCd=st.counterCd;f.counterT=st.counterT;f.anim=st.anim;f.score=st.score;
+  return {x:st.x,y:st.y};
+}
+function onlineApplySnapshot(snap){
+  if(online.role!=='guest')return;
+  online.lastRemoteAt=performance.now();
+  if(snap.mapId&&snap.mapId!==currentMap.id)applyMap(snap.mapId);
+  const prevState=roundState;
+  roundState=snap.roundState;roundTimer=snap.roundTimer;fightAge=snap.fightAge;
+  winner=snap.winner===0?p1:(snap.winner===1?p2:null);
+  shake=Math.max(shake,snap.shake||0);
+  const t1=onlineApplyFighter(p1,snap.p1),t2=onlineApplyFighter(p2,snap.p2);
+  online.targets={p1:t1,p2:t2};
+  // 弾はIDで対応付け、位置は補間目標として持つ
+  const seen=new Set();
+  const next=[];
+  for(const bs of snap.bullets||[]){
+    seen.add(bs.id);
+    let b=bullets.find(v=>v.id===bs.id);
+    if(!b){
+      b={id:bs.id,x:bs.x,y:bs.y,px:bs.x,py:bs.y,life:2.6,threat:false,
+        evadeCounted:false,grazed:false,harmlessTo:null};
+      if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0});
+    }
+    b.tx=bs.x;b.ty=bs.y;b.vx=bs.vx;b.vy=bs.vy;
+    b.owner=bs.owner===0?p1:p2;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
+    next.push(b);
+  }
+  bullets=next;
+  // 得点が動いたら被弾音と破片で知らせる（ホストの判定結果の表示）
+  const scores=[p1.score,p2.score];
+  if(scores[0]!==online.prevScores[0]||scores[1]!==online.prevScores[1]){
+    const victim=scores[0]>online.prevScores[0]?p2:p1;
+    burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,42,420);
+    burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',16,260);
+    shake=Math.max(shake,14);
+    floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:'ワンパン！',t:0,color:'#ffe259'});
+    playSfx('hit');
+    online.prevScores=scores;
+  }
+  if(prevState==='count'&&roundState==='fight')playSfx('go');
+}
+function onlineOnData(data){
+  let msg=data;
+  if(typeof data==='string'){ try{ msg=JSON.parse(data); }catch(e){ return; } }
+  if(!msg||typeof msg!=='object')return;
+  online.lastRemoteAt=performance.now();
+  if(msg.t==='hello'&&online.role==='guest'){
+    if(msg.mapId)applyMap(msg.mapId);
+    if(mode!=='online')startOnlineMatch('guest');
+    onlineSend({t:'ready'});
+  }else if(msg.t==='ready'&&online.role==='host'){
+    if(mode!=='online')startOnlineMatch('host');
+    onlineSend(onlineSnapshot());
+  }else if(msg.t==='input'&&online.role==='host'&&msg.input){
+    const i=msg.input;
+    online.remoteInput={x:clamp(+i.x||0,-1,1),y:clamp(+i.y||0,-1,1),
+      jump:!!i.jump,jumpHeld:!!i.jumpHeld,dash:!!i.dash,
+      shoot:!!i.shoot,counter:!!i.counter};
+  }else if(msg.t==='counter'&&online.role==='host'){
+    if(roundState==='fight'&&p2.alive){
+      if(p2.counterCd<=0){ if(activateCounter(p2,p1))p2.prev.counter=true; }
+      else if(p2.counterCd<=COUNTER_INPUT_BUFFER)p2.counterBufT=COUNTER_INPUT_BUFFER;
+    }
+  }else if(msg.t==='snap'&&online.role==='guest'){
+    if(mode!=='online')startOnlineMatch('guest');
+    onlineApplySnapshot(msg);
+  }else if(msg.t==='restart'&&online.role==='host'){
+    if(roundState==='over'){ startOnlineMatch('host');onlineSend(onlineSnapshot()); }
+  }else if(msg.t==='bye'){
+    onlineFail('相手が退出したよ。もう一度部屋を作るか、コードで参加してね。');
+  }
+}
+function onlineWireConn(conn,role){
+  online.conn=conn;online.role=role;
+  conn.on('data',onlineOnData);
+  conn.on('open',()=>{
+    clearTimeout(online.joinTimer);
+    online.connected=true;online.connecting=false;online.lastRemoteAt=performance.now();
+    if(role==='host'){
+      onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
+      startOnlineMatch('host');
+      onlineSend({t:'hello',mapId:currentMap.id});
+      onlineSend(onlineSnapshot());
+    }else{
+      onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
+      onlineSend({t:'ready'});
+    }
+  });
+  conn.on('close',()=>{
+    if(online.connected||mode==='online')
+      onlineFail('接続が切れたよ。Wi-Fi同士で試すか、手動コード交換を使ってね。スマホ回線同士はNATの壁でつながらない場合がある。');
+  });
+  conn.on('error',err=>{
+    onlineFail('接続でエラーが出たよ（'+(err&&err.type||'unknown')+'）。Wi-Fi同士で試すか、手動コード交換を使ってね。');
+  });
+}
+let peerJsLoadPromise=null;
+function loadPeerJs(){
+  if(window.Peer)return Promise.resolve(window.Peer);
+  if(peerJsLoadPromise)return peerJsLoadPromise;
+  peerJsLoadPromise=new Promise((resolve,reject)=>{
+    const sc=document.createElement('script');
+    sc.src='https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js';
+    const timer=setTimeout(()=>reject(new Error('timeout')),12000);
+    sc.onload=()=>{ clearTimeout(timer);
+      if(window.Peer)resolve(window.Peer);else reject(new Error('no Peer')); };
+    sc.onerror=()=>{ clearTimeout(timer);reject(new Error('load error')); };
+    document.head.appendChild(sc);
+  });
+  peerJsLoadPromise.catch(()=>{ peerJsLoadPromise=null; });
+  return peerJsLoadPromise;
+}
+async function onlineCreateRoom(retry){
+  retry=retry||0;
+  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';
+  onlineSetStatus('部屋を作ってるよ…（無料ブローカーに接続中）','');
+  let PeerCtor;
+  try{ PeerCtor=await loadPeerJs(); }
+  catch(e){
+    onlineFail('オンライン用ライブラリを読み込めなかったよ。ネット接続を確認するか、下の手動コード交換を使ってね。');
+    return;
+  }
+  const code=onlineMakeCode();online.code=code;
+  const peer=new PeerCtor(ONLINE_PREFIX+code.toLowerCase(),{debug:0});
+  online.peer=peer;
+  peer.on('open',()=>{
+    online.connecting=false;
+    onlineSetStatus('このコードを相手に伝えてね。相手が参加したら自動で始まるよ。部屋を作った側がホスト（青・左）で、マップは今の設定になる。',code);
+  });
+  peer.on('connection',conn=>{
+    if(online.conn){ try{conn.close();}catch(e){} return; } // 1v1なので2人目以降は受けない
+    onlineWireConn(conn,'host');
+  });
+  peer.on('error',err=>{
+    if(err&&err.type==='unavailable-id'&&retry<4){ onlineCreateRoom(retry+1);return; }
+    onlineFail('部屋を作れなかったよ（'+(err&&err.type||'unknown')+'）。無料ブローカーが混んでいるか止まっているかもしれない。少し待つか、手動コード交換を使ってね。');
+  });
+  peer.on('disconnected',()=>{
+    if(!online.connected&&mode!=='online')
+      onlineSetStatus('ブローカーとの接続が切れたよ。もう一度「部屋を作る」を押してね。',online.code);
+  });
+}
+async function onlineJoinRoom(){
+  const raw=(onlineEl('onlineJoinCode').value||'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(raw)){
+    onlineOpenPanel();
+    onlineSetStatus('コードは6文字だよ。相手の画面のコードをそのまま入れてね。','');
+    return;
+  }
+  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='guest';online.code=raw;
+  onlineSetStatus('コード '+raw+' の部屋につないでるよ…','');
+  let PeerCtor;
+  try{ PeerCtor=await loadPeerJs(); }
+  catch(e){
+    onlineFail('オンライン用ライブラリを読み込めなかったよ。ネット接続を確認するか、下の手動コード交換を使ってね。');
+    return;
+  }
+  const peer=new PeerCtor({debug:0});
+  online.peer=peer;
+  online.joinTimer=setTimeout(()=>{
+    if(!online.connected)
+      onlineFail('つながらなかったよ。コードが合っているか、相手が部屋を開いたままか確認してね。スマホ回線同士はNATの壁でつながらない場合がある。Wi-Fi同士か、手動コード交換を試してね。');
+  },18000);
+  peer.on('open',()=>{
+    const conn=peer.connect(ONLINE_PREFIX+raw.toLowerCase(),
+      {reliable:true,serialization:'json'});
+    onlineWireConn(conn,'guest');
+  });
+  peer.on('error',err=>{
+    if(err&&err.type==='peer-unavailable'){
+      onlineFail('そのコードの部屋が見つからなかったよ。コードと、相手が部屋を開いたままかを確認してね。');
+    }else if(!online.connected){
+      onlineFail('参加できなかったよ（'+(err&&err.type||'unknown')+'）。Wi-Fi同士で試すか、手動コード交換を使ってね。スマホ回線同士はNATの壁でつながらない場合がある。');
+    }
+  });
+}
+function onlineLeave(){
+  onlineSend({t:'bye'});
+  onlineCleanup();
+  if(mode==='online')stopToTitle();
+  onlineOpenPanel();
+  onlineSetStatus('オンラインを出たよ。部屋を作るか、相手の6文字コードを入れて参加しよう。','');
+}
+// --- 手動コード交換（ブローカー不要の予備） ---
+function onlineEncodeSdp(obj){
+  const json=JSON.stringify(obj);
+  return 'OH1.'+btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function onlineDecodeSdp(text){
+  const t=(text||'').trim();
+  if(!t.startsWith('OH1.'))throw new Error('bad code');
+  let b64=t.slice(4).replace(/-/g,'+').replace(/_/g,'/');
+  while(b64.length%4)b64+='=';
+  return JSON.parse(decodeURIComponent(escape(atob(b64))));
+}
+function onlineWaitIce(pc){
+  return new Promise(resolve=>{
+    if(pc.iceGatheringState==='complete'){ resolve();return; }
+    const timer=setTimeout(resolve,3500);
+    pc.addEventListener('icegatheringstatechange',()=>{
+      if(pc.iceGatheringState==='complete'){ clearTimeout(timer);resolve(); }
+    });
+  });
+}
+function onlineWireDataChannel(dc,role){
+  online.dc=dc;online.role=role;
+  dc.onopen=()=>{
+    online.connected=true;online.connecting=false;online.lastRemoteAt=performance.now();
+    if(role==='host'){
+      onlineSetStatus('相手が来た！対戦を始めるよ。','');
+      startOnlineMatch('host');
+      onlineSend({t:'hello',mapId:currentMap.id});
+      onlineSend(onlineSnapshot());
+    }else{
+      onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
+      onlineSend({t:'ready'});
+    }
+  };
+  dc.onmessage=e=>onlineOnData(e.data);
+  dc.onclose=()=>{
+    if(online.connected||mode==='online')
+      onlineFail('接続が切れたよ。Wi-Fi同士で試してね。スマホ回線同士はNATの壁でつながらない場合がある。');
+  };
+  dc.onerror=()=>{};
+}
+function onlineNewPeerConnection(role){
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  online.pc=pc;
+  pc.onconnectionstatechange=()=>{
+    if((pc.connectionState==='failed'||pc.connectionState==='disconnected')&&!online.connected)
+      onlineFail('つながらなかったよ。スマホ回線同士はNATの壁でつながらない場合がある。Wi-Fi同士で試してね。');
+  };
+  if(role==='guest')pc.ondatachannel=e=>onlineWireDataChannel(e.channel,'guest');
+  return pc;
+}
+async function onlineManualHost(){
+  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';online.manualRole='host';
+  onlineSetStatus('招待コードを作ってるよ…','');
+  try{
+    const pc=onlineNewPeerConnection('host');
+    const dc=pc.createDataChannel('onehit',{ordered:true});
+    onlineWireDataChannel(dc,'host');
+    await pc.setLocalDescription(await pc.createOffer());
+    await onlineWaitIce(pc);
+    onlineEl('onlineManualText').value=onlineEncodeSdp(pc.localDescription);
+    onlineSetStatus('招待コードを相手に送ってね。相手から返信コードが来たら、それを貼って「返信で接続する」を押してね。','');
+  }catch(e){ onlineFail('招待コードを作れなかったよ。このブラウザではWebRTCが使えないかもしれない。'); }
+}
+async function onlineManualGuest(){
+  onlineOpenPanel();
+  let offer;
+  try{ offer=onlineDecodeSdp(onlineEl('onlineManualText').value); }
+  catch(e){ onlineSetStatus('招待コードが読めなかったよ。ホストのコードを全部貼ってね。','');return; }
+  onlineCleanup();online.connecting=true;online.role='guest';online.manualRole='guest';
+  onlineSetStatus('返信コードを作ってるよ…','');
+  try{
+    const pc=onlineNewPeerConnection('guest');
+    await pc.setRemoteDescription(offer);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await onlineWaitIce(pc);
+    onlineEl('onlineManualText').value=onlineEncodeSdp(pc.localDescription);
+    onlineSetStatus('返信コードをホストに送ってね。ホストが接続したら自動で始まるよ。この画面は開いたままにしてね。','');
+  }catch(e){ onlineFail('返信コードを作れなかったよ。招待コードが合っているか確認してね。'); }
+}
+async function onlineManualConnect(){
+  if(!online.pc||online.manualRole!=='host'){
+    onlineSetStatus('先に「招待コードを作る」でホストの招待コードを作ってね。','');return;
+  }
+  let answer;
+  try{ answer=onlineDecodeSdp(onlineEl('onlineManualText').value); }
+  catch(e){ onlineSetStatus('返信コードが読めなかったよ。ゲストの返信を全部貼ってね。','');return; }
+  try{
+    await online.pc.setRemoteDescription(answer);
+    onlineSetStatus('接続してるよ…つながったら自動で始まるよ。','');
+    online.joinTimer=setTimeout(()=>{
+      if(!online.connected)
+        onlineFail('つながらなかったよ。スマホ回線同士はNATの壁でつながらない場合がある。Wi-Fi同士で試してね。');
+    },18000);
+  }catch(e){ onlineFail('接続できなかったよ。返信コードが合っているか確認してね。'); }
+}
+// ホスト: 状態を約30回/秒送る。ゲスト: 入力を約30回/秒送る。
+function onlineTick(now){
+  if(mode!=='online'||!online.connected)return;
+  if(now-online.lastSentAt<33)return;
+  online.lastSentAt=now;
+  if(online.role==='host')onlineSend(onlineSnapshot());
+  else if(online.role==='guest')onlineSend({t:'input',input:playerInput()});
+}
+function onlineGuestInterpolate(dt){
+  if(online.role!=='guest'||!online.targets)return;
+  const k=1-Math.exp(-dt*20);
+  for(const [f,t] of [[p1,online.targets.p1],[p2,online.targets.p2]]){
+    if(!t)continue;
+    f.prevX=f.x;f.prevY=f.y;
+    f.x+=(t.x-f.x)*k;f.y+=(t.y-f.y)*k;
+    if(Math.abs(t.x-f.x)<0.4)f.x=t.x;
+    if(Math.abs(t.y-f.y)<0.4)f.y=t.y;
+  }
+  for(const b of bullets){
+    if(b.tx===undefined)continue;
+    b.px=b.x;b.py=b.y;
+    b.x+=(b.tx-b.x)*k;b.y+=(b.ty-b.y)*k;
+    b.age+=dt;
+  }
+}
+
 // clickだけでなくpointerdownでも開始する（タッチ環境でclickが潰れる場合の保険）。
 // 二重発火は時刻ガードで防ぐ。
 let lastStartTap=0;
@@ -2957,7 +3448,11 @@ function drawHUD(){
   ctx.font='bold 13px sans-serif';ctx.fillStyle='#bcd2ff';
   ctx.fillText(p1.name,W/2-248,38);ctx.fillText(p2.name,W/2+248,38);
   ctx.font='bold 12px sans-serif';ctx.fillStyle='#ffe9a8';
-  if(mode==='spectate'){
+  if(mode==='online'){
+    const stale=performance.now()-online.lastRemoteAt>2500;
+    ctx.fillText('オンライン対戦　'+(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）')+
+      (stale?'　相手の通信待ち…':'　接続中'),W/2,66);
+  }else if(mode==='spectate'){
     ctx.fillText('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習',W/2,66);
   }else if(cpuDifficulty==='strongest'){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
@@ -2977,14 +3472,17 @@ function drawHUD(){
   if(roundState==='roundEnd'&&!winner){
     ctx.font='bold 40px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=7;
-    const t=p1.alive?(mode==='spectate'?'CPU-Aの勝ち！':'あなたの勝ち！')
-      :(p2.alive?(mode==='spectate'?'CPU-Bの勝ち！':'CPUの勝ち'):'引き分け');
+    const localWin=mode==='online'?(online.role==='host'?p1.alive:p2.alive):p1.alive;
+    const t=(p1.alive||p2.alive)
+      ?(mode==='spectate'?(p1.alive?'CPU-Aの勝ち！':'CPU-Bの勝ち！')
+        :(localWin?'あなたの勝ち！':(mode==='online'?'相手の勝ち':'CPUの勝ち')))
+      :'引き分け';
     ctx.strokeText(t,W/2,H/2-70);ctx.fillText(t,W/2,H/2-70);
   }
   if(winner){
     ctx.fillStyle='rgba(5,8,25,.55)';ctx.fillRect(0,0,W,H);
     ctx.font='bold 58px sans-serif';ctx.fillStyle='#ffe259';
-    ctx.fillText(mode==='spectate'?(winner.name+' WIN!'):(winner===p1?'YOU WIN!':'CPU WIN'),W/2,H/2-30);
+    ctx.fillText(mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN')),W/2,H/2-30);
     ctx.font='bold 20px sans-serif';ctx.fillStyle='#fff';
     ctx.fillText(p1.score+' - '+p2.score+'　タップ／クリックで再戦',W/2,H/2+18);
   }
@@ -3383,7 +3881,8 @@ document.getElementById('mapSelect').addEventListener('change',e=>{
   setMap(e.target.value);playSfx('ui');
 });
 document.getElementById('stopBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();stopToTitle();
+  e.preventDefault();
+  if(mode==='online')onlineLeave();else stopToTitle();
 });
 document.getElementById('practiceTurretBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();
@@ -3393,7 +3892,8 @@ document.getElementById('practiceTurretBtn').addEventListener('pointerdown',e=>{
   playSfx('ui');
 });
 addEventListener('keydown',e=>{
-  if(e.code==='Escape'&&(mode==='spectate'||mode==='practice'))stopToTitle();
+  if(e.code==='Escape'&&mode==='online')onlineLeave();
+  else if(e.code==='Escape'&&(mode==='spectate'||mode==='practice'))stopToTitle();
 });
 applyLayout(settings.layout);
 applyJumpButtonSetting();
@@ -3411,6 +3911,14 @@ window.OneHitArena={
   stopTraining,trainingState:()=>({training,trainCancelRequested,trainMatches:settings.trainMatches}),
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
   startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,
+  onlineState:()=>({mode,role:online.role,connected:online.connected,
+    connecting:online.connecting,code:online.code,
+    status:(document.getElementById('onlineStatus')||{}).textContent||''}),
+  onlineSnapshot:()=>onlineSnapshot(),
+  onlineApplySnapshot:(snap)=>{ onlineApplySnapshot(snap);return true; },
+  onlineOnData:(msg)=>{ onlineOnData(msg);return true; },
+  startOnlineMatch:(role)=>{ startOnlineMatch(role);return true; },
+  onlineCleanup:()=>{ onlineCleanup();return true; },
   practiceState:()=>({mode,roundState,
     stats:practiceStats?JSON.parse(JSON.stringify(practiceStats)):null,
     turretT:+practiceTurretT.toFixed(2),turretOn:practiceTurretOn,
@@ -3482,7 +3990,7 @@ const counterBtnEl=document.getElementById('btnBlock');
 let counterBtnShown='';
 function updateCounterButton(){
   if(layoutEditing)return;
-  const cd=p1.counterCd;
+  const cd=(mode==='online'&&online.role==='guest')?p2.counterCd:p1.counterCd;
   const label=cd>0?('カウンター\n'+cd.toFixed(1)):'カウンター';
   if(label!==counterBtnShown){
     counterBtnShown=label;
@@ -3500,7 +4008,9 @@ function step(now){
   if(slowmo>0){ slowmo-=dt; dt*=0.32; }
   shake=Math.max(0,shake-46*dt);
 
-  if(roundState==='count'){
+  if(roundState==='count'&&mode==='online'&&online.role==='guest'){
+    onlineGuestInterpolate(dt);
+  }else if(roundState==='count'){
     roundTimer-=dt;
     if(roundTimer<=0){ roundState='fight';playSfx('go'); }
   }else if(roundState==='fight'){
@@ -3522,13 +4032,23 @@ function step(now){
       p2.practiceInvulnT=Math.max(0,(p2.practiceInvulnT||0)-dt);
       if(practiceLastTech)practiceLastTech.t+=dt;
       detectPracticeTechnique();
+    }else if(mode==='online'&&online.role==='guest'){
+      // ゲストは物理を回さず、ホストのスナップショットへ補間する
+      onlineGuestInterpolate(dt);
+    }else if(mode==='online'){
+      const pin=playerInput();
+      updateFighter(p1,p2,pin,dt);
+      if(roundState==='fight')updateFighter(p2,p1,online.remoteInput,dt);
+      if(roundState==='fight')updateBullets(dt);
     }else{
       const pin=playerInput();
       observePlayer(pin,dt);
       updateFighter(p1,p2,pin,dt);
       if(roundState==='fight')updateFighter(p2,p1,cpuInput(p2,p1,dt),dt);
+      if(roundState==='fight')updateBullets(dt);
     }
-    if(roundState==='fight'&&mode!=='practice')updateBullets(dt);
+  }else if(roundState==='roundEnd'&&mode==='online'&&online.role==='guest'){
+    onlineGuestInterpolate(dt); // 次ラウンドはホストのスナップショットで始まる
   }else if(roundState==='roundEnd'){
     roundTimer-=dt;
     // survivors keep moving a little
@@ -3538,7 +4058,7 @@ function step(now){
     if(roundTimer<=0){
       if(p1.score>=WIN_SCORE||p2.score>=WIN_SCORE){
         winner=p1.score>=WIN_SCORE?p1:p2; roundState='over';
-        playSfx(mode==='spectate'||winner===p1?'win':'lose');
+        playSfx(mode==='spectate'||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
       }else{
         resetPositions();
         roundState='count'; roundTimer=0.8;
@@ -3550,6 +4070,7 @@ function step(now){
     if(pt.t>=pt.life)particles.splice(i,1);
   }
   for(let i=floaters.length-1;i>=0;i--){ floaters[i].t+=dt; if(floaters[i].t>1.1)floaters.splice(i,1); }
+  onlineTick(now);
   updateCounterButton();
   draw();
 }
@@ -3566,7 +4087,11 @@ setInterval(()=>{
 document.addEventListener('visibilitychange',()=>{ last=performance.now(); fit(); });
 cv.addEventListener('pointerdown',()=>{
   if(roundState==='over'){
-    if(mode==='spectate')startSpectate();else startMatch();
+    if(mode==='online'){
+      if(online.role==='host'){ startOnlineMatch('host');onlineSend(onlineSnapshot()); }
+      else onlineSend({t:'restart'});
+    }
+    else if(mode==='spectate')startSpectate();else startMatch();
   }
 });
 </script>
