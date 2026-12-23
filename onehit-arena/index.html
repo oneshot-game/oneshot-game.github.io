@@ -17,6 +17,8 @@
   .touch { position:absolute; z-index:5; transform:translate(-50%,-50%); touch-action:none; opacity:.60; }
   .touch:active { opacity:.95; }
   #game.layoutEditing .touch { opacity:1; }
+  /* 観戦中は操作ボタンが邪魔なので隠す（配置編集中は除く） */
+  #game.spectating:not(.layoutEditing) .touch { display:none; }
   #stickBase { width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); border-radius:50%; background:rgba(255,255,255,.06); border:2px solid rgba(255,255,255,.22); left:6.5%; top:88.5%; }
   #stickKnob { width:43.3%; height:43.3%; border-radius:50%; background:rgba(255,255,255,.35); border:2px solid rgba(255,255,255,.5); position:absolute; left:28.3%; top:28.3%; pointer-events:none; }
   .btn { width:clamp(52px,6.67cqw,68px); height:clamp(52px,6.67cqw,68px); border-radius:50%; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.35); color:#fff; font-size:clamp(10px,1.25cqw,12px); font-weight:bold; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15; }
@@ -1606,7 +1608,7 @@ function resetPositions(){
   bullets=[];particles=[];fightAge=0;touch.shootQueued=false;
 }
 function startMatch(){
-  mode='player';
+  mode='player';gameEl.classList.remove('spectating');
   p1.isCPU=false;p1.name='あなた';p1.params=Object.assign({},DEFAULT_GENOME);
   p2.isCPU=true;p2.name='CPU';
   p2.params=(cpuDifficulty==='strongest')
@@ -1621,7 +1623,7 @@ function startMatch(){
   updateBgm();
 }
 function startSpectate(){
-  mode='spectate';
+  mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p1.name='CPU-A';p1.params=Object.assign({},champion.genome);
   p2.isCPU=true;p2.name='CPU-B';p2.params=Object.assign({},champion.genome);
   p1.score=0;p2.score=0;winner=null;resetPositions();
@@ -1695,7 +1697,7 @@ function respawnPracticeFighter(f){
     counterBufT:0,shootCd:f===p1?0:999,practiceInvulnT:0.8});
 }
 function startPractice(){
-  mode='practice';
+  mode='practice';gameEl.classList.remove('spectating');
   p1.isCPU=false;p1.name='あなた';p1.params=Object.assign({},DEFAULT_GENOME);
   p2.isCPU=false;p2.name='的';p2.params=Object.assign({},DEFAULT_GENOME);
   p1.score=0;p2.score=0;winner=null;resetPositions();
@@ -1732,7 +1734,7 @@ function updatePracticeTurret(dt){
   burst(gx,gy,'#ffe259',4,120);
 }
 function stopToTitle(){
-  mode='player';roundState='title';winner=null;
+  mode='player';gameEl.classList.remove('spectating');roundState='title';winner=null;
   document.getElementById('stopBtn').textContent='観戦を止めてタイトルへ';
   p1.isCPU=false;p1.name='あなた';p2.isCPU=true;p2.name='CPU';
   p1.score=0;p2.score=0;resetPositions();
@@ -1800,7 +1802,7 @@ function onlineFail(msg){
   onlineSetStatus(msg,'');
 }
 function startOnlineMatch(role){
-  mode='online';online.role=role;online.connected=true;online.connecting=false;
+  mode='online';gameEl.classList.remove('spectating');online.role=role;online.connected=true;online.connecting=false;
   online.lastRemoteAt=performance.now();online.lastSentAt=0;online.seq=0;
   online.targets=null;online.prevScores=[0,0];online.prevBulletIds=new Set();
   p1.isCPU=false;p2.isCPU=false;
