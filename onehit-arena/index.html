@@ -103,7 +103,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-full-bgm</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-attack-mode</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -153,6 +153,7 @@
         <button class="smallBtn" id="jumpBtnToggle">ジャンプボタン：表示</button>
         <button class="smallBtn" id="layoutBtn">ボタン配置</button>
         <button class="smallBtn" id="soundToggle">効果音：オン</button>
+        <button class="smallBtn" id="attackModeToggle">攻撃：スティック</button>
       </div>
       <div class="btnRow" id="mapBgmRow">
         <span style="font-size:11px;color:#cfdcff;font-weight:bold">マップ</span>
@@ -194,7 +195,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.23-full-bgm';
+const BUILD_VERSION='v2026.12.23-attack-mode';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -282,6 +283,7 @@ addEventListener('keyup',e=>{
   const i=moveKeyOrder.indexOf(e.code); if(i>=0)moveKeyOrder.splice(i,1);
 });
 const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,aimX:0,aimY:0,aimActive:false};
+let attackMode='stick'; // 攻撃方式: 'stick'=狙いスティック / 'button'=向いている方向へ撃つボタン（設定読み込み後に同期）
 const stickBase=document.getElementById('stickBase'),stickKnob=document.getElementById('stickKnob');
 let stickId=null;
 let stickPrevY=0,stickPrevT=0,stickJumpArmed=true,stickJumpCdUntil=0;
@@ -343,6 +345,11 @@ bindBtn('btnJump','jump'); bindBtn('btnDash','dash');
 (function(){
   const el=document.getElementById('btnShoot'),knob=document.getElementById('shootKnob');let activeId=null;
   function aimMove(e){
+    if(attackMode==='button'){
+      // ボタン方式: ドラッグしても狙いは変わらず、ノブも中心のまま
+      touch.aimActive=false;touch.aimX=0;touch.aimY=0;
+      knob.style.left='28.3%';knob.style.top='28.3%';return;
+    }
     const r=el.getBoundingClientRect();
     const sx=e.clientX-(r.left+r.width/2),sy=e.clientY-(r.top+r.height/2);
     const rad=el.offsetWidth/2;
@@ -418,7 +425,7 @@ function playerInput(){
     jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62),
     dash:!!(keys.ShiftLeft||keys.ShiftRight||keys.KeyL||touch.dash),
     shoot:!!(keys.KeyJ||keys.KeyZ||touch.shoot||consumeShootQueue()),
-    aimActive:!!touch.aimActive,aimX:touch.aimX||0,aimY:touch.aimY||0,
+    aimActive:attackMode!=='button'&&!!touch.aimActive,aimX:attackMode==='button'?0:(touch.aimX||0),aimY:attackMode==='button'?0:(touch.aimY||0),
     counter:!!(keys.KeyK||keys.KeyX||touch.counter)};
 }
 
@@ -683,7 +690,9 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'synth',trainMatches:100,mapId:'arena'},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'synth',trainMatches:100,mapId:'arena',attackMode:'stick'},savedSettings);
+if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
+attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
 applyMap(settings.mapId);
 if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と別設定
@@ -804,6 +813,23 @@ function toggleSound(){
   storageSet(SETTINGS_KEY,settings);
   applySoundSetting();
   if(settings.soundOn){ initAudio(); playSfx('ui'); }
+}
+function applyAttackModeSetting(){
+  attackMode=settings.attackMode==='button'?'button':'stick';
+  if(attackMode==='button'){
+    // 切り替え時に狙いとノブをリセット（押しっぱなし中でも向きが残らない）
+    touch.aimActive=false;touch.aimX=0;touch.aimY=0;
+    const knob=document.getElementById('shootKnob');
+    if(knob){ knob.style.left='28.3%';knob.style.top='28.3%'; }
+  }
+  const t=document.getElementById('attackModeToggle');
+  if(t)t.textContent='攻撃：'+(attackMode==='button'?'ボタン':'スティック');
+}
+function toggleAttackMode(){
+  settings.attackMode=settings.attackMode==='button'?'stick':'button';
+  storageSet(SETTINGS_KEY,settings);
+  applyAttackModeSetting();
+  playSfx('ui');
 }
 let bgmFileMissing=false; // BGM別ファイルが読めない環境では合成フォンクへ切り替える
 function toggleBgm(){
@@ -4009,6 +4035,9 @@ document.getElementById('layoutVisibleToggle').addEventListener('pointerdown',e=
 document.getElementById('soundToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleSound();
 });
+document.getElementById('attackModeToggle').addEventListener('pointerdown',e=>{
+  e.preventDefault();toggleAttackMode();
+});
 document.getElementById('bgmSelect').addEventListener('change',e=>{
   setBgmTrack(e.target.value);
 });
@@ -4035,6 +4064,7 @@ applyJumpButtonSetting();
 syncMapSelect();
 syncBgmSelect();
 applySoundSetting();
+applyAttackModeSetting();
 updateLearnInfo();
 
 // テスト・確認用API（通常プレイでは使わない）
