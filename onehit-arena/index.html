@@ -102,7 +102,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-title-controls</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-title-controls2</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -165,14 +165,6 @@
       </div>
       <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
       <div id="trainStatus"></div>
-      <details id="titleHelp">
-        <summary>遊び方・操作説明（タップで開く）</summary>
-      <p>弾1発で即死。先に5本取ったら勝ち。<br>
-      ダッシュ（空中は方向入力で8方向・2ストック）・二段ジャンプ・壁張り付き／壁蹴り・スライディングジャンプ・急降下キャンセルで飛び回れ。<br>
-      空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。ダッシュ中に逆方向へ入力すると、勢いを保って反転するダッシュ切り返しができる（1回のダッシュで1回まで）。<br>
-      弾が近づいた瞬間にカウンター（約3秒に1回・ジャスト判定：持続0.25秒・半径56px）を押すと、返した弾が上下2発に分かれて飛ぶ。早押しでは返らない。アーマーはなく、弾1発で即死。下へ落ちても、上へ飛びすぎても場外で1本取られる（天井は高めで、高く飛ぶと画面が引いて赤い破線の上限ラインが見える）。弾は壁に当たると消える。弾速は試合が進むほど速くなる。</p>
-      <p style="margin-top:6px">スマホ：左スティック移動（上にはじくとジャンプ、空中でもう一度で二段。空中で横にはじき直すとタップストレイフ）／右ボタン（縦持ちでも横画面表示になります）　PC：A・D移動（空中で逆方向をタップでタップストレイフ） W/Spaceジャンプ S下 Shiftダッシュ J撃つ Kカウンター</p>
-      </details>
     </div>
     <button id="stopBtn" class="hidden">観戦を止めてタイトルへ</button>
     <button id="practiceTurretBtn" class="hidden">練習装置：オン</button>
@@ -201,7 +193,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.23-title-controls';
+const BUILD_VERSION='v2026.12.23-title-controls2';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
