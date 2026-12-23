@@ -41,7 +41,7 @@
   /* 配置編集中、非表示設定の操作は半透明で見せて再表示・調整できるようにする */
   #game.layoutEditing .touch.layoutHidden { opacity:.32; filter:grayscale(1); outline-color:rgba(255,90,90,.95); outline-style:dotted; }
   #game.layoutEditing .touch.layoutHidden.selected { outline-color:#8df5ff; outline-style:solid; }
-  #overlay { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; background:rgba(5,8,25,.72); border-radius:10px; color:#fff; text-align:center; padding:10px 16px; }
+  #overlay { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; background:rgba(5,8,25,.72); border-radius:10px; color:#fff; text-align:center; padding:10px 16px; }
   #overlay h1 { font-size:min(6vw,34px); font-size:clamp(18px,3.6cqw,34px); letter-spacing:.06em; margin-bottom:2px; text-shadow:0 3px 0 #243b8f,0 6px 18px rgba(0,0,0,.6); }
   #overlay p { font-size:min(3vw,13px); font-size:clamp(9px,1.55cqw,13px); line-height:1.38; color:#cfdcff; }
   #startBtn { margin-top:6px; padding:8px 32px; font-size:16px; font-weight:bold; color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 0 #b96a1e,0 10px 24px rgba(0,0,0,.5); }
@@ -801,37 +801,58 @@ function closeLayoutEditor(save){
   syncLayoutSizeUI();
   document.getElementById('layoutOverlay').classList.add('hidden');
   document.getElementById('overlay').classList.remove('hidden');
-  document.getElementById('onlineBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');
+applyLayout(settings.layout);
+  applyJumpButtonSetting();
+}
+
+// ---------- オンライン対戦ボタン ----------
+// 以前はこの登録が closeLayoutEditor() の中に入っていて、配置画面を閉じるまで
+// 一度も登録されず「押しても反応しない」状態だった。トップレベルで登録する。
+// pointerdown と click の両方を受け付け、二重発火は時刻ガードで防ぐ
+// （スマホ実機・WebView・縦持ち回転表示でも反応させるため）。
+function bindOnlineTap(id,fn){
+  const el=document.getElementById(id);
+  if(!el)return;
+  let lastAt=-1000; // ページ表示直後の初回タップも通す
+  const handler=e=>{
+    const now=performance.now();
+    if(now-lastAt<600)return;
+    lastAt=now;
+    if(e&&e.preventDefault)e.preventDefault();
+    try{ playSfx('ui'); }catch(err){}
+    try{
+      const r=fn(e);
+      if(r&&r.catch)r.catch(err=>{
+        try{ onlineOpenPanel();onlineSetStatus('エラーが出たよ（'+(err&&err.message||err)+'）。もう一度押すか、手動コード交換を使ってね。',''); }catch(e2){}
+      });
+    }catch(err){
+      try{ onlineOpenPanel();onlineSetStatus('エラーが出たよ（'+(err&&err.message||err)+'）。もう一度押すか、手動コード交換を使ってね。',''); }catch(e2){}
+    }
+  };
+  el.addEventListener('pointerdown',handler);
+  el.addEventListener('click',handler);
+}
+bindOnlineTap('onlineBtn',()=>{
   const panel=document.getElementById('onlinePanel');
   panel.classList.toggle('hidden');
-  if(!panel.classList.contains('hidden'))panel.scrollIntoView({block:'nearest'});
+  if(!panel.classList.contains('hidden')){
+    onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。Wi-Fi同士がつながりやすい。スマホ回線（4G/5G）同士はNATの壁でつながらない場合がある。','');
+    try{ panel.scrollIntoView({block:'nearest'}); }catch(err){}
+  }
 });
-document.getElementById('onlineCreateBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');onlineCreateRoom(0);
-});
-document.getElementById('onlineJoinBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');onlineJoinRoom();
-});
-document.getElementById('onlineCancelBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');onlineLeave();
+bindOnlineTap('onlineCreateBtn',()=>onlineCreateRoom(0));
+bindOnlineTap('onlineJoinBtn',()=>onlineJoinRoom());
+bindOnlineTap('onlineCancelBtn',()=>{
+  onlineLeave();
   document.getElementById('onlinePanel').classList.add('hidden');
 });
-document.getElementById('onlineManualToggle').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');
+bindOnlineTap('onlineManualToggle',()=>{
   document.getElementById('onlineManual').classList.toggle('hidden');
 });
-document.getElementById('onlineManualHostBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');onlineManualHost();
-});
-document.getElementById('onlineManualGuestBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');onlineManualGuest();
-});
-document.getElementById('onlineManualConnectBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();playSfx('ui');onlineManualConnect();
-});
-document.getElementById('onlineManualCopyBtn').addEventListener('pointerdown',async e=>{
-  e.preventDefault();playSfx('ui');
+bindOnlineTap('onlineManualHostBtn',()=>onlineManualHost());
+bindOnlineTap('onlineManualGuestBtn',()=>onlineManualGuest());
+bindOnlineTap('onlineManualConnectBtn',()=>onlineManualConnect());
+bindOnlineTap('onlineManualCopyBtn',async()=>{
   const ta=document.getElementById('onlineManualText');
   ta.select();
   try{ await navigator.clipboard.writeText(ta.value);
@@ -842,9 +863,6 @@ document.getElementById('onlineManualCopyBtn').addEventListener('pointerdown',as
     }catch(e2){ onlineSetStatus('コピーできなかったよ。コードを長押しで選んでコピーしてね。',''); }
   }
 });
-applyLayout(settings.layout);
-  applyJumpButtonSetting();
-}
 for(const c of LAYOUT_CONTROLS){
   const el=document.getElementById(c.id);
   if(!el)continue;
