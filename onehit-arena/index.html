@@ -3168,7 +3168,7 @@ function updateBullets(dt){
     if(!dead)for(const p of platforms){
       if(segRectHit(b.px,b.py,b.x,b.y,p)){dead=true;burst(b.x,b.y,'#cfe0ff',5,130);break;}
     }
-    if(!dead){
+    if(!dead&&roundState==='fight'){
       const foe=b.owner===p1?p2:p1;
       // カウンター受付窓の中なら、着弾前に弾き返す
       if(foe.alive&&tryCounterBullet(b,foe,b.owner)){
@@ -4045,6 +4045,7 @@ function step(now){
   }else if(roundState==='count'){
     p1.shootCd=Math.max(0,p1.shootCd-dt);
     p2.shootCd=Math.max(0,p2.shootCd-dt);
+    updateBullets(dt);
     roundTimer-=dt;
     if(roundTimer<=0){ roundState='fight';playSfx('go'); }
   }else if(roundState==='fight'){
@@ -4053,6 +4054,7 @@ function step(now){
       const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt);
       updateFighter(p1,p2,in1,dt);
       if(roundState==='fight')updateFighter(p2,p1,in2,dt);
+      updateBullets(dt); // 観戦でも弾を動かす（ないと弾が止まって溜まる）
     }else if(mode==='practice'){
       const pin=playerInput();
       updateFighter(p1,p2,pin,dt);
@@ -4098,6 +4100,8 @@ function step(now){
         roundState='count'; roundTimer=0.8;
       }
     }
+  }else if(!(mode==='online'&&online.role==='guest')){
+    updateBullets(dt); // title / over でも残った弾を止めない
   }
   for(let i=particles.length-1;i>=0;i--){
     const pt=particles[i]; pt.t+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=900*dt; pt.rot+=pt.vr*dt;
