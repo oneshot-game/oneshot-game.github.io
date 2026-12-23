@@ -82,7 +82,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-spectate-bullets</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-spectate-button</div>
       <p>弾1発で即死。先に5本取ったら勝ち。<br>
       ダッシュ（空中は方向入力で8方向・2ストック）・二段ジャンプ・壁張り付き／壁蹴り・スライディングジャンプ・急降下キャンセルで飛び回れ。<br>
       空中ダッシュ／ジャンプの直後に移動を切り替える（タップ）と、勢いを保って鋭く曲がるタップストレイフができる。ダッシュ中に逆方向へ入力すると、勢いを保って反転するダッシュ切り返しができる（1回のダッシュで1回まで）。<br>
@@ -98,6 +98,7 @@
       <div class="btnRow">
         <button class="smallBtn" id="practiceBtn" style="font-size:13px;padding:7px 18px">訓練場（キャラコン練習）</button>
         <button class="smallBtn" id="onlineBtn" style="font-size:13px;padding:7px 18px">オンライン対戦</button>
+        <button class="smallBtn" id="spectateBtn" style="font-size:13px;padding:7px 18px;border-color:#8df5ff;background:rgba(80,200,255,.28)">ボット同士の対戦（最強CPU同士を観る）</button>
       </div>
       <div id="onlinePanel" class="hidden">
         <h2>オンライン対戦（1v1）</h2>
@@ -132,7 +133,6 @@
       <div class="btnRow">
         <button class="smallBtn" id="trainBtn">CPU同士で鍛える（100試合）</button>
         <button class="smallBtn hidden" id="trainStopBtn">鍛錬を止める</button>
-        <button class="smallBtn" id="spectateBtn">最強CPU同士を観る</button>
         <button class="smallBtn" id="resetLearnBtn">学習リセット</button>
         <button class="smallBtn" id="jumpBtnToggle">ジャンプボタン：表示</button>
         <button class="smallBtn" id="layoutBtn">ボタン配置</button>
@@ -178,7 +178,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.23-spectate-bullets';
+const BUILD_VERSION='v2026.12.23-spectate-button';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -3862,11 +3862,22 @@ document.getElementById('trainBtn').addEventListener('pointerdown',async e=>{
 document.getElementById('trainStopBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();stopTraining();
 });
-document.getElementById('practiceBtn').addEventListener('pointerdown',e=>{
-  e.preventDefault();if(training)return;startPractice();
-});
-document.getElementById('spectateBtn').addEventListener('pointerdown',async e=>{
-  e.preventDefault();if(training)return;
+function bindTitleTap(id,fn){
+  const el=document.getElementById(id);if(!el)return;
+  let lastAt=-1000;
+  const handler=e=>{
+    const now=performance.now();
+    if(now-lastAt<600)return;
+    lastAt=now;
+    if(e&&e.preventDefault)e.preventDefault();
+    fn(e);
+  };
+  el.addEventListener('pointerdown',handler);
+  el.addEventListener('click',handler);
+}
+bindTitleTap('practiceBtn',()=>{ if(training)return;startPractice(); });
+bindTitleTap('spectateBtn',async()=>{
+  if(training)return;
   if(champion.generation<=0)await trainChampion(100); // 未鍛錬なら鍛えてから観戦
   startSpectate();
 });
