@@ -4,11 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ワンパンアリーナ">
+<meta name="theme-color" content="#0b1026">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <title>ワンパンアリーナ - 1v1 シューティング</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { width:100%; height:100%; overflow:hidden; background:#0b1026; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-  #wrap { position:fixed; inset:0; overflow:hidden; background:radial-gradient(ellipse at 50% 30%, #1b2a5e 0%, #0b1026 70%); }
+  html,body { width:100%; height:100%; height:100dvh; overflow:hidden; background:#0b1026; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  #wrap { position:fixed; inset:0; height:100dvh; overflow:hidden; background:radial-gradient(ellipse at 50% 30%, #1b2a5e 0%, #0b1026 70%); }
   /* JSが中央配置し、縦長画面では90度回転して横画面表示にする */
   #game { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); container-type:inline-size; }
   canvas { display:block; border-radius:10px; box-shadow:0 10px 50px rgba(0,0,0,.6); }
@@ -83,6 +91,9 @@
   #titleHelp[open] summary { margin-bottom:5px; }
   #fullscreenBtn { position:absolute; z-index:11; right:10px; top:10px; padding:7px 14px; font-size:12px; font-weight:bold; color:#fff; background:rgba(10,16,44,.78); border:2px solid rgba(141,245,255,.65); border-radius:999px; cursor:pointer; }
   #fullscreenBtn:active { background:rgba(80,200,255,.45); }
+  #iosGuide { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,90%); padding:18px; text-align:center; color:#fff; background:rgba(10,16,44,.96); border:2px solid rgba(141,245,255,.7); border-radius:18px; font-size:15px; line-height:1.7; }
+  #iosGuide b { color:#ffe259; }
+  #iosGuide button { margin-top:10px; padding:8px 28px; font-size:14px; font-weight:bold; color:#08122e; background:#ffe259; border:none; border-radius:999px; cursor:pointer; }
   #stopBtn { position:absolute; z-index:8; right:12px; top:52px; padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
   #endPanel { position:absolute; z-index:9; left:50%; top:60%; transform:translate(-50%,-50%); display:flex; gap:14px; }
   #endPanel button { padding:14px 30px; font-size:18px; font-weight:bold; border-radius:999px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.5); }
@@ -109,7 +120,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-guest-lag</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-iphone-lag</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -175,6 +186,7 @@
       <div id="trainStatus"></div>
     </div>
     <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
+    <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <button id="stopBtn" class="hidden">観戦を止めてタイトルへ</button>
     <div id="endPanel" class="hidden">
       <button id="rematchBtn">再戦</button>
@@ -206,7 +218,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.24-guest-lag';
+const BUILD_VERSION='v2026.12.24-iphone-lag';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -232,9 +244,18 @@ fit();
 // フルスクリーン遷移が完了せず画面が固まることがあるため。
 // 横画面表示は上のCSS回転（fit）だけで行い、全画面は右上ボタンを押したときだけ切り替える。
 const fullscreenBtn=document.getElementById('fullscreenBtn');
+const iosGuide=document.getElementById('iosGuide');
+function isStandalone(){ return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||(window.matchMedia&&matchMedia('(display-mode: fullscreen)').matches)); }
 function isFullscreen(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
-function syncFullscreenBtn(){ fullscreenBtn.textContent=isFullscreen()?'全画面を解除':'全画面'; }
+function syncFullscreenBtn(){ fullscreenBtn.textContent=isStandalone()?'全画面中':(isFullscreen()?'全画面を解除':'全画面'); }
+document.getElementById('iosGuideClose').addEventListener('click',()=>iosGuide.classList.add('hidden'));
+syncFullscreenBtn();
 async function toggleFullscreen(){
+  if(isStandalone())return;
+  const el0=document.documentElement;
+  if(!el0.requestFullscreen&&!el0.webkitRequestFullscreen){
+    iosGuide.classList.remove('hidden'); return;
+  }
   try{
     if(isFullscreen()){
       const p=document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen&&document.webkitExitFullscreen();
@@ -248,8 +269,7 @@ async function toggleFullscreen(){
       try{ const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape'); if(q&&q.catch)q.catch(()=>{}); }catch(e){}
     }
   }catch(e){
-    fullscreenBtn.textContent='全画面できません';
-    setTimeout(syncFullscreenBtn,1500);
+    iosGuide.classList.remove('hidden');
     return;
   }
   syncFullscreenBtn();
@@ -1477,7 +1497,8 @@ function updateMp3Bgm(){
     }
   }
   bgmAudio.volume=(typeof roundState!=='undefined'&&roundState!=='title')?0.38:0.16;
-  preloadNextBgm(info.id); syncBgmStatus();
+  if(roundState==='title'||roundState==='over')preloadNextBgm(info.id); // 対戦中に次曲のbase64読み込みを走らせない
+  syncBgmStatus();
   if(bgmAudio.paused){
     const trackId=info.id;
     const pr=bgmAudio.play();
@@ -1924,8 +1945,10 @@ function stopToTitle(){
 }
 // 対戦終了画面のボタン（再戦／タイトルへ戻る）。
 // 勝敗が決まったら必ず中央に出し、それ以外の状態では隠す。
+let _endPanelShown=null;
 function syncEndPanel(){
   const show=(roundState==='over'&&!!winner);
+  if(show===_endPanelShown)return; _endPanelShown=show;
   document.getElementById('endPanel').classList.toggle('hidden',!show);
 }
 function rematchFromEnd(){
@@ -2017,37 +2040,37 @@ function startOnlineMatch(role){
   updateBgm();
 }
 function onlineFighterState(f){
-  return {x:Math.round(f.x*10)/10,y:Math.round(f.y*10)/10,
+  return {x:Math.round(f.x),y:Math.round(f.y),
     vx:Math.round(f.vx),vy:Math.round(f.vy),face:f.face,alive:f.alive,
-    ground:f.ground,crouch:f.crouch,slideT:+f.slideT.toFixed(3),
-    dashT:+f.dashT.toFixed(3),strafeT:+f.strafeT.toFixed(3),
+    ground:f.ground,crouch:f.crouch,slideT:+f.slideT.toFixed(2),
+    dashT:+f.dashT.toFixed(2),strafeT:+f.strafeT.toFixed(2),
     fastFall:f.fastFall,wallSliding:!!f.wallSliding,
-    dashStock:f.dashStock,counterCd:+f.counterCd.toFixed(3),
-    counterT:+f.counterT.toFixed(3),anim:+f.anim.toFixed(3),score:f.score};
+    dashStock:f.dashStock,counterCd:+f.counterCd.toFixed(2),
+    counterT:+f.counterT.toFixed(2),anim:+f.anim.toFixed(2),score:f.score};
 }
 function onlineSnapshot(){
   return {t:'snap',seq:++online.seq,ackT:online.ackT,mapId:currentMap.id,
-    roundState,roundTimer:+roundTimer.toFixed(3),countFull,fightAge:+fightAge.toFixed(3),
+    roundState,roundTimer:+roundTimer.toFixed(2),countFull,fightAge:+fightAge.toFixed(2),
     winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
     p1:onlineFighterState(p1),p2:onlineFighterState(p2),
-    bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x*10)/10,y:Math.round(b.y*10)/10,
+    bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),
       vx:Math.round(b.vx),vy:Math.round(b.vy),owner:b.owner===p1?0:1,
-      speed:Math.round(b.speed||Math.hypot(b.vx,b.vy)),age:+b.age.toFixed(3),
+      speed:Math.round(b.speed||Math.hypot(b.vx,b.vy)),age:+b.age.toFixed(2),
       countered:!!b.countered}))};
 }
 function onlineApplyFighter(f,st,isSelf){
   if(!st)return;
   // ホスト状態は片道遅延ぶん過去の姿。速度で現在へ外挿してから合わせる
   // （過去位置へ追従すると常時遅れて見えるのがゲストのラグ感の主因）。
-  const age=Math.min(0.12,online.rtt/2000);
+  const age=Math.min(0.08,online.rtt/2000); // 外挿上限80ms（行き過ぎて戻る感を減らす）
   const tx=st.x+st.vx*age, ty=st.y+st.vy*age;
   f.score=st.score;
   if(isSelf&&f.alive&&st.alive&&online.targets){
     // 自キャラはローカル予測が主。ホスト状態は誤差補正だけに使う。
     const dx=tx-f.x,dy=ty-f.y,err=Math.hypot(dx,dy);
     if(err>200){ f.x=tx;f.y=ty;f.vx=st.vx;f.vy=st.vy;f.ground=st.ground;f.dashStock=st.dashStock; }
-    else if(err>6){ f.x+=dx*0.22;f.y+=dy*0.22; }
-    if(f.dashT<=0&&f.strafeT<=0){ f.vx+=(st.vx-f.vx)*0.18;f.vy+=(st.vy-f.vy)*0.18; }
+    else if(err>10){ f.x+=dx*0.10;f.y+=dy*0.10; } // 60回/秒で22%寄せは引き戻し感が強いので弱める
+    if(f.dashT<=0&&f.strafeT<=0){ f.vx+=(st.vx-f.vx)*0.10;f.vy+=(st.vy-f.vy)*0.10; }
     f.dashStock=Math.min(f.dashStock,st.dashStock);
     f.counterCd=Math.max(f.counterCd,st.counterCd);
     f.counterT=Math.max(f.counterT,st.counterT);
@@ -2087,7 +2110,7 @@ function onlineApplySnapshot(snap){
         evadeCounted:false,grazed:false,harmlessTo:null};
       if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0});
     }
-    const bAge=Math.min(0.12,online.rtt/2000);
+    const bAge=Math.min(0.08,online.rtt/2000);
     b.tx=bs.x+bs.vx*bAge;b.ty=bs.y+bs.vy*bAge;b.vx=bs.vx;b.vy=bs.vy;b.tAt=performance.now();
     b.owner=bs.owner===0?p1:p2;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
     next.push(b);
@@ -2358,7 +2381,7 @@ async function onlineManualConnect(){
 // パケットロスで後続が止まる（信頼性ありチャネルの頭詰まり）が起きない。
 function onlineTick(now){
   if(mode!=='online'||!online.connected)return;
-  if(now-online.lastSentAt<15)return;
+  if(now-online.lastSentAt<14)return;
   online.lastSentAt=now;
   if(online.role==='host')onlineSend(onlineSnapshot());
   else if(online.role==='guest')onlineSend({t:'input',seq:++online.inputSeq,t0:now,
@@ -2421,6 +2444,7 @@ startBtnEl.addEventListener('click',onStartTap);
 
 function burst(x,y,color,n,speed){
   if(simMode)return;
+  if(particles.length>200)particles.splice(0,particles.length-200); // iOS描画負荷のため上限
   for(let i=0;i<n;i++){
     const a=Math.random()*Math.PI*2,s=speed*(0.3+Math.random());
     particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:0.5+Math.random()*0.5,t:0,color,size:3+Math.random()*6,rot:Math.random()*6,vr:(Math.random()-0.5)*14});
@@ -3493,11 +3517,16 @@ function roundRect(x,y,w,h,r){
   ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
   ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
 }
-const stars=Array.from({length:110},()=>({x:Math.random()*WORLD_W,y:Math.random()*H*0.75,r:Math.random()*1.8+0.4,tw:Math.random()*6}));
+const stars=Array.from({length:70},()=>({x:Math.random()*WORLD_W,y:Math.random()*H*0.75,r:Math.random()*1.8+0.4,tw:Math.random()*6}));
 let timeMs=0;
+let _bgGrad=null,_bgGradKey='';
 function drawBG(){
-  const g=ctx.createLinearGradient(0,camTop,0,camBottom);
-  g.addColorStop(0,'#16235c');g.addColorStop(0.55,'#27408f');g.addColorStop(1,'#3a2a72');
+  const gk=Math.round(camTop/8)+'/'+Math.round(camBottom/8);
+  if(gk!==_bgGradKey){ _bgGradKey=gk;
+    _bgGrad=ctx.createLinearGradient(0,camTop,0,camBottom);
+    _bgGrad.addColorStop(0,'#16235c');_bgGrad.addColorStop(0.55,'#27408f');_bgGrad.addColorStop(1,'#3a2a72');
+  }
+  const g=_bgGrad;
   ctx.fillStyle=g;ctx.fillRect(camLeft,camTop,camRight-camLeft,camBottom-camTop);
   // moon
   ctx.fillStyle='#f6f0c8';ctx.beginPath();ctx.arc(1120,78,34,0,7);ctx.fill();
@@ -3514,9 +3543,10 @@ function drawBG(){
   }
   // 上限ライン（天井・上画面外判定の目印）: 線より上の危険ゾーン＋赤い破線。
   // カメラが引いたときに画面内へ入るので、近づく前に見える。
-  const tg=ctx.createLinearGradient(0,CEILING_Y-70,0,CEILING_Y+34);
-  tg.addColorStop(0,'rgba(255,70,70,.40)');tg.addColorStop(0.67,'rgba(255,70,70,.34)');
-  tg.addColorStop(1,'rgba(255,70,70,0)');
+  if(!drawBG._tg){ const t=ctx.createLinearGradient(0,CEILING_Y-70,0,CEILING_Y+34);
+    t.addColorStop(0,'rgba(255,70,70,.40)');t.addColorStop(0.67,'rgba(255,70,70,.34)');
+    t.addColorStop(1,'rgba(255,70,70,0)');drawBG._tg=t; }
+  const tg=drawBG._tg;
   ctx.fillStyle=tg;ctx.fillRect(26,CEILING_Y-70,WORLD_W-52,104);
   ctx.save();
   ctx.strokeStyle='rgba(255,90,90,.95)';ctx.lineWidth=3;ctx.setLineDash([16,10]);
@@ -3525,8 +3555,10 @@ function drawBG(){
   ctx.restore();
   // side walls（天井まで伸ばす）
   for(const x of [0,WORLD_W-26]){
-    const wg=ctx.createLinearGradient(x,0,x+26,0);
-    wg.addColorStop(0,'#2c3f7d');wg.addColorStop(1,'#16235c');
+    drawBG._wg=drawBG._wg||{};
+    if(!drawBG._wg[x]){ const w=ctx.createLinearGradient(x,0,x+26,0);
+      w.addColorStop(0,'#2c3f7d');w.addColorStop(1,'#16235c');drawBG._wg[x]=w; }
+    const wg=drawBG._wg[x];
     ctx.fillStyle=wg;ctx.fillRect(x,CEILING_Y-70,26,camBottom-(CEILING_Y-70));
     ctx.fillStyle='rgba(140,200,255,.5)';
     for(let y=CEILING_Y-52;y<camBottom;y+=54)ctx.fillRect(x+ (x===0?20:2),y,4,26);
@@ -3543,8 +3575,9 @@ function drawPlatform(p){
   ctx.closePath();ctx.fill();
   ctx.fillStyle='#7a5a33';
   ctx.beginPath();ctx.moveTo(p.x+p.w*0.3,p.y+p.h);ctx.lineTo(p.x+p.w*0.5,p.y+p.h+(p.main?66:42));ctx.lineTo(p.x+p.w*0.44,p.y+p.h);ctx.closePath();ctx.fill();
-  const g=ctx.createLinearGradient(0,p.y,0,p.y+p.h);
-  g.addColorStop(0,'#57c96b');g.addColorStop(0.35,'#3da854');g.addColorStop(1,'#8a6538');
+  if(!p._grad){ const gr=ctx.createLinearGradient(0,p.y,0,p.y+p.h);
+    gr.addColorStop(0,'#57c96b');gr.addColorStop(0.35,'#3da854');gr.addColorStop(1,'#8a6538');p._grad=gr; }
+  const g=p._grad;
   ctx.fillStyle=g; roundRect(p.x,p.y,p.w,p.h,8); ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.35)'; roundRect(p.x+4,p.y+2,p.w-8,5,3); ctx.fill();
 }
@@ -3585,8 +3618,9 @@ function drawFighter(f){
   ctx.beginPath();ctx.moveTo(-5,12);ctx.lineTo(-5+lp,21);ctx.stroke();
   ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(6-lp,21);ctx.stroke();
   // body
-  const bg=ctx.createLinearGradient(0,-21,0,16);
-  bg.addColorStop(0,f.color);bg.addColorStop(1,f.dark);
+  if(!f._grad){ const gr=ctx.createLinearGradient(0,-21,0,16);
+    gr.addColorStop(0,f.color);gr.addColorStop(1,f.dark);f._grad=gr; }
+  const bg=f._grad;
   ctx.fillStyle=bg;roundRect(-14,-20,28,36,13);ctx.fill();
   ctx.strokeStyle='rgba(0,0,0,.28)';ctx.lineWidth=2;roundRect(-14,-20,28,36,13);ctx.stroke();
   // belly
@@ -4316,6 +4350,8 @@ function scheduleFrame(){
 }
 function frame(now){
   scheduleFrame();
+// 描画が重くてrAFが遅れても、入力・状態の送信だけは約60回/秒を維持する
+setInterval(()=>{ if(mode==='online'&&online.connected)onlineTick(performance.now()); },16);
   lastFrameAt=now;
   try{ step(now); }
   catch(err){
@@ -4339,9 +4375,13 @@ function updateCounterButton(){
     counterBtnEl.style.lineHeight='1.15';
   }
   const frac=cd>0?1-cd/COUNTER_COOLDOWN:1;
-  counterBtnEl.style.background='conic-gradient(rgba(140,255,160,.45) '+
-    Math.round(frac*360)+'deg, rgba(140,255,160,.12) 0deg)';
-  counterBtnEl.style.opacity=cd>0?'0.75':'1';
+  const bucket=Math.round(frac*24); // 毎フレームDOMスタイルを書かない（iOS負荷対策）
+  if(bucket!==updateCounterButton._b){
+    updateCounterButton._b=bucket;
+    counterBtnEl.style.background='conic-gradient(rgba(140,255,160,.45) '+
+      Math.round(frac*360)+'deg, rgba(140,255,160,.12) 0deg)';
+    counterBtnEl.style.opacity=cd>0?'0.75':'1';
+  }
 }
 function step(now){
   let dt=Math.min(0.033,Math.max(0,(now-last)/1000)); last=now; timeMs=now;
