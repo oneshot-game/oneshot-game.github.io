@@ -136,7 +136,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-smooth2</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-cover-map</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -275,7 +275,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-replay-rematch';
+const BUILD_VERSION='v2026.12.25-cover-map';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -350,8 +350,10 @@ for(const ev of ['fullscreenchange','webkitfullscreenchange'])
 addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---------- stage ----------
-// マップは2つ。どちらも横幅1240px（壁間1188px）で、左右の壁・場外（下）・天井（上画面外）は共通で、
+// マップは3つ。どちらも横幅1240px（壁間1188px）で、左右の壁・場外（下）・天井（上画面外）は共通で、
 // 足場配置と開始位置、CPUが目標にする段の高さ（bands）だけが違う。
+// solids は遮蔽物（固体）: 弾を止め、キャラはぶつかって壁蹴り・壁張り付きができ、上にも乗れる。
+// 足場（下から通り抜けられる）と区別するため、見た目も石の柱にする。
 // 段差はジャンプ（約173px）で届く高さに収めてある。
 const MAPS=[
  {id:'arena',label:'スタンダード',
@@ -380,14 +382,49 @@ const MAPS=[
     {x:90,y:190,w:180,h:16},
     {x:970,y:190,w:180,h:16},
   ]},
+ {id:'fortress',label:'要塞ウォール（遮蔽物）',
+  // 中央の高い柱と左右の低い壁で地上の射線を切る。壁の陰に隠れて
+  // 撃ち合いを仕切り直したり、柱を壁蹴りして上を取ったりできる。
+  // 柱の上（316）へは地上からジャンプで届き、低い壁（372）は跳び越えられる。
+  spawn:[{x:210,y:420},{x:1002,y:420}],
+  bands:[447,335,219,147],
+  platforms:[
+    {x:170,y:468,w:900,h:30,main:true},
+    {x:120,y:356,w:200,h:16},
+    {x:920,y:356,w:200,h:16},
+    {x:300,y:240,w:170,h:16},
+    {x:770,y:240,w:170,h:16},
+    {x:110,y:168,w:170,h:16},
+    {x:960,y:168,w:170,h:16},
+  ],
+  solids:[
+    {x:356,y:372,w:36,h:96},
+    {x:848,y:372,w:36,h:96},
+    {x:596,y:316,w:48,h:152},
+  ]},
 ];
+const MAP_MIN_VERSION={fortress:3}; // このマップを知らない旧版相手とは使わない
 let currentMap=MAPS[0];
 let platforms=currentMap.platforms;
+let solids=currentMap.solids||[];
 function mapInfo(id){ return MAPS.find(m=>m.id===id)||MAPS[0]; }
 function applyMap(id){
   currentMap=mapInfo(id);
   platforms=currentMap.platforms;
+  solids=currentMap.solids||[];
   return currentMap;
+}
+// 遮蔽物（固体）の側に接しているか。-1=左側に壁、1=右側に壁、0=なし。
+// 外周の壁も同じ扱いにして、壁蹴り・壁張り付きを遮蔽物でも使えるようにする。
+function wallSideNear(f){
+  if(f.x<=WALL_L+2)return -1;
+  if(f.x+f.w>=WALL_R-2)return 1;
+  for(const s of solids){
+    if(f.y+f.h<=s.y+4||f.y>=s.y+s.h-4)continue; // 上に乗っている／下にいる時は壁ではない
+    if(Math.abs((f.x+f.w)-s.x)<=2)return 1;
+    if(Math.abs(f.x-(s.x+s.w))<=2)return -1;
+  }
+  return 0;
 }
 const WALL_L=26,WALL_R=WORLD_W-26;
 
@@ -2676,9 +2713,15 @@ function onlineOnData(data){
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(msg.mapId)applyMap(msg.mapId);
     if(mode!=='online')startOnlineMatch('guest');
-    onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+    onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
   }else if(msg.t==='ready'&&online.role==='host'){
     online.peerLegacy=!msg.v;
+    // 遮蔽物マップを知らない旧版ゲストとは、そのマップを使わず
+    // スタンダードで対戦する（相手の画面と食い違わせない）。
+    if((msg.v||0)<(MAP_MIN_VERSION[currentMap.id]||0)){
+      applyMap('arena');
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+    }
     if(isFinite(msg.rating))online.oppRating=msg.rating;
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(mode!=='online')startOnlineMatch('host');
@@ -2739,11 +2782,11 @@ function onlineWireConn(conn,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:2,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
     }
   });
   conn.on('close',()=>{
@@ -2801,7 +2844,7 @@ function onlineTryRelay(role,code){
           done(true);
         }else if(msg.peers>=1){
           onlineSetStatus('サーバー経由でつながった！ホストの開始を待ってるよ。','');
-          onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
           done(true);
         }else{
           try{ws.close();}catch(err){} if(online.ws===ws)online.ws=null; done(false);
@@ -2817,7 +2860,7 @@ function onlineTryRelay(role,code){
         if(role==='host'&&mode!=='online'){
           onlineSetStatus('相手が来た！対戦を始めるよ。',code);
           startOnlineMatch('host');
-          onlineSend({t:'hello',v:2,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
           onlineSend(onlineSnapshot());
         }
         return;
@@ -3136,11 +3179,11 @@ function onlineWireDataChannel(dc,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。','');
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:2,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -3271,6 +3314,13 @@ function onlineGuestInterpolate(dt){
     // 素の直線外挿だと着地のたびに足場へ沈んでから補正で跳ね上がる。
     if(p1.x<WALL_L){ p1.x=WALL_L;if(p1.vx<0)p1.vx=0; }
     if(p1.x+p1.w>WALL_R){ p1.x=WALL_R-p1.w;if(p1.vx>0)p1.vx=0; }
+    for(const s of solids){ // 遮蔽物へめり込まないよう押し戻す
+      if(p1.x+p1.w>s.x&&p1.x<s.x+s.w&&p1.y+p1.h>s.y&&p1.y<s.y+s.h){
+        if(p1.prevY+p1.h<=s.y+10&&p1.vy>=0){ p1.y=s.y-p1.h;p1.vy=0;p1.ground=true; }
+        else if(p1.x+p1.w/2<s.x+s.w/2){ p1.x=s.x-p1.w;if(p1.vx>0)p1.vx=0; }
+        else{ p1.x=s.x+s.w;if(p1.vx<0)p1.vx=0; }
+      }
+    }
     if(!p1.ground&&p1.vy>=0){
       for(const pf of platforms){
         if(p1.x+p1.w>pf.x+4&&p1.x<pf.x+pf.w-4&&
@@ -3533,6 +3583,9 @@ function platformBetween(f,foe){
   for(const p of platforms){
     if(segRectHit(x1,y1,x2,y2,{x:p.x,y:p.y,w:p.w,h:p.h}))return p;
   }
+  for(const p of solids){ // 遮蔽物越しにも撃たない
+    if(segRectHit(x1,y1,x2,y2,{x:p.x,y:p.y,w:p.w,h:p.h}))return p;
+  }
   return null;
 }
 // ---------- 天井（上画面外）意識 ----------
@@ -3755,6 +3808,18 @@ function cpuInput(f,foe,dt){
       else ai.act.move=rand()<0.5?-Math.sign(dx):Math.sign(dx);
       ai.bandT=Math.min(ai.bandT,0.4); // 次の段移動も早める
     }
+    // 遮蔽物が進路を塞いでいたら跳んで越える／上に乗る。壁に接して
+    // 落ちている時は壁蹴りで上を取る（壁際で止まり続けないように）。
+    if(solids.length){
+      const frontX=f.x+f.w/2+(ai.act.move||0)*46;
+      const blocked=solids.some(s=>frontX>s.x-6&&frontX<s.x+s.w+6&&
+        f.y+f.h>s.y+18&&f.y<s.y+s.h);
+      if(blocked&&f.ground&&rand()<Math.max(par.jumpProb,0.75))ai.act.jump=true;
+      const ws=wallSideNear(f);
+      if(!f.ground&&ws!==0&&f.vy>120&&rand()<par.jumpProb){
+        ai.act.move=ws;ai.act.jump=true; // 壁へ寄って壁蹴り
+      }
+    }
     if(fightAge<1.2){ ai.act.shoot=false;ai.act.counter=false; } // 開幕は撃てない・無敵なので位置取りだけ（カウンターも無駄打ちしない）
     if(f.y>430&&rand()<0.9)ai.act.jump=true; // recover
     // タップストレイフ: 空中の勢い（ダッシュ／ジャンプ直後）を保って鋭く曲がる。
@@ -3842,6 +3907,7 @@ function cpuInput(f,foe,dt){
       const hx=b.x+b.vx*tti,hy=b.y+b.vy*tti;
       let blocked=false;
       for(const pf of platforms)if(segRectHit(b.x,b.y,hx,hy,pf)){blocked=true;break;}
+      if(!blocked)for(const pf of solids)if(segRectHit(b.x,b.y,hx,hy,pf)){blocked=true;break;}
       if(blocked)continue;
       // カウンター: ジャスト判定（受付窓0.25秒・半径56px）に合わせて、
       // 弾が半径へ入る直前に押す。早押しでは窓が切れて返らない。
@@ -4160,7 +4226,8 @@ function updateFighter(f,foe,inp,dt){
   f.vy+=grav*dt;
   if(f.fastFall)f.vy=Math.max(f.vy,730);
   f.vy=Math.min(f.vy,980);
-  const touchingWall=(f.x<=WALL_L+1&&inp.x<-0.2)||(f.x+f.w>=WALL_R-1&&inp.x>0.2);
+  const wallSide=wallSideNear(f);
+  const touchingWall=(wallSide===-1&&inp.x<-0.2)||(wallSide===1&&inp.x>0.2);
   // 壁張り付き: 壁へ入力しながら落ちるとゆっくりずり落ちる
   if(touchingWall&&!f.ground&&f.vy>92){
     if(!f.wallSliding)playSfx('wallSlide');
@@ -4181,11 +4248,11 @@ function updateFighter(f,foe,inp,dt){
       if(Math.abs(inp.x)>0.45){f.strafeArmed=false;f.lastStrongMoveSign=Math.sign(inp.x);}
       burst(f.x+f.w/2,f.y+f.h,sliding?'#ffe259':'#ffffff',sliding?12:6,sliding?190:110);
       playSfx('jump',{speed:clamp(Math.hypot(f.vx,f.vy)/740,0,1)});
-    }else if((touchingWall||f.wallDir!==0)&&
-             !(f.jumps<2&&inp.x*(f.x<=WALL_L+2?1:-1)>0.35)){
+    }else if((touchingWall||wallSide!==0||f.wallDir!==0)&&
+             !(f.jumps<2&&inp.x*(-(wallSide||f.wallDir||(f.x<=WALL_L+2?-1:1)))>0.35)){
       // 壁と逆へ強く入力している時は壁蹴りではなく二段ジャンプを出す
       // （狙ったキャラコンが壁際で化けないようにする）
-      const dir=f.x<=WALL_L+2?1:-1;
+      const dir=-(wallSide||f.wallDir||(f.x<=WALL_L+2?-1:1));
       f.vy=-740; f.vx=dir*470*speedMul; f.face=dir; f.jumpBuf=0; f.jumps=1; f.jumpCount++; f.wallJumpCount++;
       f.momentumT=Math.max(f.momentumT,0.80);f.strafeChain=0;
       if(f.dashStock<2)f.dashStock++; // 壁蹴りでダッシュ1つ回復
@@ -4206,12 +4273,32 @@ function updateFighter(f,foe,inp,dt){
   f.wallDir=0;
   if(f.x<WALL_L){f.x=WALL_L;f.wallDir=-1;if(f.vx<0)f.vx=0;}
   if(f.x+f.w>WALL_R){f.x=WALL_R-f.w;f.wallDir=1;if(f.vx>0)f.vx=0;}
+  // 遮蔽物（固体）: 横からぶつかったら押し戻して壁として扱う（壁蹴り・張り付き可）
+  for(const s of solids){
+    if(!rectHit(f,s))continue;
+    if(f.prevX+f.w<=s.x+6||(f.vx>0&&f.x+f.w/2<s.x+s.w/2)){
+      f.x=s.x-f.w;f.wallDir=1;if(f.vx>0)f.vx=0;
+    }else if(f.prevX>=s.x+s.w-6||(f.vx<0&&f.x+f.w/2>=s.x+s.w/2)){
+      f.x=s.x+s.w;f.wallDir=-1;if(f.vx<0)f.vx=0;
+    }
+  }
 
   // integrate Y
   const prevBottom=f.y+f.h;
+  const prevTop=f.y;
   const preLandVy=f.vy;
   f.y+=f.vy*dt;
   f.ground=false;f.standPlatform=null;
+  // 遮蔽物（固体）: 上に乗れる。下から当たったら頭をぶつけて止まる
+  // （足場と違って下から通り抜けられない）。
+  for(const s of solids){
+    if(f.x+f.w<=s.x+2||f.x>=s.x+s.w-2)continue;
+    if(f.vy>=0&&prevBottom<=s.y+10&&f.y+f.h>=s.y){
+      f.y=s.y-f.h;f.vy=0;f.ground=true;f.standPlatform=s;
+    }else if(f.vy<0&&prevTop>=s.y+s.h-10&&f.y<s.y+s.h){
+      f.y=s.y+s.h;f.vy=0;
+    }
+  }
   if(f.vy>=0){
     for(const p of platforms){
       // 下入力・しゃがみ中でも足場に着地する（すり抜け降下は廃止）。
@@ -4259,7 +4346,8 @@ function updateFighter(f,foe,inp,dt){
         ty+=(rand()<0.5?-1:1)*30*hs*Math.max(habit.counterT,habit.evadeCounter);
       }
       // 予測地点までの射線が足場に塞がれていたら撃たない（弾は足場を透けない）
-      if(platforms.some(pf=>segRectHit(f.x+f.w/2,f.y+20,tx,ty,pf))){
+      if(platforms.some(pf=>segRectHit(f.x+f.w/2,f.y+20,tx,ty,pf))||
+         solids.some(pf=>segRectHit(f.x+f.w/2,f.y+20,tx,ty,pf))){
         f.shootCd=0.14;f.prev={jump:inp.jump,dash:inp.dash,shoot:inp.shoot,counter:inp.counter};return;
       }
       ang=Math.atan2(ty-(f.y+20),tx-(f.x+f.w/2));
@@ -4425,6 +4513,10 @@ function updateBullets(dt){
     if(!dead)for(const p of platforms){
       if(segRectHit(b.px,b.py,b.x,b.y,p)){dead=true;burst(b.x,b.y,'#cfe0ff',5,130);break;}
     }
+    // 遮蔽物も弾を止める（壁の陰に隠れられる）
+    if(!dead)for(const p of solids){
+      if(segRectHit(b.px,b.py,b.x,b.y,p)){dead=true;burst(b.x,b.y,'#ffd166',6,150);break;}
+    }
     if(!dead&&roundState==='fight'){
       const foe=b.owner===p1?p2:p1;
       // カウンター受付窓の中なら、着弾前に弾き返す
@@ -4556,6 +4648,28 @@ function drawPlatform(p){
   const g=p._grad;
   ctx.fillStyle=g; roundRect(p.x,p.y,p.w,p.h,8); ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.35)'; roundRect(p.x+4,p.y+2,p.w-8,5,3); ctx.fill();
+}
+function drawSolid(s){
+  // 遮蔽物: 石の柱。足場（緑の島）と区別できるよう灰色のブロック＋
+  // 黄黒の警告帯で「弾が止まる壁」だと分かる見た目にする。
+  const g=ctx.createLinearGradient(s.x,0,s.x+s.w,0);
+  g.addColorStop(0,'#4a5468');g.addColorStop(0.5,'#7d8aa5');g.addColorStop(1,'#3d4659');
+  ctx.fillStyle=g;roundRect(s.x,s.y,s.w,s.h,5);ctx.fill();
+  ctx.strokeStyle='rgba(10,14,30,.55)';ctx.lineWidth=2;roundRect(s.x,s.y,s.w,s.h,5);ctx.stroke();
+  // ブロックの継ぎ目
+  ctx.strokeStyle='rgba(10,14,30,.30)';ctx.lineWidth=2;
+  for(let y=s.y+30;y<s.y+s.h-8;y+=30){
+    ctx.beginPath();ctx.moveTo(s.x+3,y);ctx.lineTo(s.x+s.w-3,y);ctx.stroke();
+  }
+  ctx.beginPath();ctx.moveTo(s.x+s.w/2,s.y+4);ctx.lineTo(s.x+s.w/2,s.y+s.h-4);ctx.stroke();
+  // 上面の警告帯（乗れる場所の目印）
+  ctx.save();roundRect(s.x,s.y,s.w,13,5);ctx.clip();
+  for(let x=s.x-13;x<s.x+s.w+13;x+=18){
+    ctx.fillStyle=((x-s.x)/18)%2<1?'#ffd166':'#2b3550';
+    ctx.beginPath();ctx.moveTo(x,s.y+13);ctx.lineTo(x+9,s.y);ctx.lineTo(x+18,s.y);ctx.lineTo(x+9,s.y+13);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle='rgba(255,255,255,.30)';ctx.fillRect(s.x+3,s.y+15,4,s.h-20);
 }
 function drawFighter(f){
   if(!f.alive)return;
@@ -4824,6 +4938,7 @@ function draw(){
   ctx.translate(-WORLD_CX,-(camTop+viewH/2));
   drawBG();
   for(const p of platforms)drawPlatform(p);
+  for(const s of solids)drawSolid(s);
   drawPracticeTurret();
   drawFighter(p1);
   if(mode==='online'&&online.role==='host'&&p2.alive&&(roundState==='fight'||roundState==='count')){
@@ -5412,7 +5527,7 @@ window.OneHitArena={
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,
-    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),spawn:currentMap.spawn}),
+    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   bulletSpeed:()=>currentBulletSpeed(),
   bulletSpeedInfo:()=>bulletSpeedProgress(),
