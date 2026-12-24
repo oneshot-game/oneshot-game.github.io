@@ -108,6 +108,13 @@
   #onlineStatus { min-height:2.6em; margin-top:4px; font-size:clamp(10px,1.6cqw,12px); line-height:1.45; color:#cfdcff; }
   #onlineJoinCode { width:150px; padding:7px 10px; font-size:16px; font-weight:bold; text-align:center; letter-spacing:.14em; text-transform:uppercase; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; }
   #onlineManualText { width:96%; height:64px; margin-top:6px; padding:7px; font-size:10px; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:10px; resize:none; }
+  #settingsPanel { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(620px,96%); max-height:96%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,245,255,.7); border-radius:18px; }
+  #settingsPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:6px; }
+  #settingsPanel h3 { font-size:13px; color:#ffe9a8; margin:10px 0 2px; }
+  .volRow { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:6px; font-size:13px; font-weight:bold; }
+  .volRow label { min-width:86px; text-align:right; }
+  .volRow input[type=range] { width:min(280px,46%); accent-color:#ffe259; }
+  .volRow .volVal { min-width:44px; text-align:left; color:#ffe9a8; }
   #keyBindPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(560px,94%); max-height:94%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,245,255,.7); border-radius:18px; }
   #keyBindPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:2px; }
   #keyBindPanel p { font-size:clamp(10px,1.7cqw,13px); color:#cfdcff; line-height:1.45; }
@@ -129,7 +136,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-smooth</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-settings</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -179,11 +186,36 @@
         <button class="smallBtn" id="trainBtn">CPU同士で鍛える（100試合）</button>
         <button class="smallBtn hidden" id="trainStopBtn">鍛錬を止める</button>
       </div>
+      <div class="btnRow">
+        <button class="smallBtn" id="settingsBtn" style="font-size:13px;padding:7px 22px">設定</button>
+      </div>
+      <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
+      <div id="trainStatus"></div>
+    </div>
+    <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
+    <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
+    <div id="settingsPanel" class="hidden">
+      <h2>設定</h2>
+      <h3>音量</h3>
+      <div class="volRow">
+        <label for="bgmVolumeRange">BGM音量</label>
+        <input type="range" id="bgmVolumeRange" min="0" max="150" step="5" value="100">
+        <span class="volVal" id="bgmVolumeVal">100%</span>
+      </div>
+      <div class="volRow">
+        <label for="sfxVolumeRange">効果音音量</label>
+        <input type="range" id="sfxVolumeRange" min="0" max="150" step="5" value="100">
+        <span class="volVal" id="sfxVolumeVal">100%</span>
+      </div>
+      <div class="btnRow">
+        <button class="smallBtn" id="muteToggle">ミュート：オフ</button>
+        <button class="smallBtn" id="soundToggle">効果音：オン</button>
+      </div>
+      <h3>BGM・マップ</h3>
       <div class="btnRow" id="titleSettingsRow">
         <button class="smallBtn" id="resetLearnBtn">学習リセット</button>
         <button class="smallBtn" id="jumpBtnToggle">ジャンプボタン：表示</button>
         <button class="smallBtn" id="layoutBtn">ボタン配置</button>
-        <button class="smallBtn" id="soundToggle">効果音：オン</button>
         <button class="smallBtn" id="attackModeToggle">攻撃：スティック</button>
         <button class="smallBtn" id="keyBindBtn">キー設定</button>
       </div>
@@ -198,11 +230,10 @@
         <div id="bgmCredit"></div>
         <div id="bgmStatus" style="margin-top:2px;font-size:10px;color:#ffe9a8;font-weight:bold"></div>
       </div>
-      <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
-      <div id="trainStatus"></div>
+      <div class="btnRow" style="margin-top:12px">
+        <button class="smallBtn" id="settingsCloseBtn" style="font-size:13px;padding:7px 26px">閉じる</button>
+      </div>
     </div>
-    <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
-    <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <div id="keyBindPanel" class="hidden">
       <h2>キー設定（PC）</h2>
       <p>変えたい項目をクリック → キーかマウスボタンを押す（Escでキャンセル）。重複したら入れ替わる。エイムはマウスの方向、左クリックでも撃てる。</p>
@@ -244,7 +275,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-smooth';
+const BUILD_VERSION='v2026.12.25-settings';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -923,13 +954,16 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick'},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
 applyMap(settings.mapId);
 if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と別設定
 if(typeof settings.bgmLoop!=='boolean')settings.bgmLoop=true; // 既定は1曲ループ（OFFで全曲つなげ再生）
+settings.bgmVolume=isFinite(settings.bgmVolume)?clamp(settings.bgmVolume,0,150):100;
+settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):100;
+if(typeof settings.muted!=='boolean')settings.muted=false;
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
 settings.keyBinds=sanitizeKeyBinds(settings.keyBinds);
 keyBinds=settings.keyBinds;
@@ -1050,6 +1084,55 @@ function toggleSound(){
   applySoundSetting();
   if(settings.soundOn){ initAudio(); playSfx('ui'); }
 }
+// 音量: スライダー100%が従来の音量。BGMと効果音は別系統のゲインに掛ける。
+function bgmVolumeMul(){ return settings.muted?0:settings.bgmVolume/100; }
+function sfxVolumeMul(){ return settings.muted?0:settings.sfxVolume/100; }
+function sfxBaseGain(){ return 0.58*sfxVolumeMul(); }
+function applyVolumeSetting(){
+  const br=document.getElementById('bgmVolumeRange'),bv=document.getElementById('bgmVolumeVal');
+  const sr=document.getElementById('sfxVolumeRange'),sv=document.getElementById('sfxVolumeVal');
+  const mt=document.getElementById('muteToggle');
+  if(br)br.value=settings.bgmVolume;
+  if(bv)bv.textContent=settings.bgmVolume+'%';
+  if(sr)sr.value=settings.sfxVolume;
+  if(sv)sv.textContent=settings.sfxVolume+'%';
+  if(mt){ mt.textContent='ミュート：'+(settings.muted?'オン':'オフ');
+    mt.classList.toggle('active',!!settings.muted); }
+  if(typeof audioMaster!=='undefined'&&audioMaster&&audioCtx){
+    audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+    audioMaster.gain.setTargetAtTime(sfxBaseGain(),audioCtx.currentTime,0.03);
+  }
+  if(typeof lastBgmGainTarget!=='undefined')lastBgmGainTarget=-1;
+  if(typeof applyBgmGain==='function')applyBgmGain(0.08);
+  try{ if(typeof bgmAudio!=='undefined'&&bgmAudio)
+    bgmAudio.volume=((typeof roundState!=='undefined'&&roundState!=='title')?0.38:0.16)*bgmVolumeMul();
+  }catch(e){}
+}
+function setVolume(kind,val){
+  const v=clamp(Math.round(val),0,150);
+  if(kind==='bgm')settings.bgmVolume=v;else settings.sfxVolume=v;
+  storageSet(SETTINGS_KEY,settings);
+  applyVolumeSetting();
+}
+function toggleMute(){
+  settings.muted=!settings.muted;
+  storageSet(SETTINGS_KEY,settings);
+  applyVolumeSetting();
+  if(!settings.muted){ initAudio(); playSfx('ui'); }
+}
+let settingsOpen=false;
+function openSettings(){
+  settingsOpen=true;
+  applyVolumeSetting();applySoundSetting();applyAttackModeSetting();
+  applyJumpButtonSetting();applyBgmLoopSetting();syncMapSelect();syncBgmSelect();
+  document.getElementById('settingsPanel').classList.remove('hidden');
+  playSfx('ui');
+}
+function closeSettings(){
+  settingsOpen=false;
+  document.getElementById('settingsPanel').classList.add('hidden');
+  playSfx('ui');
+}
 function applyAttackModeSetting(){
   attackMode=settings.attackMode==='button'?'button':'stick';
   if(attackMode==='button'){
@@ -1121,6 +1204,7 @@ function setBgmTrack(id){
 }
 // ---------- ボタン配置設定画面 ----------
 function openLayoutEditor(){
+  document.getElementById('settingsPanel').classList.add('hidden');
   layoutEditing=true;
   layoutDraft=JSON.parse(JSON.stringify(settings.layout));
   gameEl.classList.add('layoutEditing');
@@ -1141,6 +1225,7 @@ function closeLayoutEditor(save){
   syncLayoutSizeUI();
   document.getElementById('layoutOverlay').classList.add('hidden');
   document.getElementById('overlay').classList.remove('hidden');
+  if(settingsOpen)document.getElementById('settingsPanel').classList.remove('hidden');
 applyLayout(settings.layout);
   applyJumpButtonSetting();
 }
@@ -1305,7 +1390,7 @@ function initAudio(){
     const comp=audioCtx.createDynamicsCompressor();
     comp.threshold.value=-16;comp.ratio.value=10;comp.attack.value=0.002;comp.release.value=0.16;
     audioMaster=audioCtx.createGain();
-    audioMaster.gain.value=0.58; // 全体は控えめに（圧は低音と一瞬の無音で作る）
+    audioMaster.gain.value=sfxBaseGain(); // 全体は控えめに（圧は低音と一瞬の無音で作る）
     // ザクザク質感は薄く残す（リアル寄りの音を潰しすぎない）
     const crush=audioCtx.createWaveShaper();
     const curve=new Float32Array(1024);
@@ -1414,7 +1499,7 @@ function sfxDuck(depth,hold){
   g.setValueAtTime(Math.max(0.02,g.value),t);
   g.linearRampToValueAtTime(depth,t+0.008);
   g.setValueAtTime(depth,t+hold);
-  g.exponentialRampToValueAtTime(0.58,t+hold+0.14);
+  g.exponentialRampToValueAtTime(Math.max(0.0001,sfxBaseGain()),t+hold+0.14);
 }
 // 連続行動コンボ: 短時間に動きを重ねるほど風切り・破砕の音程が少しずつ上がる。
 let sfxCombo=0,sfxComboAt=0;
@@ -1429,7 +1514,7 @@ const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
   count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220};
 function playSfx(name,opt){
-  if(simMode||!settings.soundOn||!audioCtx||audioCtx.state!=='running')return;
+  if(simMode||!settings.soundOn||settings.muted||!audioCtx||audioCtx.state!=='running')return;
   const now=performance.now();
   if(now-(sfxLastAt[name]||0)<(SFX_GAP[name]||60))return;
   sfxLastAt[name]=now;sfxCount++;
@@ -1695,7 +1780,7 @@ function updateMp3Bgm(){
     }
   }
   bgmAudio.loop=!!settings.bgmLoop;
-  bgmAudio.volume=(typeof roundState!=='undefined'&&roundState!=='title')?0.38:0.16;
+  bgmAudio.volume=((typeof roundState!=='undefined'&&roundState!=='title')?0.38:0.16)*bgmVolumeMul();
   if(!settings.bgmLoop&&(roundState==='title'||roundState==='over'))preloadNextBgm(info.id); // ループ中は次曲不要。対戦中も読み込まない
   syncBgmStatus();
   if(bgmAudio.paused){
@@ -1842,7 +1927,7 @@ function bgmScheduleStep(step,t){
 }
 function bgmTargetGain(){
   if(!settings.bgmOn||(settings.bgmTrack!=='synth'&&!bgmFileMissing)||simMode||training)return 0;
-  return (typeof roundState!=='undefined'&&roundState!=='title')?0.30:0.13;
+  return ((typeof roundState!=='undefined'&&roundState!=='title')?0.30:0.13)*bgmVolumeMul();
 }
 let lastBgmGainTarget=-1;
 function applyBgmGain(tau){
@@ -5007,6 +5092,12 @@ document.getElementById('layoutVisibleToggle').addEventListener('pointerdown',e=
 document.getElementById('soundToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleSound();
 });
+bindTitleTap('settingsBtn',()=>openSettings());
+bindTitleTap('settingsCloseBtn',()=>closeSettings());
+document.getElementById('bgmVolumeRange').addEventListener('input',e=>setVolume('bgm',Number(e.target.value)));
+document.getElementById('sfxVolumeRange').addEventListener('input',e=>setVolume('sfx',Number(e.target.value)));
+document.getElementById('sfxVolumeRange').addEventListener('change',()=>playSfx('ui'));
+bindTitleTap('muteToggle',()=>toggleMute());
 document.getElementById('attackModeToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleAttackMode();
 });
@@ -5042,6 +5133,7 @@ addEventListener('keydown',e=>{
     if(e.code==='Escape')closeKeyBindPanel();
     return;
   }
+  if(settingsOpen&&e.code==='Escape'){ closeSettings();return; }
   if(e.code==='Escape'&&mode==='online')onlineLeave();
   else if(e.code==='Escape'&&(mode==='spectate'||mode==='practice'))stopToTitle();
 });
@@ -5052,6 +5144,7 @@ syncBgmSelect();
 applyBgmLoopSetting();
 applySoundSetting();
 applyAttackModeSetting();
+applyVolumeSetting();
 updateLearnInfo();
 
 // テスト・確認用API（通常プレイでは使わない）
@@ -5095,7 +5188,8 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
-  toggleBgm,setBgmTrack,setMap,mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),spawn:currentMap.spawn}),
+  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,
+    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   bulletSpeed:()=>currentBulletSpeed(),
   bulletSpeedInfo:()=>bulletSpeedProgress(),
