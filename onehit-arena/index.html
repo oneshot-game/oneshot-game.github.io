@@ -275,7 +275,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-smooth2';
+const BUILD_VERSION='v2026.12.25-replay-rematch';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2237,12 +2237,14 @@ function syncEndPanel(){
   if(show&&typeof applyRankedResult==='function')applyRankedResult();
   if(show===_endPanelShown)return; _endPanelShown=show;
   document.getElementById('endPanel').classList.toggle('hidden',!show);
+  if(show){ const b=document.getElementById('rematchBtn');if(b)b.textContent='再戦'; }
 }
 function rematchFromEnd(){
   if(roundState!=='over')return;
   if(mode==='online'){
     if(online.role==='host'){ startOnlineMatch('host');onlineSend(onlineSnapshot()); }
-    else onlineSend({t:'restart'});
+    else{ onlineSend({t:'restart'});
+      const b=document.getElementById('rematchBtn');if(b)b.textContent='相手待ち…'; }
   }
   else if(mode==='spectate')startSpectate();
   else startMatch();
@@ -2300,12 +2302,16 @@ function onlineIceServers(){
   return onlineIcePromise;
 }
 const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// オンライン遅延対策モード: replay=入力タイムライン+リプレイ調停（本命）、
+// adaptive=適応補正のみ、old=従来。?netmode= で切替（計測・切り分け用）。
+const ONLINE_NET_MODE=(()=>{ try{ return new URLSearchParams(location.search).get('netmode')||'replay'; }catch(e){ return 'replay'; } })();
 const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,ratingApplied:false,matchmaking:false,
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
   lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
   pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,peerLegacy:false,rttMin:9999,
   jitter:0,prevRttSample:0,lastSnapAt:0,snapGapCount:0,snapBurstCount:0,snapCount:0,hostOppOff:{x:0,y:0},
-  joinTimer:0,iceTimer:0,joinAttempt:0,reconnects:0,manualRole:null,manualConnected:false};
+  joinTimer:0,iceTimer:0,joinAttempt:0,reconnects:0,manualRole:null,manualConnected:false,
+  inputQueue:[],ackSeq:0,ackState:null,inputHistory:[],oppManeuver:0,oppPrevVel:null,epoch:0,selfOff:{x:0,y:0}};
 function onlineEl(id){ return document.getElementById(id); }
 function onlineSetStatus(msg,code){
   const st=onlineEl('onlineStatus'); if(st)st.textContent=msg;
@@ -2391,6 +2397,8 @@ function startOnlineMatch(role){
   online.pendingEdges=null;online.prevLocalInput=null;online.ratingApplied=false;online.counterSeq=0;online.lastCounterSeq=0;online.lastPingAt=0;online.sentCount=0;online.recvCount=0;
   online.targets=null;online.prevScores=[0,0];online.prevBulletIds=new Set();
   online.jitter=0;online.prevRttSample=0;online.lastSnapAt=0;online.snapGapCount=0;online.snapBurstCount=0;online.snapCount=0;online.hostOppOff={x:0,y:0};online.rttMin=9999;
+  online.inputQueue=[];online.ackSeq=0;online.ackState=null;online.inputHistory=[];online.oppManeuver=0;online.oppPrevVel=null;online.peerTimeline=false;online.selfOff={x:0,y:0};
+  if(role==='host')online.epoch=(online.epoch||0)+1;
   p1.isCPU=false;p2.isCPU=false;
   p1.params=Object.assign({},DEFAULT_GENOME);p2.params=Object.assign({},DEFAULT_GENOME);
   p1.name=(role==='host')?'あなた':'相手';
@@ -2411,23 +2419,66 @@ function onlineFighterState(f){
     dashT:+f.dashT.toFixed(2),strafeT:+f.strafeT.toFixed(2),
     fastFall:f.fastFall,wallSliding:!!f.wallSliding,
     dashStock:f.dashStock,counterCd:+f.counterCd.toFixed(2),
-    counterT:+f.counterT.toFixed(2),anim:+f.anim.toFixed(2),score:f.score};
+    counterT:+f.counterT.toFixed(2),anim:+f.anim.toFixed(2),score:f.score,
+    // リプレイ調停用の追加状態（激しいキャラコンで予測とホストの
+    // 内部状態がずれるのを防ぐ。旧版ゲストは読まないだけ）
+    jumps:f.jumps,coyote:+f.coyote.toFixed(2),jumpBuf:+f.jumpBuf.toFixed(2),
+    dashBuf:+f.dashBuf.toFixed(2),dashBufX:+f.dashBufX.toFixed(2),dashBufY:+f.dashBufY.toFixed(2),
+    momentumT:+(f.momentumT||0).toFixed(2),strafeCd:+(f.strafeCd||0).toFixed(2),
+    strafeChain:f.strafeChain||0,strafeSpeed:Math.round(f.strafeSpeed||0),
+    dashRegenT:+f.dashRegenT.toFixed(2),dashReverseWindowT:+(f.dashReverseWindowT||0).toFixed(2),
+    dashReversed:!!f.dashReversed,shootCd:+f.shootCd.toFixed(2),
+    counterBufT:+f.counterBufT.toFixed(2),wallDir:f.wallDir||0,
+    strafeArmed:!!f.strafeArmed,lastStrongMoveSign:f.lastStrongMoveSign||0,
+    recoilT:+(f.recoilT||0).toFixed(2),shootBuf:+f.shootBuf.toFixed(2),shootBufY:+f.shootBufY.toFixed(2),
+    strafeBufT:+(f.strafeBufT||0).toFixed(2),strafeBufSign:f.strafeBufSign||0,strafeBufY:+(f.strafeBufY||0).toFixed(2),
+    prevBits:(f.prev.jump?1:0)|(f.prev.dash?2:0)|(f.prev.shoot?4:0)|(f.prev.counter?8:0)};
 }
 const ONLINE_RS=['title','count','fight','roundEnd','over'];
 function onlineFighterArr(f){
   return [Math.round(f.x),Math.round(f.y),Math.round(f.vx),Math.round(f.vy),f.face,
     f.alive?1:0,f.ground?1:0,f.crouch?1:0,Math.round(f.slideT*100),Math.round(f.dashT*100),
     Math.round(f.strafeT*100),f.fastFall?1:0,f.wallSliding?1:0,f.dashStock,
-    Math.round(f.counterCd*100),Math.round(f.counterT*100),Math.round(f.anim*100),f.score];
+    Math.round(f.counterCd*100),Math.round(f.counterT*100),Math.round(f.anim*100),f.score,
+    f.jumps,Math.round(f.coyote*100),Math.round(f.jumpBuf*100),
+    Math.round(f.dashBuf*100),Math.round(f.dashBufX*100),Math.round(f.dashBufY*100),
+    Math.round((f.momentumT||0)*100),Math.round((f.strafeCd||0)*100),
+    f.strafeChain||0,Math.round(f.strafeSpeed||0),
+    Math.round(f.dashRegenT*100),Math.round((f.dashReverseWindowT||0)*100),
+    f.dashReversed?1:0,Math.round(f.shootCd*100),
+    Math.round(f.counterBufT*100),f.wallDir||0,
+    f.strafeArmed?1:0,f.lastStrongMoveSign||0,
+    Math.round((f.recoilT||0)*100),Math.round(f.shootBuf*100),Math.round(f.shootBufY*100),
+    Math.round((f.strafeBufT||0)*100),f.strafeBufSign||0,Math.round((f.strafeBufY||0)*100),
+    (f.prev.jump?1:0)|(f.prev.dash?2:0)|(f.prev.shoot?4:0)|(f.prev.counter?8:0)];
 }
 function onlineFighterFromArr(a){
   return {x:a[0],y:a[1],vx:a[2],vy:a[3],face:a[4],alive:!!a[5],ground:!!a[6],crouch:!!a[7],
     slideT:a[8]/100,dashT:a[9]/100,strafeT:a[10]/100,fastFall:!!a[11],wallSliding:!!a[12],
-    dashStock:a[13],counterCd:a[14]/100,counterT:a[15]/100,anim:a[16]/100,score:a[17]};
+    dashStock:a[13],counterCd:a[14]/100,counterT:a[15]/100,anim:a[16]/100,score:a[17],
+    jumps:a[18]||0,coyote:(a[19]||0)/100,jumpBuf:(a[20]||0)/100,
+    dashBuf:(a[21]||0)/100,dashBufX:(a[22]||0)/100,dashBufY:(a[23]||0)/100,
+    momentumT:(a[24]||0)/100,strafeCd:(a[25]||0)/100,
+    strafeChain:a[26]||0,strafeSpeed:a[27]||0,
+    dashRegenT:(a[28]||0)/100,dashReverseWindowT:(a[29]||0)/100,
+    dashReversed:!!a[30],shootCd:(a[31]||0)/100,
+    counterBufT:(a[32]||0)/100,wallDir:a[33]||0,
+    strafeArmed:a[34]===undefined?true:!!a[34],lastStrongMoveSign:a[35]||0,
+    recoilT:(a[36]||0)/100,shootBuf:(a[37]||0)/100,shootBufY:(a[38]||0)/100,
+    strafeBufT:(a[39]||0)/100,strafeBufSign:a[40]||0,strafeBufY:(a[41]||0)/100,
+    prevBits:a[42]||0,hasExtra:a.length>18};
+}
+function onlineSnapshotP2Arr(){
+  if(ONLINE_NET_MODE==='replay'&&online.peerTimeline&&online.ackState&&p2.alive){
+    const a=online.ackState.slice();
+    a[5]=p2.alive?1:0;a[17]=p2.score; // 得点・生存は現在値（ack時点だと遅れる）
+    return a;
+  }
+  return onlineFighterArr(p2);
 }
 function onlineSnapshot(){
   if(online.peerLegacy){
-    return {t:'snap',seq:++online.seq,ackT:online.ackT,mapId:currentMap.id,
+    return {t:'snap',seq:++online.seq,ackT:online.ackT,ackSeq:online.ackSeq,epoch:online.epoch,mapId:currentMap.id,
       roundState,roundTimer:+roundTimer.toFixed(2),countFull,fightAge:+fightAge.toFixed(2),
       winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
       p1:onlineFighterState(p1),p2:onlineFighterState(p2),
@@ -2437,17 +2488,17 @@ function onlineSnapshot(){
         countered:!!b.countered}))};
   }
   // コンパクト形式: キー名を削って約615B→約260B。TCPリレーの詰まりを減らす
-  return {t:'s',q:++online.seq,a:Math.round(online.ackT),m:currentMap.id,
+  return {t:'s',q:++online.seq,a:Math.round(online.ackT),k:online.ackSeq,e:online.epoch,m:currentMap.id,
     r:[Math.max(0,ONLINE_RS.indexOf(roundState)),Math.round(roundTimer*100),countFull?1:0,
        Math.round(fightAge*100),winner?(winner===p1?0:1):-1,Math.round(shake)],
-    p:[onlineFighterArr(p1),onlineFighterArr(p2)],
+    p:[onlineFighterArr(p1),onlineSnapshotP2Arr()],
     b:bullets.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),
       b.owner===p1?0:1,Math.round(b.speed||Math.hypot(b.vx,b.vy)),Math.round(b.age*100),
       b.countered?1:0])};
 }
 function onlineExpandSnapshot(msg){
   if(msg.t!=='s')return msg;
-  return {t:'snap',seq:msg.q,ackT:msg.a,mapId:msg.m,
+  return {t:'snap',seq:msg.q,ackT:msg.a,ackSeq:msg.k||0,epoch:msg.e||0,mapId:msg.m,
     roundState:ONLINE_RS[msg.r[0]]||'fight',roundTimer:msg.r[1]/100,countFull:!!msg.r[2],
     fightAge:msg.r[3]/100,winner:msg.r[4],shake:msg.r[5],
     p1:onlineFighterFromArr(msg.p[0]),p2:onlineFighterFromArr(msg.p[1]),
@@ -2481,6 +2532,13 @@ function onlineApplyFighter(f,st,isSelf){
     }
     return {x:tx,y:ty,vx:st.vx,vy:st.vy,ground:st.ground,at:performance.now()};
   }
+  // 相手の動きの激しさを試合中に測る（速度変化の大きさのEMA）。
+  // 激しい時は外挿を弱めて行き過ぎを防ぎ、補正を速くする。
+  if(online.oppPrevVel){
+    const dv=Math.hypot(st.vx-online.oppPrevVel.x,st.vy-online.oppPrevVel.y);
+    online.oppManeuver=online.oppManeuver*0.92+Math.min(1,dv/650)*0.08;
+  }
+  online.oppPrevVel={x:st.vx,y:st.vy};
   const dx=tx-f.x,dy=ty-f.y;
   if(Math.hypot(dx,dy)>220||!online.targets||!st.alive){ f.x=tx;f.y=ty; }
   f.prevX=f.x;f.prevY=f.y;
@@ -2490,8 +2548,65 @@ function onlineApplyFighter(f,st,isSelf){
   f.counterCd=st.counterCd;f.counterT=st.counterT; // animはローカルで進める（受信ごとの巻き戻し防止）
   return {x:tx,y:ty,vx:st.vx,vy:st.vy,ground:st.ground,at:performance.now()};
 }
+// リプレイ型の調停: ホストが適用済みの入力（ackSeq）時点の自キャラ状態から、
+// 未適用の自分の入力履歴を再適用して「今いるべき位置」を計算する。
+// 入力タイムライン方式（ホストが入力を順番にそのまま適用）と組み合わせると、
+// 予測とホストの内部状態（ダッシュ残数・ストレイフ等）のずれがほぼ消え、
+// 激しいキャラコンでも補正が小さく滑らかになる。
+function onlineApplyFullState(f,st){
+  f.x=st.x;f.y=st.y;f.prevX=st.x;f.prevY=st.y;f.vx=st.vx;f.vy=st.vy;f.face=st.face;
+  f.alive=st.alive;f.ground=st.ground;f.crouch=st.crouch;f.slideT=st.slideT;
+  f.dashT=st.dashT;f.strafeT=st.strafeT;f.fastFall=st.fastFall;f.wallSliding=st.wallSliding;
+  f.dashStock=st.dashStock;f.counterCd=st.counterCd;f.counterT=st.counterT;f.score=st.score;
+  if(st.jumps!==undefined){
+    f.jumps=st.jumps;f.coyote=st.coyote;f.jumpBuf=st.jumpBuf;
+    f.dashBuf=st.dashBuf;f.dashBufX=st.dashBufX;f.dashBufY=st.dashBufY;
+    f.momentumT=st.momentumT;f.strafeCd=st.strafeCd;f.strafeChain=st.strafeChain;
+    f.strafeSpeed=st.strafeSpeed;f.dashRegenT=st.dashRegenT;
+    f.dashReverseWindowT=st.dashReverseWindowT;f.dashReversed=st.dashReversed;
+    f.shootCd=st.shootCd;f.counterBufT=st.counterBufT;f.wallDir=st.wallDir;
+    f.strafeArmed=st.strafeArmed;f.lastStrongMoveSign=st.lastStrongMoveSign;
+    f.recoilT=st.recoilT;f.shootBuf=st.shootBuf;f.shootBufY=st.shootBufY;
+    f.strafeBufT=st.strafeBufT;f.strafeBufSign=st.strafeBufSign;f.strafeBufY=st.strafeBufY;
+    if(st.prev)f.prev=Object.assign({},st.prev);
+    else{ const pb=st.prevBits||0;
+      f.prev={jump:!!(pb&1),dash:!!(pb&2),shoot:!!(pb&4),counter:!!(pb&8)}; }
+  }
+}
+function onlineReplayTarget(snap){
+  const hist=online.inputHistory;
+  if(!hist.length)return null;
+  // 適用済み入力は捨てる（少し残してackの揺れに備える）
+  while(hist.length&&hist[0].seq<=snap.ackSeq-2)hist.shift();
+  const clone=Object.assign({},p2);clone.prev=Object.assign({},p2.prev);
+  onlineApplyFullState(clone,snap.p2);
+  const savedBullets=bullets,savedRound=roundState,savedTimer=roundTimer;
+  const savedShake=shake,savedSlow=slowmo,savedP1Score=p1.score,savedSim=simMode;
+  simMode=true;bullets=[];
+  try{
+    for(const h of hist){
+      if(h.seq<=snap.ackSeq)continue;
+      updateFighter(clone,p1,h.inp,h.dt);
+      if(!clone.alive)break;
+    }
+  }catch(e){}
+  bullets=savedBullets;roundState=savedRound;roundTimer=savedTimer;
+  shake=savedShake;slowmo=savedSlow;p1.score=savedP1Score;simMode=savedSim;
+  if(!clone.alive)return null;
+  return {x:clone.x,y:clone.y,vx:clone.vx,vy:clone.vy,ground:clone.ground,
+    at:performance.now(),replay:true,clone};
+}
+function onlineGuestEpochReset(epoch){
+  // 再戦でホストが新しい試合を始めた: seq系カウンタをリセットしないと
+  // スナップショットseqが巻き戻って全部捨てられ、再戦できなくなる。
+  online.epoch=epoch;online.lastSnapSeq=0;online.inputSeq=0;
+  online.inputHistory=[];online.targets=null;online.prevScores=[0,0];
+  online.selfOff={x:0,y:0};online.oppPrevVel=null;online.oppManeuver=0;
+  if(mode==='online')startOnlineMatch('guest');
+}
 function onlineApplySnapshot(snap){
   if(online.role!=='guest')return;
+  if(snap.epoch&&snap.epoch!==online.epoch)onlineGuestEpochReset(snap.epoch);
   if(snap.seq&&snap.seq<=online.lastSnapSeq)return; // 順序保証なしチャネル: 古い状態は捨てる
   if(snap.seq)online.lastSnapSeq=snap.seq;
   online.lastRemoteAt=performance.now();
@@ -2508,7 +2623,12 @@ function onlineApplySnapshot(snap){
   roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;fightAge=snap.fightAge;
   winner=snap.winner===0?p1:(snap.winner===1?p2:null);
   shake=Math.max(shake,snap.shake||0);
-  const t1=onlineApplyFighter(p1,snap.p1,false),t2=onlineApplyFighter(p2,snap.p2,true);
+  const t1=onlineApplyFighter(p1,snap.p1,false);
+  let t2=onlineApplyFighter(p2,snap.p2,true);
+  if(ONLINE_NET_MODE==='replay'&&snap.ackSeq>0&&snap.p2&&snap.p2.hasExtra!==false&&p2.alive&&snap.p2.alive){
+    const rt=onlineReplayTarget(snap);
+    if(rt)t2=rt;
+  }
   online.targets={p1:t1,p2:t2};
   // 弾はIDで対応付け、位置は補間目標として持つ
   const seen=new Set();
@@ -2551,6 +2671,7 @@ function onlineOnData(data){
   online.lastRemoteAt=performance.now();online.recvCount++;
   if(msg.t==='hello'&&online.role==='guest'){
     online.peerLegacy=!msg.v;
+    if(msg.epoch&&msg.epoch!==online.epoch)onlineGuestEpochReset(msg.epoch);
     if(isFinite(msg.rating))online.oppRating=msg.rating;
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(msg.mapId)applyMap(msg.mapId);
@@ -2564,17 +2685,29 @@ function onlineOnData(data){
     onlineSend(onlineSnapshot());
   }else if((msg.t==='input'||msg.t==='i')&&online.role==='host'&&(msg.input||msg.d)){
     if(msg.t==='i'){ const d=msg.d;
-      msg={t:'input',seq:msg.q,t0:msg.t0,input:{x:d[0]/100,y:d[1]/100,
+      msg={t:'input',seq:msg.q,t0:msg.t0,epoch:msg.e,dt:msg.u?msg.u/10000:0,input:{x:d[0]/100,y:d[1]/100,
         jump:!!(d[2]&1),jumpHeld:!!(d[2]&2),dash:!!(d[2]&4),shoot:!!(d[2]&8),
         counter:!!(d[2]&16),aimActive:!!(d[2]&32),aimX:d[3]/100,aimY:d[4]/100}};
     }
+    if(msg.epoch!==undefined&&msg.epoch!==online.epoch)return; // 前の試合の入力
     if(msg.seq&&msg.seq<=online.lastInputSeq)return;
     if(msg.seq)online.lastInputSeq=msg.seq;
     if(msg.t0)online.ackT=msg.t0;
     const i=msg.input;
-    online.remoteInput={x:clamp(+i.x||0,-1,1),y:clamp(+i.y||0,-1,1),
+    const inp={x:clamp(+i.x||0,-1,1),y:clamp(+i.y||0,-1,1),
       jump:!!i.jump,jumpHeld:!!i.jumpHeld,dash:!!i.dash,
       shoot:!!i.shoot,counter:!!i.counter,aimActive:!!i.aimActive,aimX:clamp(+i.aimX||0,-1,1),aimY:clamp(+i.aimY||0,-1,1)};
+    online.remoteInput=inp;
+    // 入力タイムライン: ゲストの入力フレームを順番に、そのままの長さで適用する。
+    // 最新入力を保持してサンプリングし直す従来方式だと、タップの長さや
+    // ダッシュ方向がホスト側で化けて予測と状態がずれる。
+    if(ONLINE_NET_MODE==='replay'&&msg.dt>0&&msg.dt<0.1){
+      online.peerTimeline=true;
+      online.inputQueue.push({seq:msg.seq||0,remaining:msg.dt,input:inp});
+      if(online.inputQueue.length>240)online.inputQueue.splice(0,online.inputQueue.length-240);
+    }
+  }else if(msg.t==='counter'&&online.role==='host'&&online.peerTimeline){
+    // タイムライン方式ではカウンターも入力ストリームで届く（二重発動防止）
   }else if(msg.t==='counter'&&online.role==='host'){
     // 再送なしチャネルなのでゲストは同じseqで2回送る。重複は捨てる。
     if(msg.seq&&msg.seq<=online.lastCounterSeq)return;
@@ -2606,7 +2739,7 @@ function onlineWireConn(conn,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:2,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'hello',v:2,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
@@ -2684,7 +2817,7 @@ function onlineTryRelay(role,code){
         if(role==='host'&&mode!=='online'){
           onlineSetStatus('相手が来た！対戦を始めるよ。',code);
           startOnlineMatch('host');
-          onlineSend({t:'hello',v:2,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          onlineSend({t:'hello',v:2,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
           onlineSend(onlineSnapshot());
         }
         return;
@@ -3003,7 +3136,7 @@ function onlineWireDataChannel(dc,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。','');
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:2,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'hello',v:2,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
@@ -3083,6 +3216,7 @@ function onlineTick(now,force){
   online.lastSentAt=now;
   if(online.role==='host')onlineSend(onlineSnapshot());
   else if(online.role==='guest'){
+    if(ONLINE_NET_MODE==='replay'&&roundState==='fight'&&!online.peerLegacy)return;
     const inp=Object.assign({},online.localInput||playerInput());
     // 送信間隔の間に押して離したボタン（射撃タップ等）をラッチして必ず届ける。
     // これがないと予測では弾が出るのにホストでは出ない、という消え方が起きる。
@@ -3091,10 +3225,35 @@ function onlineTick(now,force){
       online.pendingEdges=null;
     }
     if(online.peerLegacy)onlineSend({t:'input',seq:++online.inputSeq,t0:now,input:inp});
-    else onlineSend({t:'i',q:++online.inputSeq,t0:Math.round(now),
+    else onlineSend({t:'i',q:++online.inputSeq,e:online.epoch,t0:Math.round(now),
       d:[Math.round(inp.x*100),Math.round(inp.y*100),
          (inp.jump?1:0)|(inp.jumpHeld?2:0)|(inp.dash?4:0)|(inp.shoot?8:0)|(inp.counter?16:0)|(inp.aimActive?32:0),
          Math.round((inp.aimX||0)*100),Math.round((inp.aimY||0)*100)]});
+  }
+}
+// ホスト側: ゲスト入力タイムラインを順番に適用する。溜まっている時は
+// 少し速く消化して遅延の膨らみを戻す（入力を捨てると予測とずれるため捨てない）。
+function onlineHostStepGuest(dt){
+  if(ONLINE_NET_MODE!=='replay'||!online.peerTimeline){
+    updateFighter(p2,p1,online.remoteInput,dt);return;
+  }
+  let backlog=0;
+  for(const q of online.inputQueue)backlog+=q.remaining;
+  let budget=dt*(backlog>0.09?1.7:(backlog>0.05?1.3:1));
+  while(budget>0.0001&&online.inputQueue.length&&roundState==='fight'){
+    const item=online.inputQueue[0];
+    const step=Math.min(budget,item.remaining);
+    updateFighter(p2,p1,item.input,step);
+    item.remaining-=step;budget-=step;
+    if(item.remaining<=0.0001){
+      online.inputQueue.shift();
+      if(item.seq){ online.ackSeq=item.seq;online.ackState=onlineFighterArr(p2); }
+      online.remoteInput=item.input;
+    }
+  }
+  if(budget>0.0001&&roundState==='fight'){
+    // 入力が途切れた分は最後の入力を保持（回線の隙間）
+    updateFighter(p2,p1,online.remoteInput,budget);
   }
 }
 function onlineGuestInterpolate(dt){
@@ -3120,7 +3279,10 @@ function onlineGuestInterpolate(dt){
         }
       }
     }
-    const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
+    // 相手が激しく動いている時は外挿の先読みを弱め（行き過ぎ防止）、
+    // 補正速度を上げる。穏やかな時は従来通り先読みで遅れを消す。
+    const man=ONLINE_NET_MODE==='old'?0:online.oppManeuver;
+    const ahead=Math.min(0.1,(performance.now()-t.at)/1000)*(1-0.35*man);
     const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead+(t.ground?0:0.5*GRAV*ahead*ahead);
     const dx=gx-p1.x,dy=gy-p1.y,err=Math.hypot(dx,dy);
     if(err>0.5){
@@ -3157,14 +3319,50 @@ function onlineGuestCorrect(dt){
   if(online.role!=='guest'||!online.targets||!p2.alive)return;
   const t=online.targets.p2;
   if(!t)return;
-  const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
+  // リプレイ目標は「今いるべき位置」そのものなので先読み外挿しない。
+  // 従来目標は片道遅れた姿なので速度で現在へ寄せる。
+  const ahead=t.replay?0:Math.min(0.1,(performance.now()-t.at)/1000);
   const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead+(t.ground?0:0.5*GRAV*ahead*ahead);
   const dx=gx-p2.x,dy=gy-p2.y,err=Math.hypot(dx,dy);
-  if(err<6)return;
-  if(err>220){ p2.x=gx;p2.y=gy;return; }
-  const k=(1-Math.exp(-dt*6))*(err/(err+16));
+  if(t.replay&&err<=10){ t.applied=true; if(online.selfOff){
+    const decay=Math.exp(-dt*7);
+    online.selfOff.x*=decay;online.selfOff.y*=decay;
+    if(Math.hypot(online.selfOff.x,online.selfOff.y)<0.3){ online.selfOff.x=0;online.selfOff.y=0; }
+    } return;
+  }
+  if(err<4)return;
+  if(err>220){ p2.x=gx;p2.y=gy;online.selfOff={x:0,y:0};return; }
+  if(ONLINE_NET_MODE==='old'){
+    const k=(1-Math.exp(-dt*6))*(err/(err+16));
+    let cx=dx*k,cy=dy*k;
+    const cap=(err>70?460:120)*dt,cm=Math.hypot(cx,cy);
+    if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
+    p2.x+=cx;p2.y+=cy;return;
+  }
+  if(t.replay&&t.clone){
+    // 物理・内部状態はリプレイ結果へ即時合わせて正確にし、見た目のずれは
+    // 描画オフセットに移して滑らかに消す（位置補正で物理を引っ張ると
+    // 速度と引っ張り合って脈打つのが自キャラの飛びの主因だった）。
+    const off=online.selfOff||(online.selfOff={x:0,y:0});
+    if(!t.applied&&err>10){
+      t.applied=true;
+      off.x+=p2.x-t.clone.x;off.y+=p2.y-t.clone.y;
+      const om=Math.hypot(off.x,off.y);
+      if(om>70){ off.x*=70/om;off.y*=70/om; }
+      const keepAnim=p2.anim,keepScore=p2.score;
+      onlineApplyFullState(p2,t.clone);
+      p2.anim=keepAnim;p2.score=keepScore;
+    }
+    const decay=Math.exp(-dt*7);
+    off.x*=decay;off.y*=decay;
+    if(Math.hypot(off.x,off.y)<0.3){ off.x=0;off.y=0; }
+    return;
+  }
+  // 適応補正（リプレイが使えない場合）: 誤差が大きいほど速く寄せる。
+  const rate=6+Math.min(14,err/7);
+  const k=(1-Math.exp(-dt*rate))*(err/(err+10));
   let cx=dx*k,cy=dy*k;
-  const cap=(err>70?460:120)*dt,cm=Math.hypot(cx,cy);
+  const cap=Math.min(820,110+err*8)*dt,cm=Math.hypot(cx,cy);
   if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
   p2.x+=cx;p2.y+=cy;
 }
@@ -3185,12 +3383,23 @@ function onlineGuestPredict(dt){
     }
   }
   online.prevLocalInput={jump:inp.jump,dash:inp.dash,shoot:inp.shoot,counter:inp.counter};
-  if(edge)onlineTick(performance.now(),true);
+  if(edge&&ONLINE_NET_MODE!=='replay')onlineTick(performance.now(),true);
   if(roundState==='fight'&&p2.alive){
     const before=bullets.length;
     updateFighter(p2,p1,inp,dt);
     // 予測で生まれた弾は負IDにしてホストの弾と区別する
     for(let i=before;i<bullets.length;i++)if(bullets[i].owner===p2)bullets[i].id=-(++bulletSeq);
+    if(ONLINE_NET_MODE==='replay'&&!online.peerLegacy){
+      // 入力フレームを履歴に残し、そのままホストへ送る（タイムライン方式）。
+      // ホストが適用済みseqを返したら、未適用分だけ再適用して調停できる。
+      const seq=++online.inputSeq;
+      online.inputHistory.push({seq,dt,inp:Object.assign({},inp)});
+      if(online.inputHistory.length>300)online.inputHistory.splice(0,online.inputHistory.length-300);
+      onlineSend({t:'i',q:seq,e:online.epoch,t0:Math.round(performance.now()),u:Math.round(dt*10000),
+        d:[Math.round(inp.x*100),Math.round(inp.y*100),
+           (inp.jump?1:0)|(inp.jumpHeld?2:0)|(inp.dash?4:0)|(inp.shoot?8:0)|(inp.counter?16:0)|(inp.aimActive?32:0),
+           Math.round((inp.aimX||0)*100),Math.round((inp.aimY||0)*100)]});
+    }
   }
 }
 
@@ -4629,6 +4838,8 @@ function draw(){
     const off=online.hostOppOff||(online.hostOppOff={x:0,y:0});
     off.x+=(ox-off.x)*0.25;off.y+=(oy-off.y)*0.25;
     ctx.save();ctx.translate(off.x,off.y);drawFighter(p2);ctx.restore();
+  }else if(mode==='online'&&online.role==='guest'&&online.selfOff&&(online.selfOff.x||online.selfOff.y)){
+    ctx.save();ctx.translate(online.selfOff.x,online.selfOff.y);drawFighter(p2);ctx.restore();
   }else drawFighter(p2);
   // PCマウスエイム表示: 自キャラからマウス方向へ点線＋照準
   if(mouseAim.seen&&mode!=='spectate'&&
@@ -5338,7 +5549,7 @@ function simStep(rawDt,now){
     }else if(mode==='online'){
       const pin=playerInput();
       updateFighter(p1,p2,pin,dt);
-      if(roundState==='fight')updateFighter(p2,p1,online.remoteInput,dt);
+      if(roundState==='fight')onlineHostStepGuest(dt);
       if(roundState==='fight')updateBullets(dt);
     }else{
       const pin=playerInput();
