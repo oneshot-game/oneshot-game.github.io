@@ -129,7 +129,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-online-lagfix</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-online-match</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -146,13 +146,18 @@
         <h2>オンライン対戦（1v1）</h2>
         <p>部屋を作った人がホスト（青・左）、参加した人がゲスト（ピンク・右）。判定はホスト側で行う。マップはホストの設定になる。</p>
         <div class="btnRow">
+          <button class="smallBtn" id="onlineQuickBtn" style="font-size:13px;padding:7px 16px;border-color:#ffe259;background:rgba(255,226,89,.22)">クイックマッチ</button>
+          <button class="smallBtn" id="onlineRankedBtn" style="font-size:13px;padding:7px 16px;border-color:#ff8ad8;background:rgba(255,80,180,.22)">ランクマッチ</button>
+          <span id="rankInfo" style="font-size:12px;color:#ffe9a8;font-weight:bold"></span>
+        </div>
+        <div class="btnRow">
           <button class="smallBtn" id="onlineCreateBtn">部屋を作る</button>
           <input id="onlineJoinCode" maxlength="6" placeholder="コード" autocomplete="off" autocapitalize="characters">
           <button class="smallBtn" id="onlineJoinBtn">コードで参加</button>
           <button class="smallBtn" id="onlineCancelBtn">やめる</button>
         </div>
         <div id="onlineCode"></div>
-        <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。Wi-Fi同士がつながりやすい。スマホ回線（4G/5G）同士はNATの壁でつながらない場合がある。</div>
+        <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。サーバー経由が本命で、ダメならP2P方式に自動で切り替わる。</div>
         <div class="btnRow">
           <button class="smallBtn" id="onlineManualToggle">つながらない場合：手動コード交換</button>
         </div>
@@ -209,6 +214,7 @@
     </div>
     <button id="stopBtn" class="hidden">観戦を止めてタイトルへ</button>
     <div id="endPanel" class="hidden">
+      <div id="rankResult" class="hidden" style="position:absolute;left:50%;top:-54px;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:bold;color:#ffe259;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <button id="rematchBtn">再戦</button>
       <button id="backTitleBtn">タイトルへ戻る</button>
     </div>
@@ -238,7 +244,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.24-online-lagfix';
+const BUILD_VERSION='v2026.12.24-online-match';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1161,10 +1167,13 @@ bindOnlineTap('onlineBtn',()=>{
   const panel=document.getElementById('onlinePanel');
   panel.classList.toggle('hidden');
   if(!panel.classList.contains('hidden')){
-    onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。Wi-Fi同士がつながりやすい。スマホ回線（4G/5G）同士はNATの壁でつながらない場合がある。','');
+    if(typeof updateRankInfo==='function')updateRankInfo();
+    onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。サーバー経由が本命で、ダメならP2P方式に自動で切り替わる。','');
     try{ panel.scrollIntoView({block:'nearest'}); }catch(err){}
   }
 });
+bindOnlineTap('onlineQuickBtn',()=>onlineMatchmake(false));
+bindOnlineTap('onlineRankedBtn',()=>onlineMatchmake(true));
 bindOnlineTap('onlineCreateBtn',()=>onlineCreateRoom(0));
 bindOnlineTap('onlineJoinBtn',()=>onlineJoinRoom());
 bindOnlineTap('onlineCancelBtn',()=>{
@@ -2129,6 +2138,7 @@ function stopToTitle(){
 let _endPanelShown=null;
 function syncEndPanel(){
   const show=(roundState==='over'&&!!winner);
+  if(show&&typeof applyRankedResult==='function')applyRankedResult();
   if(show===_endPanelShown)return; _endPanelShown=show;
   document.getElementById('endPanel').classList.toggle('hidden',!show);
 }
@@ -2155,14 +2165,50 @@ function backToTitleFromEnd(){
 // 同期はホスト権威方式: ホストが物理・弾・死亡判定を持ち、ゲストは
 // 入力を送って画面状態（スナップショット）を受け取り補間して描く。
 // 運要素は入れない。スマホ回線同士はNATの壁でつながらない場合がある
-// （中継TURNサーバーは無料では使わない）。Wi-Fi同士が成功しやすい。
+// 中継はPeerJS公開TURN＋（設定が済めば）自前Cloudflare TURN。
+// それでもスマホ回線同士はつながらない場合がある。Wi-Fi同士が成功しやすい。
 const ONLINE_PREFIX='onehit-arena-';
+// ICEサーバー: STUN複数＋PeerJS公開TURN（PeerJS既定の中継。登録不要で
+// PeerJS利用者向けに公開されているもの。混雑・停止時は効かないことがある）。
+// 手動コード交換でも同じものを使う（以前は手動だけSTUN1個で中継なしだった）。
+const ONLINE_ICE_SERVERS=[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302',
+         'stun:stun.cloudflare.com:3478']},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478',
+         'turn:eu-0.turn.peerjs.com:3478?transport=tcp',
+         'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
+   username:'peerjs',credential:'peerjsp'},
+];
+// 自前TURN（Cloudflare）用Worker。秘密の貼り付けが済んで iceServers を
+// 返すようになったら、コード変更なしで自動で追加される。失敗したら無視。
+const ONLINE_TURN_WORKER='https://onehit-arena-turn.yopiki44ki04.workers.dev';
+let onlineIcePromise=null;
+function onlineIceServers(){
+  if(onlineIcePromise)return onlineIcePromise;
+  onlineIcePromise=(async()=>{
+    const base=ONLINE_ICE_SERVERS.slice();
+    try{
+      const ctl=new AbortController();
+      const timer=setTimeout(()=>ctl.abort(),1500);
+      const res=await fetch(ONLINE_TURN_WORKER,{signal:ctl.signal});
+      clearTimeout(timer);
+      if(res.ok){
+        const data=await res.json();
+        const list=data&&(data.iceServers||(data.result&&data.result.iceServers));
+        if(Array.isArray(list))for(const e of list)
+          if(e&&e.urls)base.push(e);
+      }
+    }catch(e){ /* Worker未設定・CORS等は無視して公開TURNで進む */ }
+    return base;
+  })();
+  return onlineIcePromise;
+}
 const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const online={role:null,peer:null,conn:null,pc:null,dc:null,code:'',
+const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,ratingApplied:false,matchmaking:false,
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
   lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
   pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,
-  joinTimer:0,manualRole:null,manualConnected:false};
+  joinTimer:0,iceTimer:0,joinAttempt:0,reconnects:0,manualRole:null,manualConnected:false};
 function onlineEl(id){ return document.getElementById(id); }
 function onlineSetStatus(msg,code){
   const st=onlineEl('onlineStatus'); if(st)st.textContent=msg;
@@ -2181,13 +2227,18 @@ function onlineMakeCode(){
 }
 function onlineSend(obj){
   try{
+    if(online.ws&&online.ws.readyState===1){ online.ws.send(JSON.stringify(obj)); online.sentCount++; return true; }
     if(online.conn&&online.conn.open){ online.conn.send(obj); online.sentCount++; return true; }
     if(online.dc&&online.dc.readyState==='open'){ online.dc.send(JSON.stringify(obj)); online.sentCount++; return true; }
   }catch(e){}
   return false;
 }
 function onlineCleanup(){
-  clearTimeout(online.joinTimer);
+  online.gen++;
+  clearTimeout(online.joinTimer);clearInterval(online.iceTimer);online.iceTimer=0;
+  try{ if(online.ws)online.ws.close(); }catch(e){}
+  try{ if(online.queueWs)online.queueWs.close(); }catch(e){}
+  online.ws=null;online.queueWs=null;online.transport=null;online.matchmaking=false;
   try{ if(online.conn)online.conn.close(); }catch(e){}
   try{ if(online.peer)online.peer.destroy(); }catch(e){}
   try{ if(online.dc)online.dc.close(); }catch(e){}
@@ -2197,17 +2248,40 @@ function onlineCleanup(){
   online.targets=null;online.manualRole=null;online.manualConnected=false;
   online.remoteInput={x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false};
 }
-function onlineFail(msg){
+function onlineFail(msg,showManual){
   const wasInMatch=(mode==='online');
   onlineCleanup();
   if(wasInMatch)stopToTitle();
   onlineOpenPanel();
+  if(showManual){
+    const m=onlineEl('onlineManual'); if(m)m.classList.remove('hidden');
+  }
   onlineSetStatus(msg,'');
+}
+function onlineShowManual(){
+  const m=onlineEl('onlineManual'); if(m)m.classList.remove('hidden');
+}
+// 接続中の段階表示（ICEの状態を1秒ごとに見て伝える）
+function onlineWatchIce(conn,role){
+  clearInterval(online.iceTimer);
+  online.iceTimer=setInterval(()=>{
+    if(online.connected||!online.conn){ clearInterval(online.iceTimer);online.iceTimer=0;return; }
+    const pc=conn&&conn.peerConnection;
+    if(!pc)return;
+    const st=pc.iceConnectionState;
+    if(st==='checking')
+      onlineSetStatus(role==='host'?'相手が来た！回線をつないでるよ…（中継経由だと少し時間がかかる）'
+                                  :'相手の部屋は見つかった。回線をつないでるよ…（中継経由だと少し時間がかかる）',
+                      role==='host'?online.code:'');
+    else if(st==='failed')
+      onlineSetStatus('回線の接続に失敗したよ。Wi-Fi同士で試すか、下の手動コード交換を使ってね。',
+                      role==='host'?online.code:'');
+  },1000);
 }
 function startOnlineMatch(role){
   mode='online';gameEl.classList.remove('spectating');online.role=role;online.connected=true;online.connecting=false;
   online.lastRemoteAt=performance.now();online.lastSentAt=0;online.seq=0;online.inputSeq=0;online.lastSnapSeq=0;online.lastInputSeq=0;online.rtt=60;online.ackT=0;online.localInput=null;
-  online.pendingEdges=null;online.prevLocalInput=null;online.counterSeq=0;online.lastCounterSeq=0;online.lastPingAt=0;online.sentCount=0;online.recvCount=0;
+  online.pendingEdges=null;online.prevLocalInput=null;online.ratingApplied=false;online.counterSeq=0;online.lastCounterSeq=0;online.lastPingAt=0;online.sentCount=0;online.recvCount=0;
   online.targets=null;online.prevScores=[0,0];online.prevBulletIds=new Set();
   p1.isCPU=false;p2.isCPU=false;
   p1.params=Object.assign({},DEFAULT_GENOME);p2.params=Object.assign({},DEFAULT_GENOME);
@@ -2324,10 +2398,14 @@ function onlineOnData(data){
   if(!msg||typeof msg!=='object')return;
   online.lastRemoteAt=performance.now();online.recvCount++;
   if(msg.t==='hello'&&online.role==='guest'){
+    if(isFinite(msg.rating))online.oppRating=msg.rating;
+    if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(msg.mapId)applyMap(msg.mapId);
     if(mode!=='online')startOnlineMatch('guest');
-    onlineSend({t:'ready'});
+    onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
   }else if(msg.t==='ready'&&online.role==='host'){
+    if(isFinite(msg.rating))online.oppRating=msg.rating;
+    if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(mode!=='online')startOnlineMatch('host');
     onlineSend(onlineSnapshot());
   }else if(msg.t==='input'&&online.role==='host'&&msg.input){
@@ -2363,55 +2441,275 @@ function onlineOnData(data){
 function onlineWireConn(conn,role){
   online.conn=conn;online.role=role;
   conn.on('data',onlineOnData);
+  onlineWatchIce(conn,role);
   conn.on('open',()=>{
-    clearTimeout(online.joinTimer);
+    clearTimeout(online.joinTimer);clearInterval(online.iceTimer);online.iceTimer=0;
     online.connected=true;online.connecting=false;online.lastRemoteAt=performance.now();
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',mapId:currentMap.id});
+      onlineSend({t:'hello',mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready'});
+      onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
     }
   });
   conn.on('close',()=>{
     if(online.connected||mode==='online')
-      onlineFail('接続が切れたよ。Wi-Fi同士で試すか、手動コード交換を使ってね。スマホ回線同士はNATの壁でつながらない場合がある。');
+      onlineFail('接続が切れたよ。Wi-Fi同士で試すか、手動コード交換を使ってね。スマホ回線同士はNATの壁でつながらない場合がある。',true);
+    else if(role==='host'&&online.peer&&!online.peer.destroyed){
+      // 開始前に切れただけなら部屋は残す。同じコードで相手に再試行してもらえる。
+      online.conn=null;clearInterval(online.iceTimer);online.iceTimer=0;
+      onlineSetStatus('相手の接続が途中で切れたよ。部屋は開いたまま。同じコードでもう一度参加してもらってね。',online.code);
+    }
   });
   conn.on('error',err=>{
-    onlineFail('接続でエラーが出たよ（'+(err&&err.type||'unknown')+'）。Wi-Fi同士で試すか、手動コード交換を使ってね。');
+    if(role==='host'&&!online.connected&&mode!=='online'&&online.peer&&!online.peer.destroyed){
+      online.conn=null;clearInterval(online.iceTimer);online.iceTimer=0;
+      onlineSetStatus('相手の接続でエラーが出たよ（'+(err&&err.type||'unknown')+'）。部屋は開いたまま。同じコードでもう一度参加してもらってね。',online.code);
+      return;
+    }
+    onlineFail('接続でエラーが出たよ（'+(err&&err.type||'unknown')+'）。Wi-Fi同士で試すか、下の手動コード交換を使ってね。',true);
   });
+}
+
+// --- サーバー経由リレー（本命） ---
+// Cloudflare Worker + Durable Objects の部屋へWebSocketでつなぎ、
+// 入力とスナップショットをサーバー経由で中継する。NATの壁に当たらない。
+// サーバーが未デプロイ／落ちている場合は自動でP2P（PeerJS）へ落ちる。
+// ?relay=ws://127.0.0.1:8788 のように付けると接続先を変えられる（テスト用）。
+const ONLINE_RELAY_BASE='wss://onehit-arena-relay.yopiki44ki04.workers.dev';
+function onlineRelayBase(){
+  try{
+    const q=new URLSearchParams(location.search).get('relay');
+    if(q)return q.replace(/\/+$/,'');
+  }catch(e){}
+  return ONLINE_RELAY_BASE;
+}
+// 戻り値: true=リレーで部屋に入れた（ホストは相手待ち、ゲストは相手あり）
+//         false=リレー不可／部屋なし（呼び出し側がP2Pへフォールバック）
+function onlineTryRelay(role,code){
+  return new Promise(resolve=>{
+    let settled=false;
+    const done=v=>{ if(!settled){ settled=true;resolve(v); } };
+    let ws;
+    try{ ws=new WebSocket(onlineRelayBase()+'/room/'+code+'?role='+role); }
+    catch(e){ done(false);return; }
+    online.ws=ws;online.role=role;online.code=code;
+    const timer=setTimeout(()=>{ try{ws.close();}catch(e){} if(online.ws===ws)online.ws=null; done(false); },4500);
+    ws.onmessage=e=>{
+      let msg=null;
+      try{ msg=JSON.parse(e.data); }catch(err){ return; }
+      if(!msg||typeof msg!=='object')return;
+      if(msg.t==='relay-joined'){
+        clearTimeout(timer);
+        online.transport='relay';
+        if(role==='host'){
+          onlineSetStatus('サーバー経由の部屋だよ。このコードを相手に伝えてね。相手が参加したら自動で始まるよ。',code);
+          done(true);
+        }else if(msg.peers>=1){
+          onlineSetStatus('サーバー経由でつながった！ホストの開始を待ってるよ。','');
+          onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          done(true);
+        }else{
+          try{ws.close();}catch(err){} if(online.ws===ws)online.ws=null; done(false);
+        }
+        return;
+      }
+      if(msg.t==='relay-error'){
+        clearTimeout(timer);
+        try{ws.close();}catch(err){} if(online.ws===ws)online.ws=null;
+        done(false);return;
+      }
+      if(msg.t==='relay-peer-joined'){
+        if(role==='host'&&mode!=='online'){
+          onlineSetStatus('相手が来た！対戦を始めるよ。',code);
+          startOnlineMatch('host');
+          onlineSend({t:'hello',mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          onlineSend(onlineSnapshot());
+        }
+        return;
+      }
+      if(msg.t==='relay-peer-left'){
+        if(online.connected||mode==='online')
+          onlineFail('相手が退出したよ。もう一度部屋を作るか、コードで参加してね。');
+        return;
+      }
+      onlineOnData(msg);
+    };
+    ws.onerror=()=>{ clearTimeout(timer); if(!settled){ if(online.ws===ws)online.ws=null; done(false); } };
+    ws.onclose=()=>{
+      clearTimeout(timer);
+      if(!settled){ if(online.ws===ws)online.ws=null; done(false); return; }
+      if(online.ws!==ws)return; // 自分で閉じた／置き換え済み
+      online.ws=null;
+      if(online.connected||mode==='online'){
+        onlineFail('サーバーとの接続が切れたよ。もう一度部屋を作るか、コードで参加してね。',true);
+      }else if(role==='host'){
+        // 相手待ちの間にリレーが切れたら、同じコードでP2P部屋へ自動で切り替え
+        onlineSetStatus('サーバー経由が切れたので、P2P方式の部屋に切り替えてるよ…',code);
+        onlineCreateRoom(0,code,true);
+      }
+    };
+  });
+}
+
+// --- ランク／レート（端末保存） ---
+const RANK_TIERS=[[1700,'マスター'],[1500,'ダイヤ'],[1300,'プラチナ'],
+  [1100,'ゴールド'],[900,'シルバー'],[0,'ブロンズ']];
+function loadRating(){
+  try{
+    const r=JSON.parse(localStorage.getItem('onehit-rating')||'null');
+    if(r&&isFinite(r.rating))return {rating:Math.round(r.rating),
+      wins:r.wins|0,losses:r.losses|0};
+  }catch(e){}
+  return {rating:1000,wins:0,losses:0};
+}
+function rankName(rating){
+  for(const [min,name] of RANK_TIERS)if(rating>=min)return name;
+  return 'ブロンズ';
+}
+function updateRankInfo(){
+  const el=onlineEl('rankInfo'); if(!el)return;
+  const r=loadRating();
+  el.textContent=rankName(r.rating)+' '+r.rating+'（'+r.wins+'勝'+r.losses+'敗）';
+}
+function applyRankedResult(){
+  if(mode!=='online'||!online.ranked||online.ratingApplied||!winner)return;
+  online.ratingApplied=true;
+  const me=online.role==='host'?p1:p2;
+  const won=winner===me;
+  const r=loadRating();
+  const expected=1/(1+Math.pow(10,(online.oppRating-r.rating)/400));
+  const delta=Math.round(32*((won?1:0)-expected));
+  r.rating=Math.max(100,r.rating+delta);
+  if(won)r.wins++;else r.losses++;
+  try{ localStorage.setItem('onehit-rating',JSON.stringify(r)); }catch(e){}
+  const el=document.getElementById('rankResult');
+  if(el){
+    el.textContent=rankName(r.rating)+' '+r.rating+'（'+(delta>=0?'+':'')+delta+'）';
+    el.classList.remove('hidden');
+  }
+  updateRankInfo();
+}
+// --- マッチメイキング（サーバー待機列） ---
+// サーバーの /queue/quick・/queue/ranked に入り、2人そろったら部屋コードと
+// 役割（host/guest）をもらってリレー部屋へ入る。サーバー未デプロイなら
+// その旨を表示してルームコード対戦へ誘導する。
+function onlineMatchmake(ranked){
+  onlineCleanup();onlineOpenPanel();
+  online.matchmaking=true;online.ranked=!!ranked;online.connecting=true;
+  const gen=online.gen;
+  const myRating=loadRating().rating;online.myRating=myRating;
+  onlineSetStatus(ranked?('ランクマッチの相手を探してるよ…（'+rankName(myRating)+' '+myRating+'）')
+                        :'クイックマッチの相手を探してるよ…','');
+  let ws;
+  try{
+    ws=new WebSocket(onlineRelayBase()+'/queue/'+(ranked?'ranked?rating='+myRating:'quick'));
+  }catch(e){
+    online.matchmaking=false;
+    onlineFail('マッチメイキングサーバーにつなげなかったよ。ルームコード対戦を使ってね。');
+    return;
+  }
+  online.queueWs=ws;
+  let settled=false;
+  const fail=msg=>{
+    if(settled||online.gen!==gen)return; settled=true;
+    try{ws.close();}catch(e){}
+    if(online.queueWs===ws)online.queueWs=null;
+    online.matchmaking=false;online.connecting=false;
+    onlineFail(msg);
+  };
+  const timer=setTimeout(()=>fail('相手が見つからなかったよ。もう一度押すか、ルームコード対戦を使ってね。'),90000);
+  ws.onmessage=async e=>{
+    let msg=null;
+    try{ msg=JSON.parse(e.data); }catch(err){ return; }
+    if(!msg||msg.t!=='match-found'||settled)return;
+    settled=true;clearTimeout(timer);
+    try{ws.close();}catch(err){}
+    if(online.queueWs===ws)online.queueWs=null;
+    online.matchmaking=false;
+    online.oppRating=isFinite(msg.oppRating)?msg.oppRating:1000;
+    onlineSetStatus('相手が見つかった！対戦部屋に入ってるよ…','');
+    if(msg.role==='host'){
+      if(await onlineTryRelay('host',msg.code)){ online.connecting=false;return; }
+    }else{
+      // ホストが部屋に入るまで少し待って何回か試す
+      for(let i=0;i<12;i++){
+        if(online.gen!==gen)return;
+        if(await onlineTryRelay('guest',msg.code)){ online.connecting=false;return; }
+        await new Promise(r=>setTimeout(r,600));
+      }
+    }
+    if(online.gen===gen)
+      onlineFail('対戦部屋に入れなかったよ。もう一度マッチングを押してね。',true);
+  };
+  ws.onerror=()=>{ clearTimeout(timer);
+    fail('マッチメイキングサーバーがまだ使えないみたい。ルームコード対戦を使ってね。'); };
+  ws.onclose=()=>{ clearTimeout(timer);
+    if(!settled&&online.gen===gen)
+      fail('マッチメイキングサーバーがまだ使えないみたい。ルームコード対戦を使ってね。'); };
 }
 let peerJsLoadPromise=null;
 function loadPeerJs(){
   if(window.Peer)return Promise.resolve(window.Peer);
   if(peerJsLoadPromise)return peerJsLoadPromise;
-  peerJsLoadPromise=new Promise((resolve,reject)=>{
-    const sc=document.createElement('script');
-    sc.src='https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js';
-    const timer=setTimeout(()=>reject(new Error('timeout')),12000);
-    sc.onload=()=>{ clearTimeout(timer);
-      if(window.Peer)resolve(window.Peer);else reject(new Error('no Peer')); };
-    sc.onerror=()=>{ clearTimeout(timer);reject(new Error('load error')); };
-    document.head.appendChild(sc);
-  });
+  // 同梱ファイルが本命（CDNが読めない回線でも部屋を作れる）。
+  // 失敗したらCDNを順に試す。
+  const sources=['peerjs.min.js',
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js',
+    'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
+  peerJsLoadPromise=(async()=>{
+    let lastErr=null;
+    for(const src of sources){
+      try{
+        await new Promise((resolve,reject)=>{
+          const sc=document.createElement('script');
+          sc.src=src;
+          const timer=setTimeout(()=>reject(new Error('timeout')),8000);
+          sc.onload=()=>{ clearTimeout(timer);
+            if(window.Peer)resolve();else reject(new Error('no Peer')); };
+          sc.onerror=()=>{ clearTimeout(timer);reject(new Error('load error')); };
+          document.head.appendChild(sc);
+        });
+        return window.Peer;
+      }catch(e){ lastErr=e; }
+    }
+    throw lastErr||new Error('load error');
+  })();
   peerJsLoadPromise.catch(()=>{ peerJsLoadPromise=null; });
   return peerJsLoadPromise;
 }
-async function onlineCreateRoom(retry){
+async function onlineCreateRoom(retry,keepCode,skipRelay){
+  if(!retry)online.ranked=false;
   retry=retry||0;
-  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';
-  onlineSetStatus('部屋を作ってるよ…（無料ブローカーに接続中）','');
-  let PeerCtor;
-  try{ PeerCtor=await loadPeerJs(); }
+  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';online.reconnects=0;
+  const gen=online.gen;
+  if(!skipRelay){
+    const code0=keepCode||onlineMakeCode();online.code=code0;
+    onlineSetStatus('サーバー経由で部屋を作ってるよ…','');
+    if(await onlineTryRelay('host',code0)){
+      if(online.gen!==gen&&online.transport!=='relay')return;
+      online.connecting=false;return;
+    }
+    if(online.gen!==gen)return; // キャンセルされた
+    online.connecting=true;online.role='host';
+    onlineSetStatus('サーバー経由が使えなかったので、P2P方式で部屋を作ってるよ…','');
+    keepCode=code0;
+  }else{
+    onlineSetStatus('部屋を作ってるよ…（接続の準備中）','');
+  }
+  let PeerCtor,iceServers;
+  try{ PeerCtor=await loadPeerJs();iceServers=await onlineIceServers(); }
   catch(e){
-    onlineFail('オンライン用ライブラリを読み込めなかったよ。ネット接続を確認するか、下の手動コード交換を使ってね。');
+    onlineFail('オンライン用ライブラリを読み込めなかったよ。ネット接続を確認するか、下の手動コード交換を使ってね。',true);
     return;
   }
-  const code=onlineMakeCode();online.code=code;
-  const peer=new PeerCtor(ONLINE_PREFIX+code.toLowerCase(),{debug:0});
+  const code=keepCode||onlineMakeCode();online.code=code;
+  const peer=new PeerCtor(ONLINE_PREFIX+code.toLowerCase(),
+    {debug:0,config:{iceServers,sdpSemantics:'unified-plan'}});
   online.peer=peer;
   peer.on('open',()=>{
     online.connecting=false;
@@ -2422,45 +2720,92 @@ async function onlineCreateRoom(retry){
     onlineWireConn(conn,'host');
   });
   peer.on('error',err=>{
-    if(err&&err.type==='unavailable-id'&&retry<4){ onlineCreateRoom(retry+1);return; }
-    onlineFail('部屋を作れなかったよ（'+(err&&err.type||'unknown')+'）。無料ブローカーが混んでいるか止まっているかもしれない。少し待つか、手動コード交換を使ってね。');
+    if(err&&err.type==='unavailable-id'&&retry<4&&!keepCode){ onlineCreateRoom(retry+1,null,true);return; }
+    if(err&&['network','server-error','socket-error','socket-closed'].includes(err.type)
+       &&retry<3&&!online.connected&&mode!=='online'){
+      // ブローカーへの接続自体が失敗したら、同じコードで自動で作り直す
+      onlineSetStatus('ブローカーにつながらなかったよ。同じコードで自動でもう一度作るね…（'+(retry+2)+'回目）',code);
+      setTimeout(()=>{ if(online.peer===peer&&!online.connected)onlineCreateRoom(retry+1,code,true); },2500);
+      return;
+    }
+    onlineFail('部屋を作れなかったよ（'+(err&&err.type||'unknown')+'）。無料ブローカーが混んでいるか止まっているかもしれない。少し待つか、下の手動コード交換を使ってね。',true);
   });
   peer.on('disconnected',()=>{
-    if(!online.connected&&mode!=='online')
+    if(online.connected||mode==='online'||online.peer!==peer||peer.destroyed)return;
+    // スマホで画面を切り替えた等で切れても、同じコードで自動で戻る
+    if(online.reconnects<5&&!peer.destroyed){
+      online.reconnects++;
+      onlineSetStatus('ブローカーとの接続が切れたので、同じコードでつなぎ直してるよ…',online.code);
+      try{ peer.reconnect(); }catch(e){}
+    }else if(online.role==='host'){
       onlineSetStatus('ブローカーとの接続が切れたよ。もう一度「部屋を作る」を押してね。',online.code);
+    }
   });
 }
-async function onlineJoinRoom(){
-  const raw=(onlineEl('onlineJoinCode').value||'').trim().toUpperCase();
+async function onlineJoinRoom(attempt,skipRelay){
+  if(!attempt)online.ranked=false;
+  attempt=attempt||0;
+  const raw=(onlineEl('onlineJoinCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(!/^[A-Z0-9]{6}$/.test(raw)){
     onlineOpenPanel();
     onlineSetStatus('コードは6文字だよ。相手の画面のコードをそのまま入れてね。','');
     return;
   }
-  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='guest';online.code=raw;
-  onlineSetStatus('コード '+raw+' の部屋につないでるよ…','');
-  let PeerCtor;
-  try{ PeerCtor=await loadPeerJs(); }
+  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='guest';
+  online.code=raw;online.joinAttempt=attempt;online.reconnects=0;
+  const gen=online.gen;
+  if(!skipRelay&&attempt===0){
+    onlineSetStatus('サーバー経由でコード '+raw+' の部屋を探してるよ…','');
+    if(await onlineTryRelay('guest',raw)){
+      online.connecting=false;return;
+    }
+    if(online.gen!==gen)return;
+    online.connecting=true;online.role='guest';online.code=raw;
+    onlineSetStatus('サーバー経由の部屋がなかったので、P2P方式で探してるよ…','');
+  }else{
+    onlineSetStatus('コード '+raw+' の部屋につないでるよ…'+(attempt?'（'+(attempt+1)+'回目）':''),'');
+  }
+  let PeerCtor,iceServers;
+  try{ PeerCtor=await loadPeerJs();iceServers=await onlineIceServers(); }
   catch(e){
-    onlineFail('オンライン用ライブラリを読み込めなかったよ。ネット接続を確認するか、下の手動コード交換を使ってね。');
+    onlineFail('オンライン用ライブラリを読み込めなかったよ。ネット接続を確認するか、下の手動コード交換を使ってね。',true);
     return;
   }
-  const peer=new PeerCtor({debug:0});
+  const peer=new PeerCtor({debug:0,config:{iceServers,sdpSemantics:'unified-plan'}});
   online.peer=peer;
   online.joinTimer=setTimeout(()=>{
     if(!online.connected)
-      onlineFail('つながらなかったよ。コードが合っているか、相手が部屋を開いたままか確認してね。スマホ回線同士はNATの壁でつながらない場合がある。Wi-Fi同士か、手動コード交換を試してね。');
-  },18000);
+      onlineFail('つながらなかったよ。コードが合っているか、相手が部屋を開いたままか確認して、もう一度「コードで参加」を押してね。スマホ回線同士は中継でもつながらない場合がある。Wi-Fi同士か、下の手動コード交換も試してね。',true);
+  },30000);
   peer.on('open',()=>{
+    onlineSetStatus('ブローカーにつながった。相手の部屋を探してるよ…','');
     const conn=peer.connect(ONLINE_PREFIX+raw.toLowerCase(),
       {reliable:false,serialization:'json'});
     onlineWireConn(conn,'guest');
   });
+  peer.on('disconnected',()=>{
+    if(!online.connected&&mode!=='online'&&online.reconnects<3&&!peer.destroyed){
+      online.reconnects++;
+      try{ peer.reconnect(); }catch(e){}
+    }
+  });
   peer.on('error',err=>{
     if(err&&err.type==='peer-unavailable'){
-      onlineFail('そのコードの部屋が見つからなかったよ。コードと、相手が部屋を開いたままかを確認してね。');
+      // ホストが一瞬切れている／登録直後のことがあるので数回だけ自動で再試行
+      if(attempt<2&&!online.connected){
+        clearTimeout(online.joinTimer);
+        onlineSetStatus('部屋が見つからないよ。少し待って自動でもう一度探すね…','');
+        setTimeout(()=>{ if(!online.connected)onlineJoinRoom(attempt+1,true); },2500);
+        return;
+      }
+      onlineFail('そのコードの部屋が見つからなかったよ。コードと、相手が部屋を開いたままかを確認してね。相手にもう一度「部屋を作る」を押してもらうと新しいコードになるよ。',true);
+    }else if(err&&['network','server-error','socket-error','socket-closed'].includes(err.type)
+             &&attempt<2&&!online.connected){
+      clearTimeout(online.joinTimer);
+      onlineSetStatus('ブローカーにつながらなかったよ。自動でもう一度探すね…','');
+      setTimeout(()=>{ if(!online.connected)onlineJoinRoom(attempt+1,true); },2500);
     }else if(!online.connected){
-      onlineFail('参加できなかったよ（'+(err&&err.type||'unknown')+'）。Wi-Fi同士で試すか、手動コード交換を使ってね。スマホ回線同士はNATの壁でつながらない場合がある。');
+      onlineFail('参加できなかったよ（'+(err&&err.type||'unknown')+'）。Wi-Fi同士で試すか、下の手動コード交換を使ってね。',true);
     }
   });
 }
@@ -2500,11 +2845,11 @@ function onlineWireDataChannel(dc,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。','');
       startOnlineMatch('host');
-      onlineSend({t:'hello',mapId:currentMap.id});
+      onlineSend({t:'hello',mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready'});
+      onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -2514,8 +2859,8 @@ function onlineWireDataChannel(dc,role){
   };
   dc.onerror=()=>{};
 }
-function onlineNewPeerConnection(role){
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+function onlineNewPeerConnection(role,iceServers){
+  const pc=new RTCPeerConnection({iceServers:iceServers||ONLINE_ICE_SERVERS});
   online.pc=pc;
   pc.onconnectionstatechange=()=>{
     if((pc.connectionState==='failed'||pc.connectionState==='disconnected')&&!online.connected)
@@ -2528,7 +2873,7 @@ async function onlineManualHost(){
   onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';online.manualRole='host';
   onlineSetStatus('招待コードを作ってるよ…','');
   try{
-    const pc=onlineNewPeerConnection('host');
+    const pc=onlineNewPeerConnection('host',await onlineIceServers());
     const dc=pc.createDataChannel('onehit',{ordered:false,maxRetransmits:0});
     onlineWireDataChannel(dc,'host');
     await pc.setLocalDescription(await pc.createOffer());
@@ -2545,7 +2890,7 @@ async function onlineManualGuest(){
   onlineCleanup();online.connecting=true;online.role='guest';online.manualRole='guest';
   onlineSetStatus('返信コードを作ってるよ…','');
   try{
-    const pc=onlineNewPeerConnection('guest');
+    const pc=onlineNewPeerConnection('guest',await onlineIceServers());
     await pc.setRemoteDescription(offer);
     await pc.setLocalDescription(await pc.createAnswer());
     await onlineWaitIce(pc);
@@ -2565,8 +2910,8 @@ async function onlineManualConnect(){
     onlineSetStatus('接続してるよ…つながったら自動で始まるよ。','');
     online.joinTimer=setTimeout(()=>{
       if(!online.connected)
-        onlineFail('つながらなかったよ。スマホ回線同士はNATの壁でつながらない場合がある。Wi-Fi同士で試してね。');
-    },18000);
+        onlineFail('つながらなかったよ。スマホ回線同士は中継でもつながらない場合がある。Wi-Fi同士で試してね。',true);
+    },30000);
   }catch(e){ onlineFail('接続できなかったよ。返信コードが合っているか確認してね。'); }
 }
 // ホスト: 状態を約60回/秒送る。ゲスト: 入力を約60回/秒送る。
