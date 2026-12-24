@@ -129,7 +129,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-online-match</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-lagfix2</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -154,7 +154,7 @@
           <button class="smallBtn" id="onlineCreateBtn">部屋を作る</button>
           <input id="onlineJoinCode" maxlength="6" placeholder="コード" autocomplete="off" autocapitalize="characters">
           <button class="smallBtn" id="onlineJoinBtn">コードで参加</button>
-          <button class="smallBtn" id="onlineCancelBtn">やめる</button>
+          <button class="smallBtn" id="onlineCancelBtn">タイトルへ戻る</button>
         </div>
         <div id="onlineCode"></div>
         <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。サーバー経由が本命で、ダメならP2P方式に自動で切り替わる。</div>
@@ -212,7 +212,7 @@
         <button class="smallBtn" id="keyBindCloseBtn">閉じる</button>
       </div>
     </div>
-    <button id="stopBtn" class="hidden">観戦を止めてタイトルへ</button>
+    <button id="stopBtn" class="hidden">タイトルへ</button>
     <div id="endPanel" class="hidden">
       <div id="rankResult" class="hidden" style="position:absolute;left:50%;top:-54px;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:bold;color:#ffe259;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <button id="rematchBtn">再戦</button>
@@ -244,7 +244,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.24-online-match';
+const BUILD_VERSION='v2026.12.25-lagfix2';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -273,7 +273,16 @@ const fullscreenBtn=document.getElementById('fullscreenBtn');
 const iosGuide=document.getElementById('iosGuide');
 function isStandalone(){ return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||(window.matchMedia&&matchMedia('(display-mode: fullscreen)').matches)); }
 function isFullscreen(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
-function syncFullscreenBtn(){ fullscreenBtn.textContent=isStandalone()?'全画面中':(isFullscreen()?'全画面を解除':'全画面'); }
+function syncFullscreenBtn(){
+  // 全画面になったら右上のボタンは消す（全画面でない時だけ表示）
+  const fs=isFullscreen()||isStandalone();
+  fullscreenBtn.classList.toggle('hidden',fs);
+  fullscreenBtn.textContent='全画面';
+  const sb=document.getElementById('stopBtn');
+  if(sb)sb.style.top=fs?'10px':'52px';
+  const pb=document.getElementById('practiceTurretBtn');
+  if(pb)pb.style.top=fs?'52px':'94px';
+}
 document.getElementById('iosGuideClose').addEventListener('click',()=>iosGuide.classList.add('hidden'));
 syncFullscreenBtn();
 async function toggleFullscreen(){
@@ -2006,7 +2015,9 @@ function startMatch(){
   p1.score=0;p2.score=0;winner=null;resetPositions();
   roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
-  document.getElementById('stopBtn').classList.add('hidden');
+  const stopBtn=document.getElementById('stopBtn');
+  stopBtn.textContent='タイトルへ';
+  stopBtn.classList.remove('hidden');
   updateLearnInfo();
   updateBgm();
 }
@@ -2018,7 +2029,7 @@ function startSpectate(){
   roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='観戦を止めてタイトルへ';
+  stopBtn.textContent='タイトルへ';
   stopBtn.classList.remove('hidden');
   updateBgm();
 }
@@ -2098,7 +2109,7 @@ function startPractice(){
   practicePrev=practiceSnapshot();
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='訓練場を出てタイトルへ';
+  stopBtn.textContent='タイトルへ';
   stopBtn.classList.remove('hidden');
   const turretBtn=document.getElementById('practiceTurretBtn');
   turretBtn.textContent='練習装置：'+(practiceTurretOn?'オン':'オフ');
@@ -2123,7 +2134,7 @@ function updatePracticeTurret(dt){
 }
 function stopToTitle(){
   mode='player';gameEl.classList.remove('spectating');roundState='title';winner=null;
-  document.getElementById('stopBtn').textContent='観戦を止めてタイトルへ';
+  document.getElementById('stopBtn').textContent='タイトルへ';
   p1.isCPU=false;p1.name='あなた';p2.isCPU=true;p2.name='CPU';
   p1.score=0;p2.score=0;resetPositions();
   document.getElementById('stopBtn').classList.add('hidden');
@@ -2207,7 +2218,7 @@ const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,ratingApplied:false,matchmaking:false,
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
   lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
-  pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,
+  pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,peerLegacy:false,rttMin:9999,
   joinTimer:0,iceTimer:0,joinAttempt:0,reconnects:0,manualRole:null,manualConnected:false};
 function onlineEl(id){ return document.getElementById(id); }
 function onlineSetStatus(msg,code){
@@ -2225,6 +2236,12 @@ function onlineMakeCode(){
   for(let i=0;i<6;i++)code+=ONLINE_CODE_CHARS[(buf[i]||Math.floor(Math.random()*1e9))%ONLINE_CODE_CHARS.length];
   return code;
 }
+function onlineNoteRtt(r){
+  if(!(r>0&&r<2000))return;
+  online.rtt=online.rtt*0.8+r*0.2;
+  online.rttMin=Math.min(online.rttMin*1.002+0.02,r);
+}
+function onlineEffRtt(){ return Math.min(online.rtt,online.rttMin+24); }
 function onlineSend(obj){
   try{
     if(online.ws&&online.ws.readyState===1){ online.ws.send(JSON.stringify(obj)); online.sentCount++; return true; }
@@ -2243,7 +2260,7 @@ function onlineCleanup(){
   try{ if(online.peer)online.peer.destroy(); }catch(e){}
   try{ if(online.dc)online.dc.close(); }catch(e){}
   try{ if(online.pc)online.pc.close(); }catch(e){}
-  online.peer=null;online.conn=null;online.pc=null;online.dc=null;
+  online.peer=null;online.conn=null;online.pc=null;online.dc=null;online.peerLegacy=false;online.rttMin=9999;
   online.connected=false;online.connecting=false;online.role=null;online.code='';
   online.targets=null;online.manualRole=null;online.manualConnected=false;
   online.remoteInput={x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false};
@@ -2292,7 +2309,7 @@ function startOnlineMatch(role){
   document.getElementById('overlay').classList.add('hidden');
   document.getElementById('practiceTurretBtn').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='オンラインを出てタイトルへ';
+  stopBtn.textContent='タイトルへ';
   stopBtn.classList.remove('hidden');
   updateBgm();
 }
@@ -2305,21 +2322,52 @@ function onlineFighterState(f){
     dashStock:f.dashStock,counterCd:+f.counterCd.toFixed(2),
     counterT:+f.counterT.toFixed(2),anim:+f.anim.toFixed(2),score:f.score};
 }
+const ONLINE_RS=['title','count','fight','roundEnd','over'];
+function onlineFighterArr(f){
+  return [Math.round(f.x),Math.round(f.y),Math.round(f.vx),Math.round(f.vy),f.face,
+    f.alive?1:0,f.ground?1:0,f.crouch?1:0,Math.round(f.slideT*100),Math.round(f.dashT*100),
+    Math.round(f.strafeT*100),f.fastFall?1:0,f.wallSliding?1:0,f.dashStock,
+    Math.round(f.counterCd*100),Math.round(f.counterT*100),Math.round(f.anim*100),f.score];
+}
+function onlineFighterFromArr(a){
+  return {x:a[0],y:a[1],vx:a[2],vy:a[3],face:a[4],alive:!!a[5],ground:!!a[6],crouch:!!a[7],
+    slideT:a[8]/100,dashT:a[9]/100,strafeT:a[10]/100,fastFall:!!a[11],wallSliding:!!a[12],
+    dashStock:a[13],counterCd:a[14]/100,counterT:a[15]/100,anim:a[16]/100,score:a[17]};
+}
 function onlineSnapshot(){
-  return {t:'snap',seq:++online.seq,ackT:online.ackT,mapId:currentMap.id,
-    roundState,roundTimer:+roundTimer.toFixed(2),countFull,fightAge:+fightAge.toFixed(2),
-    winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
-    p1:onlineFighterState(p1),p2:onlineFighterState(p2),
-    bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),
-      vx:Math.round(b.vx),vy:Math.round(b.vy),owner:b.owner===p1?0:1,
-      speed:Math.round(b.speed||Math.hypot(b.vx,b.vy)),age:+b.age.toFixed(2),
-      countered:!!b.countered}))};
+  if(online.peerLegacy){
+    return {t:'snap',seq:++online.seq,ackT:online.ackT,mapId:currentMap.id,
+      roundState,roundTimer:+roundTimer.toFixed(2),countFull,fightAge:+fightAge.toFixed(2),
+      winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
+      p1:onlineFighterState(p1),p2:onlineFighterState(p2),
+      bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),
+        vx:Math.round(b.vx),vy:Math.round(b.vy),owner:b.owner===p1?0:1,
+        speed:Math.round(b.speed||Math.hypot(b.vx,b.vy)),age:+b.age.toFixed(2),
+        countered:!!b.countered}))};
+  }
+  // コンパクト形式: キー名を削って約615B→約260B。TCPリレーの詰まりを減らす
+  return {t:'s',q:++online.seq,a:Math.round(online.ackT),m:currentMap.id,
+    r:[Math.max(0,ONLINE_RS.indexOf(roundState)),Math.round(roundTimer*100),countFull?1:0,
+       Math.round(fightAge*100),winner?(winner===p1?0:1):-1,Math.round(shake)],
+    p:[onlineFighterArr(p1),onlineFighterArr(p2)],
+    b:bullets.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),
+      b.owner===p1?0:1,Math.round(b.speed||Math.hypot(b.vx,b.vy)),Math.round(b.age*100),
+      b.countered?1:0])};
+}
+function onlineExpandSnapshot(msg){
+  if(msg.t!=='s')return msg;
+  return {t:'snap',seq:msg.q,ackT:msg.a,mapId:msg.m,
+    roundState:ONLINE_RS[msg.r[0]]||'fight',roundTimer:msg.r[1]/100,countFull:!!msg.r[2],
+    fightAge:msg.r[3]/100,winner:msg.r[4],shake:msg.r[5],
+    p1:onlineFighterFromArr(msg.p[0]),p2:onlineFighterFromArr(msg.p[1]),
+    bullets:(msg.b||[]).map(a=>({id:a[0],x:a[1],y:a[2],vx:a[3],vy:a[4],owner:a[5],
+      speed:a[6],age:a[7]/100,countered:!!a[8]}))};
 }
 function onlineApplyFighter(f,st,isSelf){
   if(!st)return;
   // ホスト状態は片道遅延ぶん過去の姿。速度で現在へ外挿してから合わせる
   // （過去位置へ追従すると常時遅れて見えるのがゲストのラグ感の主因）。
-  const age=Math.min(0.12,online.rtt/2000); // 外挿上限120ms（回線遅延ぶん現在へ寄せる）
+  const age=Math.min(0.12,onlineEffRtt()/2000); // 外挿上限120ms（回線遅延ぶん現在へ寄せる）
   const tx=st.x+st.vx*age;
   // 空中は重力で落ちる分も足す（直線外挿だとジャンプ頂点で上にずれ続ける）
   const ty=st.y+st.vy*age+(st.ground?0:0.5*1650*age*age);
@@ -2349,8 +2397,7 @@ function onlineApplySnapshot(snap){
   if(snap.seq&&snap.seq<=online.lastSnapSeq)return; // 順序保証なしチャネル: 古い状態は捨てる
   if(snap.seq)online.lastSnapSeq=snap.seq;
   online.lastRemoteAt=performance.now();
-  if(snap.ackT){ const r=performance.now()-snap.ackT;
-    if(r>0&&r<2000)online.rtt=online.rtt*0.8+r*0.2; }
+  if(snap.ackT)onlineNoteRtt(performance.now()-snap.ackT);
   if(snap.mapId&&snap.mapId!==currentMap.id)applyMap(snap.mapId);
   const prevState=roundState;
   roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;fightAge=snap.fightAge;
@@ -2369,7 +2416,7 @@ function onlineApplySnapshot(snap){
         evadeCounted:false,grazed:false,harmlessTo:null};
       if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0});
     }
-    const bAge=Math.min(0.12,online.rtt/2000);
+    const bAge=Math.min(0.12,onlineEffRtt()/2000);
     b.tx=bs.x+bs.vx*bAge;b.ty=bs.y+bs.vy*bAge;b.vx=bs.vx;b.vy=bs.vy;b.tAt=performance.now();
     b.owner=bs.owner===0?p1:p2;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
     next.push(b);
@@ -2398,17 +2445,24 @@ function onlineOnData(data){
   if(!msg||typeof msg!=='object')return;
   online.lastRemoteAt=performance.now();online.recvCount++;
   if(msg.t==='hello'&&online.role==='guest'){
+    online.peerLegacy=!msg.v;
     if(isFinite(msg.rating))online.oppRating=msg.rating;
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(msg.mapId)applyMap(msg.mapId);
     if(mode!=='online')startOnlineMatch('guest');
-    onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
+    onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
   }else if(msg.t==='ready'&&online.role==='host'){
+    online.peerLegacy=!msg.v;
     if(isFinite(msg.rating))online.oppRating=msg.rating;
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(mode!=='online')startOnlineMatch('host');
     onlineSend(onlineSnapshot());
-  }else if(msg.t==='input'&&online.role==='host'&&msg.input){
+  }else if((msg.t==='input'||msg.t==='i')&&online.role==='host'&&(msg.input||msg.d)){
+    if(msg.t==='i'){ const d=msg.d;
+      msg={t:'input',seq:msg.q,t0:msg.t0,input:{x:d[0]/100,y:d[1]/100,
+        jump:!!(d[2]&1),jumpHeld:!!(d[2]&2),dash:!!(d[2]&4),shoot:!!(d[2]&8),
+        counter:!!(d[2]&16),aimActive:!!(d[2]&32),aimX:d[3]/100,aimY:d[4]/100}};
+    }
     if(msg.seq&&msg.seq<=online.lastInputSeq)return;
     if(msg.seq)online.lastInputSeq=msg.seq;
     if(msg.t0)online.ackT=msg.t0;
@@ -2427,11 +2481,10 @@ function onlineOnData(data){
   }else if(msg.t==='ping'){
     onlineSend({t:'pong',t0:msg.t0});
   }else if(msg.t==='pong'&&msg.t0){
-    const r=performance.now()-msg.t0;
-    if(r>0&&r<2000)online.rtt=online.rtt*0.7+r*0.3;
-  }else if(msg.t==='snap'&&online.role==='guest'){
+    onlineNoteRtt(performance.now()-msg.t0);
+  }else if((msg.t==='snap'||msg.t==='s')&&online.role==='guest'){
     if(mode!=='online')startOnlineMatch('guest');
-    onlineApplySnapshot(msg);
+    onlineApplySnapshot(onlineExpandSnapshot(msg));
   }else if(msg.t==='restart'&&online.role==='host'){
     if(roundState==='over'){ startOnlineMatch('host');onlineSend(onlineSnapshot()); }
   }else if(msg.t==='bye'){
@@ -2448,11 +2501,11 @@ function onlineWireConn(conn,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'hello',v:2,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
     }
   });
   conn.on('close',()=>{
@@ -2510,7 +2563,7 @@ function onlineTryRelay(role,code){
           done(true);
         }else if(msg.peers>=1){
           onlineSetStatus('サーバー経由でつながった！ホストの開始を待ってるよ。','');
-          onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
           done(true);
         }else{
           try{ws.close();}catch(err){} if(online.ws===ws)online.ws=null; done(false);
@@ -2526,7 +2579,7 @@ function onlineTryRelay(role,code){
         if(role==='host'&&mode!=='online'){
           onlineSetStatus('相手が来た！対戦を始めるよ。',code);
           startOnlineMatch('host');
-          onlineSend({t:'hello',mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+          onlineSend({t:'hello',v:2,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
           onlineSend(onlineSnapshot());
         }
         return;
@@ -2845,11 +2898,11 @@ function onlineWireDataChannel(dc,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。','');
       startOnlineMatch('host');
-      onlineSend({t:'hello',mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'hello',v:2,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend({t:'ready',v:2,rating:online.myRating||loadRating().rating,ranked:online.ranked});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -2921,7 +2974,7 @@ function onlineTick(now,force){
   if(mode!=='online'||!online.connected)return;
   // pingは1秒に1回（ホスト側もRTTを表示できるように。ゲストはackTでも測れる）
   if(now-online.lastPingAt>1000){ online.lastPingAt=now;onlineSend({t:'ping',t0:now}); }
-  if(!force&&now-online.lastSentAt<14)return;
+  if(!force&&now-online.lastSentAt<15)return;
   online.lastSentAt=now;
   if(online.role==='host')onlineSend(onlineSnapshot());
   else if(online.role==='guest'){
@@ -2932,7 +2985,11 @@ function onlineTick(now,force){
       for(const k of ['jump','dash','shoot','counter'])if(online.pendingEdges[k])inp[k]=true;
       online.pendingEdges=null;
     }
-    onlineSend({t:'input',seq:++online.inputSeq,t0:now,input:inp});
+    if(online.peerLegacy)onlineSend({t:'input',seq:++online.inputSeq,t0:now,input:inp});
+    else onlineSend({t:'i',q:++online.inputSeq,t0:Math.round(now),
+      d:[Math.round(inp.x*100),Math.round(inp.y*100),
+         (inp.jump?1:0)|(inp.jumpHeld?2:0)|(inp.dash?4:0)|(inp.shoot?8:0)|(inp.counter?16:0)|(inp.aimActive?32:0),
+         Math.round((inp.aimX||0)*100),Math.round((inp.aimY||0)*100)]});
   }
 }
 function onlineGuestInterpolate(dt){
@@ -2942,7 +2999,7 @@ function onlineGuestInterpolate(dt){
   if(t&&p1.alive){
     const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
     const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead;
-    const k=1-Math.exp(-dt*32);
+    const k=1-Math.exp(-dt*60);
     p1.prevX=p1.x;p1.prevY=p1.y;
     p1.x+=(gx-p1.x)*k;p1.y+=(gy-p1.y)*k;
     if(Math.abs(gx-p1.x)<0.4)p1.x=gx;
@@ -2955,7 +3012,7 @@ function onlineGuestInterpolate(dt){
     if(b.tx!==undefined&&b.id>=0){
       const ahead=Math.min(0.1,(performance.now()-(b.tAt||performance.now()))/1000);
       const gx=b.tx+b.vx*ahead, gy=b.ty+b.vy*ahead;
-      const k=1-Math.exp(-dt*32);
+      const k=1-Math.exp(-dt*60);
       b.x+=(gx-b.x)*k;b.y+=(gy-b.y)*k;
     }
     b.age+=dt;
@@ -4409,7 +4466,16 @@ function draw(){
   drawBG();
   for(const p of platforms)drawPlatform(p);
   drawPracticeTurret();
-  drawFighter(p1);drawFighter(p2);
+  drawFighter(p1);
+  if(mode==='online'&&online.role==='host'&&p2.alive&&(roundState==='fight'||roundState==='count')){
+    // ホスト画面の相手は入力が片道遅れて届くぶん過去の姿。速度で現在へ
+    // 外挿して描く（見た目だけ。判定・物理はホスト確定のまま変えない）。
+    const ahead=Math.min(0.08,onlineEffRtt()/2000);
+    let ox=p2.vx*ahead, oy=p2.vy*ahead+(p2.ground?0:0.5*1650*ahead*ahead);
+    const om=Math.hypot(ox,oy);
+    if(om>42){ ox*=42/om;oy*=42/om; }
+    ctx.save();ctx.translate(ox,oy);drawFighter(p2);ctx.restore();
+  }else drawFighter(p2);
   // PCマウスエイム表示: 自キャラからマウス方向へ点線＋照準
   if(mouseAim.seen&&mode!=='spectate'&&
      document.getElementById('overlay').classList.contains('hidden')&&
@@ -5048,7 +5114,20 @@ function updateCounterButton(){
   }
 }
 function step(now){
-  let dt=Math.min(0.033,Math.max(0,(now-last)/1000)); last=now; timeMs=now;
+  const realDt=Math.min(0.1,Math.max(0,(now-last)/1000)); last=now; timeMs=now;
+  // 固定タイムステップ分割: 描画が30fpsに落ちてもゲーム時間が半分に
+  // ならないよう、1/60秒以下の刻みで複数回進める（低fps=スローモーション
+  // 化が体感ラグの要因になるため）。描画は1フレームに1回だけ。
+  const chunks=Math.max(1,Math.ceil(realDt/(1/60)));
+  const dt=realDt/chunks;
+  for(let i=0;i<chunks;i++)simStep(dt,now);
+  onlineTick(now);
+  syncEndPanel();
+  updateCounterButton();
+  draw();
+}
+function simStep(rawDt,now){
+  let dt=rawDt;
   if(slowmo>0){ slowmo-=dt; dt*=0.32; }
   shake=Math.max(0,shake-46*dt);
 
@@ -5128,10 +5207,6 @@ function step(now){
     if(pt.t>=pt.life)particles.splice(i,1);
   }
   for(let i=floaters.length-1;i>=0;i--){ floaters[i].t+=dt; if(floaters[i].t>1.1)floaters.splice(i,1); }
-  onlineTick(now);
-  syncEndPanel();
-  updateCounterButton();
-  draw();
 }
 scheduleFrame();
 // rAFが止まった環境向けの保険: 0.5秒以上フレームが来なければ手動で1フレーム進める。
