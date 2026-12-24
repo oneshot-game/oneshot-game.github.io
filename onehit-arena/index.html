@@ -136,7 +136,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-server-bot</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-counter-roundreset</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -278,7 +278,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-counter-visible';
+const BUILD_VERSION='v2026.12.25-counter-roundreset';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2519,7 +2519,7 @@ function onlineFighterFromArr(a){
     prevBits:a[42]||0,hasExtra:a.length>18};
 }
 function onlineSnapshotP2Arr(){
-  if(ONLINE_NET_MODE==='replay'&&online.peerTimeline&&online.ackState&&p2.alive){
+  if(ONLINE_NET_MODE==='replay'&&online.peerTimeline&&online.ackState&&p2.alive&&roundState==='fight'){ // fight外はackStateが前ラウンドの姿で古いので現在値を送る
     const a=online.ackState.slice();
     a[5]=p2.alive?1:0;a[17]=p2.score; // 得点・生存は現在値（ack時点だと遅れる）
     return a;
@@ -2674,9 +2674,34 @@ function onlineApplySnapshot(snap){
   roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;fightAge=snap.fightAge;
   winner=snap.winner===0?p1:(snap.winner===1?p2:null);
   shake=Math.max(shake,snap.shake||0);
-  const t1=onlineApplyFighter(p1,snap.p1,false);
+  // ラウンド開始（count入り／countを飛ばしてfight入り）では初期位置へ戻す。
+  // 以前はゲスト側でリセットしておらず、自キャラは前ラウンドの位置から
+  // 予測を続け、スナップショットの自キャラもackState（前ラウンドの姿）
+  // だったため、GOの時点で初期位置に戻らないバグになっていた。
+  const roundReset=(prevState!=='count'&&roundState==='count')||
+    (prevState==='roundEnd'&&roundState==='fight');
+  if(roundReset){
+    const s1=p1.score,s2=p2.score;
+    resetPositions();p1.score=s1;p2.score=s2;
+    online.inputHistory=[];online.selfOff={x:0,y:0};online.targets=null;
+    online.roundResetAckSeq=snap.ackSeq||0; // これ以前のackは前ラウンドの姿なのでリプレイに使わない
+  }
+  const preP2={x:p2.x,y:p2.y,vx:p2.vx,vy:p2.vy};
+  let t1=onlineApplyFighter(p1,snap.p1,false);
   let t2=onlineApplyFighter(p2,snap.p2,true);
-  if(ONLINE_NET_MODE==='replay'&&snap.ackSeq>0&&snap.p2&&snap.p2.hasExtra!==false&&p2.alive&&snap.p2.alive){
+  if(roundState==='count'){
+    // count中は初期位置に固定する。スナップショットの自キャラが古い
+    // ack位置（前ラウンドの姿）でも、大きな誤差としてそちらへ
+    // スナップさせない（初期位置に戻らないバグの本体）。
+    const s1=p1.score,s2=p2.score;
+    resetPositions();p1.score=s1;p2.score=s2;
+    t1={x:p1.x,y:p1.y,vx:0,vy:0,ground:p1.ground,at:performance.now()};
+    t2={x:p2.x,y:p2.y,vx:0,vy:0,ground:p2.ground,at:performance.now()};
+  }else if(roundState==='fight'&&(online.roundResetAckSeq||0)>0&&snap.ackSeq<=(online.roundResetAckSeq||0)){
+    // ラウンド開始直後でackがまだ前ラウンドの姿: 自キャラ位置は触らない
+    p2.x=preP2.x;p2.y=preP2.y;p2.vx=preP2.vx;p2.vy=preP2.vy;
+    t2={x:p2.x,y:p2.y,vx:p2.vx,vy:p2.vy,ground:p2.ground,at:performance.now()};
+  }else if(ONLINE_NET_MODE==='replay'&&snap.ackSeq>0&&snap.ackSeq>(online.roundResetAckSeq||0)&&snap.p2&&snap.p2.hasExtra!==false&&p2.alive&&snap.p2.alive){
     const rt=onlineReplayTarget(snap);
     if(rt)t2=rt;
   }
@@ -5785,6 +5810,7 @@ function simStep(rawDt,now){
         playSfx(mode==='spectate'||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
       }else{
         resetPositions();
+        if(mode==='online'&&online.role==='host')online.ackState=null; // 前ラウンドのack姿を送らない
         roundState='count'; roundTimer=0.8;countFull=false;
       }
     }
