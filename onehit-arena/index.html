@@ -108,6 +108,13 @@
   #onlineStatus { min-height:2.6em; margin-top:4px; font-size:clamp(10px,1.6cqw,12px); line-height:1.45; color:#cfdcff; }
   #onlineJoinCode { width:150px; padding:7px 10px; font-size:16px; font-weight:bold; text-align:center; letter-spacing:.14em; text-transform:uppercase; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; }
   #onlineManualText { width:96%; height:64px; margin-top:6px; padding:7px; font-size:10px; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:10px; resize:none; }
+  #keyBindPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(560px,94%); max-height:94%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,245,255,.7); border-radius:18px; }
+  #keyBindPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:2px; }
+  #keyBindPanel p { font-size:clamp(10px,1.7cqw,13px); color:#cfdcff; line-height:1.45; }
+  #keyBindGrid { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; margin-top:10px; text-align:left; }
+  .keyBindRow { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:bold; }
+  .keyBindBtn { min-width:118px; padding:6px 10px; font-size:12px; font-weight:bold; color:#08122e; background:#ffe259; border:2px solid #ffe259; border-radius:999px; cursor:pointer; }
+  .keyBindBtn.listening { background:#8df5ff; border-color:#8df5ff; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -122,7 +129,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-bgm-loop</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-keybind-mouse-aim</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -173,6 +180,7 @@
         <button class="smallBtn" id="layoutBtn">ボタン配置</button>
         <button class="smallBtn" id="soundToggle">効果音：オン</button>
         <button class="smallBtn" id="attackModeToggle">攻撃：スティック</button>
+        <button class="smallBtn" id="keyBindBtn">キー設定</button>
       </div>
       <div class="btnRow" id="mapBgmRow">
         <span style="font-size:11px;color:#cfdcff;font-weight:bold">マップ</span>
@@ -190,6 +198,15 @@
     </div>
     <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
+    <div id="keyBindPanel" class="hidden">
+      <h2>キー設定（PC）</h2>
+      <p>変えたい項目をクリック → キーかマウスボタンを押す（Escでキャンセル）。重複したら入れ替わる。エイムはマウスの方向、左クリックでも撃てる。</p>
+      <div id="keyBindGrid"></div>
+      <div class="btnRow">
+        <button class="smallBtn" id="keyBindResetBtn">初期値に戻す</button>
+        <button class="smallBtn" id="keyBindCloseBtn">閉じる</button>
+      </div>
+    </div>
     <button id="stopBtn" class="hidden">観戦を止めてタイトルへ</button>
     <div id="endPanel" class="hidden">
       <button id="rematchBtn">再戦</button>
@@ -221,7 +238,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.24-bgm-loop';
+const BUILD_VERSION='v2026.12.24-keybind-mouse-aim';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -330,22 +347,141 @@ const WALL_L=26,WALL_R=WORLD_W-26;
 
 // ---------- input ----------
 const keys={};
-// 左右同時押しでは後から押した方向を優先する（空中で逆方向をタップして
-// タップストレイフを出すため）。
-const moveKeyOrder=[];
-addEventListener('keydown',e=>{
-  keys[e.code]=true;
-  if((e.code==='KeyK'||e.code==='KeyX')&&!e.repeat)queuePlayerCounter();
-  if(['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code)&&!e.repeat){
-    const i=moveKeyOrder.indexOf(e.code); if(i>=0)moveKeyOrder.splice(i,1);
-    moveKeyOrder.push(e.code);
+// PCキー配列（キー設定で変更可、localStorage保存）。設定読み込み後に
+// settings.keyBinds と同期する。矢印キー等は固定の予備キーとして残すが、
+// そのコードを別のアクションに割り当てたら予備は無効になる。
+const KEY_BIND_ACTIONS=[
+  {id:'left',label:'左'},{id:'right',label:'右'},
+  {id:'up',label:'上'},{id:'down',label:'下'},
+  {id:'jump',label:'ジャンプ'},{id:'dash',label:'ダッシュ'},
+  {id:'shoot',label:'撃つ'},{id:'counter',label:'カウンター'}];
+const DEFAULT_KEY_BINDS={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',
+  jump:'Space',dash:'ShiftLeft',shoot:'KeyJ',counter:'KeyK'};
+const SECONDARY_BINDS={left:['ArrowLeft'],right:['ArrowRight'],up:['ArrowUp'],
+  down:['ArrowDown'],jump:[],dash:['ShiftRight','KeyL'],shoot:['KeyZ'],counter:['KeyX']};
+let keyBinds=Object.assign({},DEFAULT_KEY_BINDS);
+let keyBindListening=null; // 割り当て待ちのアクションid
+function sanitizeKeyBinds(raw){
+  const out={};
+  for(const a of KEY_BIND_ACTIONS){
+    const v=raw&&raw[a.id];
+    out[a.id]=(typeof v==='string'&&v.length>0&&v.length<=32)?v:DEFAULT_KEY_BINDS[a.id];
   }
-  if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+  return out;
+}
+function codeClaimedByOther(code,action){
+  return KEY_BIND_ACTIONS.some(a=>a.id!==action&&keyBinds[a.id]===code);
+}
+function codeMatchesAction(code,action){
+  if(keyBinds[action]===code)return true;
+  return (SECONDARY_BINDS[action]||[]).includes(code)&&!codeClaimedByOther(code,action);
+}
+function actionDown(action){
+  if(keys[keyBinds[action]])return true;
+  for(const c of (SECONDARY_BINDS[action]||[]))
+    if(keys[c]&&!codeClaimedByOther(c,action))return true;
+  return false;
+}
+function keyCodeLabel(code){
+  if(!code)return '未設定';
+  if(code==='Mouse0')return 'マウス左';
+  if(code==='Mouse1')return 'マウス中';
+  if(code==='Mouse2')return 'マウス右';
+  if(code==='Mouse3')return 'マウス戻る';
+  if(code==='Mouse4')return 'マウス進む';
+  if(code.startsWith('Key'))return code.slice(3);
+  if(code.startsWith('Digit'))return code.slice(5);
+  if(code.startsWith('Numpad'))return 'テンキー'+code.slice(6);
+  const names={Space:'Space',ShiftLeft:'Shift(左)',ShiftRight:'Shift(右)',
+    ControlLeft:'Ctrl(左)',ControlRight:'Ctrl(右)',AltLeft:'Alt(左)',AltRight:'Alt(右)',
+    ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'Enter',
+    Backspace:'Backspace',Tab:'Tab',CapsLock:'CapsLock',Semicolon:';',Quote:"'",
+    Comma:',',Period:'.',Slash:'/',Backslash:'\\',BracketLeft:'[',BracketRight:']',
+    Minus:'-',Equal:'=',Backquote:'`'};
+  return names[code]||code;
+}
+// 左右同時押しでは後から押した方向を優先する（空中で逆方向をタップして
+// タップストレイフを出すため）。moveKeyOrder にはアクション名を入れる。
+const moveKeyOrder=[];
+function pressCode(code,repeat){
+  keys[code]=true;
+  if(repeat)return;
+  if(codeMatchesAction(code,'counter'))queuePlayerCounter();
+  for(const dir of ['left','right']){
+    if(codeMatchesAction(code,dir)){
+      const i=moveKeyOrder.indexOf(dir); if(i>=0)moveKeyOrder.splice(i,1);
+      moveKeyOrder.push(dir);
+    }
+  }
+}
+function releaseCode(code){
+  keys[code]=false;
+  for(const dir of ['left','right']){
+    if(codeMatchesAction(code,dir)&&!actionDown(dir)){
+      const i=moveKeyOrder.indexOf(dir); if(i>=0)moveKeyOrder.splice(i,1);
+    }
+  }
+}
+function isFormTarget(e){
+  const t=e.target;
+  return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT');
+}
+addEventListener('keydown',e=>{
+  if(keyBindListening){
+    e.preventDefault();e.stopPropagation();
+    if(e.code==='Escape'){ cancelKeyBindListen(); return; }
+    assignKeyBind(keyBindListening,e.code);
+    return;
+  }
+  if(isFormTarget(e))return;
+  pressCode(e.code,e.repeat);
+  // 割り当て済みキーと矢印・Spaceはブラウザ動作（スクロール等）を止める
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)||
+     KEY_BIND_ACTIONS.some(a=>codeMatchesAction(e.code,a.id)))e.preventDefault();
+},true);
+addEventListener('keyup',e=>{ releaseCode(e.code); },true);
+addEventListener('blur',()=>{
+  for(const k of Object.keys(keys))keys[k]=false;
+  moveKeyOrder.length=0;
 });
-addEventListener('keyup',e=>{
-  keys[e.code]=false;
-  const i=moveKeyOrder.indexOf(e.code); if(i>=0)moveKeyOrder.splice(i,1);
+// ---- マウスエイム（PC）: 自キャラからマウスカーソルへの方向に狙う ----
+// スマホの狙いスティックが動いている間はそちらを優先する。
+const mouseAim={seen:false,gx:W/2,gy:H/2};
+function updateMouseAim(e){
+  const r=cv.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const u=(e.clientX-r.left)/r.width, v=(e.clientY-r.top)/r.height;
+  // 回転表示中はゲーム座標へ変換（fitの90度回転の逆変換）
+  mouseAim.gx=(rotated?v:u)*W;
+  mouseAim.gy=(rotated?(1-u):v)*H;
+  mouseAim.seen=true;
+}
+function mouseWorldPos(){
+  return {x:WORLD_CX+(mouseAim.gx-W/2)/camScale, y:camTop+mouseAim.gy/camScale};
+}
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse')updateMouseAim(e);
 });
+addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse')return;
+  updateMouseAim(e);
+  if(keyBindListening){
+    e.preventDefault();e.stopPropagation();
+    assignKeyBind(keyBindListening,'Mouse'+e.button);
+    return;
+  }
+  // UIボタン・パネル・タッチ操作の上でのクリックは射撃にしない
+  if(e.target&&e.target.closest&&
+     e.target.closest('button,select,input,textarea,#overlay,#keyBindPanel,#layoutOverlay,#iosGuide,.touch'))return;
+  const code='Mouse'+e.button;
+  pressCode(code,false);
+  // 左クリック射撃（左ボタンが別アクションに割り当て済みの場合はそちら優先）。
+  // カウント中に押しても開始後に弾が出るよう予約する。
+  if(e.button===0&&!codeClaimedByOther('Mouse0','shoot'))touch.shootQueued=true;
+},true);
+addEventListener('pointerup',e=>{
+  if(e.pointerType==='mouse')releaseCode('Mouse'+e.button);
+},true);
 const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,aimX:0,aimY:0,aimActive:false};
 let attackMode='stick'; // 攻撃方式: 'stick'=狙いスティック / 'button'=向いている方向へ撃つボタン（設定読み込み後に同期）
 const stickBase=document.getElementById('stickBase'),stickKnob=document.getElementById('stickKnob');
@@ -467,12 +603,12 @@ function consumeShootQueue(){
 function playerInput(){
   let x=0,y=0;
   const lastMove=moveKeyOrder[moveKeyOrder.length-1];
-  if(lastMove==='KeyA'||lastMove==='ArrowLeft')x=-1;
-  else if(lastMove==='KeyD'||lastMove==='ArrowRight')x=1;
-  else if(keys.KeyA||keys.ArrowLeft)x-=1;
-  else if(keys.KeyD||keys.ArrowRight)x+=1;
-  if(keys.KeyW||keys.ArrowUp)y-=1;
-  if(keys.KeyS||keys.ArrowDown)y+=1;
+  if(lastMove==='left'&&actionDown('left'))x=-1;
+  else if(lastMove==='right'&&actionDown('right'))x=1;
+  else if(actionDown('left'))x-=1;
+  else if(actionDown('right'))x+=1;
+  if(actionDown('up'))y-=1;
+  if(actionDown('down'))y+=1;
   // スティックは放射状デッドゾーン0.16＋再スケール。倒した方向と強さが
   // そのまま入力になる（横だけ／縦だけで効き方が変わらない）。
   const tm=Math.hypot(touch.x,touch.y);
@@ -480,17 +616,29 @@ function playerInput(){
     const scale=Math.min(1,(tm-0.16)/(0.84*tm));
     x=touch.x*scale; y=touch.y*scale;
   }
-  const jumpKey=!!(keys.Space||keys.KeyW||keys.ArrowUp||touch.jump);
+  const jumpKey=!!(actionDown('jump')||actionDown('up')||touch.jump);
   const jumpPulse=performance.now()<touch.jumpPulseUntil;
+  // 狙い: スマホの狙いスティック優先。無ければPCのマウス方向。
+  // 自キャラはオンラインのゲストだけp2（ピンク）、他はp1。
+  let aim={active:false,x:0,y:0};
+  if(attackMode!=='button'&&touch.aimActive){
+    aim={active:true,x:touch.aimX||0,y:touch.aimY||0};
+  }else if(mouseAim.seen&&typeof p1!=='undefined'){
+    const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
+    const mw=mouseWorldPos();
+    const dx=mw.x-(self.x+self.w/2), dy=mw.y-(self.y+20);
+    const m=Math.hypot(dx,dy);
+    if(m>4)aim={active:true,x:dx/m,y:dy/m};
+  }
   return {x,y,
     jump:!!(jumpKey||jumpPulse),
     // ジャンプの高さ調整用「押しっぱなし」。スティックを上に入れ続けると
     // 高く跳べる（はじいた瞬間だけ跳んで、入れっぱなしでは再発動しない）。
     jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62),
-    dash:!!(keys.ShiftLeft||keys.ShiftRight||keys.KeyL||touch.dash),
-    shoot:!!(keys.KeyJ||keys.KeyZ||touch.shoot||consumeShootQueue()),
-    aimActive:attackMode!=='button'&&!!touch.aimActive,aimX:attackMode==='button'?0:(touch.aimX||0),aimY:attackMode==='button'?0:(touch.aimY||0),
-    counter:!!(keys.KeyK||keys.KeyX||touch.counter)};
+    dash:!!(actionDown('dash')||touch.dash),
+    shoot:!!(actionDown('shoot')||(keys.Mouse0&&!codeClaimedByOther('Mouse0','shoot'))||touch.shoot||consumeShootQueue()),
+    aimActive:aim.active,aimX:aim.x,aimY:aim.y,
+    counter:!!(actionDown('counter')||touch.counter)};
 }
 
 // ---------- learning: player habits + evolved champion ----------
@@ -762,6 +910,8 @@ applyMap(settings.mapId);
 if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と別設定
 if(typeof settings.bgmLoop!=='boolean')settings.bgmLoop=true; // 既定は1曲ループ（OFFで全曲つなげ再生）
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
+settings.keyBinds=sanitizeKeyBinds(settings.keyBinds);
+keyBinds=settings.keyBinds;
 settings.layout=sanitizeLayout(settings.layout);
 if((savedSettings.layoutVersion||0)<2){
   const vis={};
@@ -3875,6 +4025,34 @@ function draw(){
   for(const p of platforms)drawPlatform(p);
   drawPracticeTurret();
   drawFighter(p1);drawFighter(p2);
+  // PCマウスエイム表示: 自キャラからマウス方向へ点線＋照準
+  if(mouseAim.seen&&mode!=='spectate'&&
+     document.getElementById('overlay').classList.contains('hidden')&&
+     (roundState==='fight'||roundState==='count')){
+    const self=(mode==='online'&&online.role==='guest')?p2:p1;
+    if(self.alive){
+      const mw=mouseWorldPos();
+      const sx=self.x+self.w/2, sy=self.y+20;
+      const dx=mw.x-sx, dy=mw.y-sy, m=Math.hypot(dx,dy);
+      if(m>4){
+        ctx.save();
+        ctx.strokeStyle='rgba(255,226,89,.75)';ctx.lineWidth=2/camScale;
+        ctx.setLineDash([7/camScale,7/camScale]);
+        ctx.beginPath();ctx.moveTo(sx+dx/m*30,sy+dy/m*30);
+        ctx.lineTo(sx+dx/m*Math.min(m,150),sy+dy/m*Math.min(m,150));ctx.stroke();
+        ctx.setLineDash([]);
+        const cr=11/camScale;
+        ctx.beginPath();ctx.arc(mw.x,mw.y,cr,0,7);ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mw.x-cr*1.5,mw.y);ctx.lineTo(mw.x-cr*0.45,mw.y);
+        ctx.moveTo(mw.x+cr*0.45,mw.y);ctx.lineTo(mw.x+cr*1.5,mw.y);
+        ctx.moveTo(mw.x,mw.y-cr*1.5);ctx.lineTo(mw.x,mw.y-cr*0.45);
+        ctx.moveTo(mw.x,mw.y+cr*0.45);ctx.lineTo(mw.x,mw.y+cr*1.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
   for(const b of bullets){
     const bRatio=clamp(((b.speed||Math.hypot(b.vx,b.vy))-BULLET_SPEED_START)/
       (BULLET_SPEED_MAX-BULLET_SPEED_START),0,1);
@@ -4229,6 +4407,65 @@ document.getElementById('resetLearnBtn').addEventListener('pointerdown',e=>{
 document.getElementById('jumpBtnToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleJumpButton();
 });
+// ---- キー設定パネル ----
+function renderKeyBindPanel(){
+  const grid=document.getElementById('keyBindGrid');
+  grid.innerHTML='';
+  for(const a of KEY_BIND_ACTIONS){
+    const row=document.createElement('div');row.className='keyBindRow';
+    const label=document.createElement('span');label.textContent=a.label;
+    const btn=document.createElement('button');btn.className='keyBindBtn';
+    btn.dataset.action=a.id;
+    btn.textContent=keyBindListening===a.id?'キーを押して…':keyCodeLabel(keyBinds[a.id]);
+    if(keyBindListening===a.id)btn.classList.add('listening');
+    btn.addEventListener('click',e=>{
+      e.preventDefault();
+      keyBindListening=a.id;
+      renderKeyBindPanel();
+    });
+    row.appendChild(label);row.appendChild(btn);
+    grid.appendChild(row);
+  }
+}
+function assignKeyBind(action,code){
+  // 重複したら相手と入れ替える（未割り当てを作らない）
+  const other=KEY_BIND_ACTIONS.find(a=>a.id!==action&&keyBinds[a.id]===code);
+  if(other)keyBinds[other.id]=keyBinds[action];
+  keyBinds[action]=code;
+  keyBindListening=null;
+  settings.keyBinds=keyBinds;
+  storageSet(SETTINGS_KEY,settings);
+  renderKeyBindPanel();
+  playSfx('ui');
+}
+function cancelKeyBindListen(){
+  keyBindListening=null;
+  renderKeyBindPanel();
+}
+function openKeyBindPanel(){
+  keyBindListening=null;
+  renderKeyBindPanel();
+  document.getElementById('keyBindPanel').classList.remove('hidden');
+}
+function closeKeyBindPanel(){
+  keyBindListening=null;
+  document.getElementById('keyBindPanel').classList.add('hidden');
+}
+document.getElementById('keyBindBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();openKeyBindPanel();playSfx('ui');
+});
+document.getElementById('keyBindCloseBtn').addEventListener('click',e=>{
+  e.preventDefault();closeKeyBindPanel();playSfx('ui');
+});
+document.getElementById('keyBindResetBtn').addEventListener('click',e=>{
+  e.preventDefault();
+  keyBinds=Object.assign({},DEFAULT_KEY_BINDS);
+  settings.keyBinds=keyBinds;
+  keyBindListening=null;
+  storageSet(SETTINGS_KEY,settings);
+  renderKeyBindPanel();
+  playSfx('ui');
+});
 document.getElementById('layoutBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();openLayoutEditor();
 });
@@ -4292,6 +4529,11 @@ document.getElementById('practiceTurretBtn').addEventListener('pointerdown',e=>{
   playSfx('ui');
 });
 addEventListener('keydown',e=>{
+  if(keyBindListening)return; // キー設定のキャンセルが優先
+  if(!document.getElementById('keyBindPanel').classList.contains('hidden')){
+    if(e.code==='Escape')closeKeyBindPanel();
+    return;
+  }
   if(e.code==='Escape'&&mode==='online')onlineLeave();
   else if(e.code==='Escape'&&(mode==='spectate'||mode==='practice'))stopToTitle();
 });
@@ -4328,6 +4570,9 @@ window.OneHitArena={
     lastTech:practiceLastTech?{name:practiceLastTech.name,how:practiceLastTech.how}:null,
     p1Alive:p1.alive,p2Alive:p2.alive,p1Score:p1.score,p2Score:p2.score}),
   settings:()=>JSON.parse(JSON.stringify(settings)),
+  keyBinds:()=>Object.assign({},keyBinds),
+  mouseAim:()=>({seen:mouseAim.seen,gx:mouseAim.gx,gy:mouseAim.gy,world:mouseWorldPos()}),
+  playerInput:()=>playerInput(),
   layout:()=>JSON.parse(JSON.stringify(settings.layout)),
   layoutEditing:()=>layoutEditing,
   openLayoutEditor,closeLayoutEditor,toggleLayoutVisible,isControlVisible,
