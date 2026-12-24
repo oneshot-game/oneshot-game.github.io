@@ -278,7 +278,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-server-bot';
+const BUILD_VERSION='v2026.12.25-counter-visible';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -568,7 +568,7 @@ addEventListener('pointerdown',e=>{
 addEventListener('pointerup',e=>{
   if(e.pointerType==='mouse')releaseCode('Mouse'+e.button);
 },true);
-const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,aimX:0,aimY:0,aimActive:false};
+const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,counterQueued:false,aimX:0,aimY:0,aimActive:false};
 let attackMode='stick'; // 攻撃方式: 'stick'=狙いスティック / 'button'=向いている方向へ撃つボタン（設定読み込み後に同期）
 const stickBase=document.getElementById('stickBase'),stickKnob=document.getElementById('stickKnob');
 let stickId=null;
@@ -670,6 +670,15 @@ function queuePlayerCounter(){
       const seq=++online.counterSeq;
       onlineSend({t:'counter',seq});
       setTimeout(()=>{ if(mode==='online'&&online.role==='guest')onlineSend({t:'counter',seq}); },50);
+      // 自キャラは予測側で押した瞬間に発動させて輪を即出す。以前は入力
+      // サンプリング待ちだったため、短いタップ（フレーム間にdown/up）が
+      // 消えて「カウンターが表示されない」になっていた。入力ストリームへは
+      // counterQueuedで1フレームだけcounter=trueをラッチして確実に届ける
+      // （prev.counterを立ててあるので予測側で二重発動しない）。
+      if(p2.alive){
+        if(p2.counterCd<=0){ if(activateCounter(p2,p1)){ p2.prev.counter=true;touch.counterQueued=true; } }
+        else if(p2.counterCd<=COUNTER_INPUT_BUFFER){ p2.counterBufT=COUNTER_INPUT_BUFFER;touch.counterQueued=true; }
+      }
       return;
     }
     if(!p1.alive)return;
@@ -677,7 +686,7 @@ function queuePlayerCounter(){
     else if(p1.counterCd<=COUNTER_INPUT_BUFFER)p1.counterBufT=COUNTER_INPUT_BUFFER;
     return;
   }
-  if(mode!=='player'||!p1.alive)return;
+  if((mode!=='player'&&mode!=='practice')||!p1.alive)return; // 訓練場も押した瞬間に発動（短いタップが消えない）
   if(p1.counterCd<=0){
     if(activateCounter(p1,p2))p1.prev.counter=true;
   }else if(p1.counterCd<=COUNTER_INPUT_BUFFER){
@@ -2111,7 +2120,7 @@ function makeFighter(x,color,dark,name,isCPU){
   return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
-    dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
+    dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
     dashBuf:0,dashBufX:0,dashBufY:0,shootBuf:0,shootBufY:0,strafeBufT:0,strafeBufSign:0,strafeBufY:0,
     dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,standPlatform:null,recoilT:0,
     momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeCount:0,strafeSpeed:0,
@@ -2126,9 +2135,9 @@ let p2=makeFighter(852,'#ff4fa3','#96204f','CPU',true);
 
 function resetPositions(){
   const sp1=currentMap.spawn[0],sp2=currentMap.spawn[1];
-  Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
-  Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
-  bullets=[];particles=[];fightAge=0;touch.shootQueued=false;
+  Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
+  Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
+  bullets=[];particles=[];fightAge=0;touch.shootQueued=false;touch.counterQueued=false;
 }
 function startMatch(){
   mode='player';gameEl.classList.remove('spectating');
@@ -2217,7 +2226,7 @@ function respawnPracticeFighter(f){
   const sp=currentMap.spawn[f===p1?0:1];
   Object.assign(f,{x:sp.x,y:sp.y,prevX:sp.x,prevY:sp.y,vx:0,vy:0,
     face:f===p1?1:-1,alive:true,jumps:0,slideT:0,crouch:false,fastFall:false,
-    momentumT:0,strafeT:0,dashStock:2,dashRegenT:0,counterCd:0,counterT:0,
+    momentumT:0,strafeT:0,dashStock:2,dashRegenT:0,counterCd:0,counterT:0,counterFxT:0,
     dashReverseWindowT:0,dashReversed:false,
     counterBufT:0,shootCd:f===p1?0:999,practiceInvulnT:0.8});
 }
@@ -2587,6 +2596,7 @@ function onlineApplyFighter(f,st,isSelf){
   f.crouch=st.crouch;f.slideT=st.slideT;f.dashT=st.dashT;f.strafeT=st.strafeT;
   f.fastFall=st.fastFall;f.wallSliding=st.wallSliding;f.dashStock=st.dashStock;
   f.counterCd=st.counterCd;f.counterT=st.counterT; // animはローカルで進める（受信ごとの巻き戻し防止）
+  if(st.counterT>0)f.counterFxT=Math.max(f.counterFxT||0,st.counterT+0.2); // 相手の輪も判定窓より少し長く見せる
   return {x:tx,y:ty,vx:st.vx,vy:st.vy,ground:st.ground,at:performance.now()};
 }
 // リプレイ型の調停: ホストが適用済みの入力（ackSeq）時点の自キャラ状態から、
@@ -2697,8 +2707,18 @@ function onlineApplySnapshot(snap){
       // カウンターで向き・速さが変わった弾は、補正で追わず即座に合わせる
       b.x=bs.x+bs.vx*bAge;b.y=bs.y+bs.vy*bAge;
     }
+    // ホスト側でカウンター成功して所有者が入れ替わった弾は、成功表示を出す。
+    // 成功時は受付窓が消費されてcounterT=0で届くため、これがないと
+    // 相手（や予測で外した自分）のカウンター成功が何も表示されない。
+    const newOwner=bs.owner===0?p1:p2;
+    if(b.id>=0&&b.owner&&b.owner!==newOwner&&bs.countered&&roundState==='fight'){
+      newOwner.counterFxT=Math.max(newOwner.counterFxT||0,0.5);
+      floaters.push({x:newOwner.x+newOwner.w/2,y:newOwner.y-38,text:'カウンター！',t:0,color:'#8dffb0',size:42});
+      burst(bs.x,bs.y,'#ffe259',30,420);burst(bs.x,bs.y,'#8dffb0',20,300);
+      playSfx('counter');
+    }
     b.tx=bs.x+bs.vx*bAge;b.ty=bs.y+bs.vy*bAge;b.vx=bs.vx;b.vy=bs.vy;b.tAt=performance.now();
-    b.owner=bs.owner===0?p1:p2;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
+    b.owner=newOwner;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
     next.push(b);
   }
   // 予測で出した自弾は、ホストの弾が届くまで残す（消えて後ろから出直すのを防ぐ）
@@ -3353,6 +3373,9 @@ function onlineHostStepGuest(dt){
 }
 function onlineGuestInterpolate(dt){
   if(online.role!=='guest'||!online.targets)return;
+  // 相手のカウンター表示はスナップショット間も進める（輪が残り続けないように）
+  p1.counterFxT=Math.max(0,(p1.counterFxT||0)-dt);
+  p1.counterT=Math.max(0,p1.counterT-dt);
   // 相手キャラ: まず自分の速度で進め（外挿）、最新目標への誤差だけを
   // 上限付きで滑らかに寄せる。目標へ直接強く寄せると、スナップショットが
   // 固まって届いたフレームで相手がワープして見える。
@@ -3488,6 +3511,7 @@ function onlineGuestCorrect(dt){
 function onlineGuestPredict(dt){
   if(online.role!=='guest')return;
   const inp=playerInput();
+  if(touch.counterQueued){ touch.counterQueued=false;inp.counter=true; } // 短いタップも入力ストリームへ1フレーム届ける
   online.localInput=inp;
   // ボタンの押し始め（エッジ）は送信までラッチし、すぐ送る。
   // 送信待ち最大14ms＋取りこぼしをなくす。
@@ -4101,6 +4125,7 @@ function updateFighter(f,foe,inp,dt){
   f.anim+=dt*(Math.abs(f.vx)>30?1.6:0.6);
   f.shootCd=Math.max(0,f.shootCd-dt);
   f.counterCd=Math.max(0,f.counterCd-dt); f.counterT=Math.max(0,f.counterT-dt);
+  f.counterFxT=Math.max(0,(f.counterFxT||0)-dt); // 表示専用（判定窓より少し長く輪を残す）
   // カウンターは移動・射撃より先に判定する。CPU入力もプレイヤー入力も
   // このフレームの最初に受付窓が開くので、押してから判定までの遅れが減る。
   // クールダウン終了直前に押していた場合は先行入力で即発動する。
@@ -4464,7 +4489,7 @@ function updateFighter(f,foe,inp,dt){
 // 弾き返す。プレイヤーの入力イベント、CPU入力、先行入力の全てがここを通る。
 function activateCounter(f,foe){
   if(!f.alive||!foe.alive||f.counterCd>0||roundState!=='fight')return false;
-  f.counterT=COUNTER_WINDOW; f.counterCd=COUNTER_COOLDOWN; f.counterBufT=0;
+  f.counterT=COUNTER_WINDOW; f.counterCd=COUNTER_COOLDOWN; f.counterBufT=0; f.counterFxT=0.45;
   if(simMode&&simShotStats)simShotStats.counterTry++;
   playSfx('counterWhiff');
   burst(f.x+f.w/2,f.y+f.h/2,'#8dffb0',16,210);
@@ -4508,7 +4533,7 @@ function tryCounterBullet(b,f,foe){
       owner:f,life:1.8,speed:returnSpeed,age:0,threat:false,evadeCounted:false,
       grazed:false,harmlessTo:null,countered:true,counterSplit:true});
   }
-  f.counterT=0; f.counterCount++; f.shootCd=0; // すぐ反撃できる
+  f.counterT=0; f.counterFxT=Math.max(f.counterFxT||0,0.5); f.counterCount++; f.shootCd=0; // すぐ反撃できる
   if(simMode&&simShotStats)simShotStats.counterHit++;
   if(!simMode){
     slowmo=Math.max(slowmo,0.55); shake=Math.max(shake,12);
@@ -4826,16 +4851,21 @@ function drawFighter(f){
   }
   // カウンター受付窓中は判定半径（56px）まで一気に広がる輪で見せる
   // （ジャスト判定なので、輪が広がり切る前に弾が入らないと返らない）
-  if(f.counterT>0){
-    const t=1-f.counterT/COUNTER_WINDOW;
+  if(f.counterT>0||(f.counterFxT||0)>0){
+    // 判定窓は0.25秒のまま。表示だけ0.45秒残してフェードさせる
+    // （0.25秒だけだと見落として「表示されない」になるため）。
+    const fx=f.counterFxT||0;
+    const age=Math.max(0,0.45-fx);
+    const t=f.counterT>0?1-f.counterT/COUNTER_WINDOW:Math.min(1,age/COUNTER_WINDOW);
+    const fade=f.counterT>0?1:Math.max(0,Math.min(1,fx/0.2));
     ctx.save();
-    ctx.globalAlpha=0.16*(1-t*0.4);
+    ctx.globalAlpha=0.16*(1-t*0.4)*fade;
     ctx.fillStyle='#8dffb0';
     ctx.beginPath();ctx.arc(cx,cy,COUNTER_RADIUS,0,7);ctx.fill();
-    ctx.globalAlpha=0.95*(1-t*0.35);
+    ctx.globalAlpha=0.95*(1-t*0.35)*fade;
     ctx.strokeStyle='#8dffb0';ctx.lineWidth=6;
     ctx.beginPath();ctx.arc(cx,cy,28+t*(COUNTER_RADIUS-28),0,7);ctx.stroke();
-    ctx.strokeStyle='rgba(255,226,89,.9)';ctx.lineWidth=3;
+    ctx.strokeStyle='rgba(255,226,89,'+(0.9*fade)+')';ctx.lineWidth=3;
     ctx.beginPath();ctx.arc(cx,cy,20+t*28,0,7);ctx.stroke();
     ctx.restore();ctx.globalAlpha=1;
   }
@@ -5608,8 +5638,8 @@ window.OneHitArena={
   debugSet:(idx,patch)=>{ const f=idx===1?p2:p1; Object.assign(f,patch||{}); return true; },
   debugSetFightAge:(v)=>{ fightAge=v; return fightAge; },
   state:()=>({mode,roundState,winner:winner?winner.name:null,
-    p1:{name:p1.name,score:p1.score,x:p1.x,y:p1.y,vx:p1.vx,vy:p1.vy,alive:p1.alive,jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,dashStock:p1.dashStock,crouch:p1.crouch,slideT:p1.slideT,ground:p1.ground,fastFall:p1.fastFall,momentumT:p1.momentumT,strafeT:p1.strafeT,strafeCount:p1.strafeCount,dashReverseCount:p1.dashReverseCount||0,dashReverseWindowT:+(p1.dashReverseWindowT||0).toFixed(2),counterCd:p1.counterCd,counterT:p1.counterT,counterCount:p1.counterCount,jumpBuf:+p1.jumpBuf.toFixed(2),dashBuf:+p1.dashBuf.toFixed(2),shootBuf:+p1.shootBuf.toFixed(2),strafeBufT:+p1.strafeBufT.toFixed(2)},
-    p2:{name:p2.name,score:p2.score,x:p2.x,y:p2.y,vx:p2.vx,vy:p2.vy,alive:p2.alive,jumpCount:p2.jumpCount,wallJumpCount:p2.wallJumpCount,dashStock:p2.dashStock,crouch:p2.crouch,slideT:p2.slideT,ground:p2.ground,fastFall:p2.fastFall,momentumT:p2.momentumT,strafeT:p2.strafeT,strafeCount:p2.strafeCount,dashReverseCount:p2.dashReverseCount||0,dashReverseWindowT:+(p2.dashReverseWindowT||0).toFixed(2),counterCd:p2.counterCd,counterT:p2.counterT,counterCount:p2.counterCount,jumpBuf:+p2.jumpBuf.toFixed(2),dashBuf:+p2.dashBuf.toFixed(2),shootBuf:+p2.shootBuf.toFixed(2),strafeBufT:+p2.strafeBufT.toFixed(2)},
+    p1:{name:p1.name,score:p1.score,x:p1.x,y:p1.y,vx:p1.vx,vy:p1.vy,alive:p1.alive,jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,dashStock:p1.dashStock,crouch:p1.crouch,slideT:p1.slideT,ground:p1.ground,fastFall:p1.fastFall,momentumT:p1.momentumT,strafeT:p1.strafeT,strafeCount:p1.strafeCount,dashReverseCount:p1.dashReverseCount||0,dashReverseWindowT:+(p1.dashReverseWindowT||0).toFixed(2),counterCd:p1.counterCd,counterT:p1.counterT,counterFxT:p1.counterFxT||0,counterCount:p1.counterCount,jumpBuf:+p1.jumpBuf.toFixed(2),dashBuf:+p1.dashBuf.toFixed(2),shootBuf:+p1.shootBuf.toFixed(2),strafeBufT:+p1.strafeBufT.toFixed(2)},
+    p2:{name:p2.name,score:p2.score,x:p2.x,y:p2.y,vx:p2.vx,vy:p2.vy,alive:p2.alive,jumpCount:p2.jumpCount,wallJumpCount:p2.wallJumpCount,dashStock:p2.dashStock,crouch:p2.crouch,slideT:p2.slideT,ground:p2.ground,fastFall:p2.fastFall,momentumT:p2.momentumT,strafeT:p2.strafeT,strafeCount:p2.strafeCount,dashReverseCount:p2.dashReverseCount||0,dashReverseWindowT:+(p2.dashReverseWindowT||0).toFixed(2),counterCd:p2.counterCd,counterT:p2.counterT,counterFxT:p2.counterFxT||0,counterCount:p2.counterCount,jumpBuf:+p2.jumpBuf.toFixed(2),dashBuf:+p2.dashBuf.toFixed(2),shootBuf:+p2.shootBuf.toFixed(2),strafeBufT:+p2.strafeBufT.toFixed(2)},
     bulletSpeed:currentBulletSpeed(),
     bullets:bullets.map(b=>({id:b.id,x:b.x,y:b.y,vx:b.vx,vy:b.vy,speed:b.speed||Math.hypot(b.vx,b.vy),age:b.age,grazed:b.grazed,harmlessTo:b.harmlessTo?b.harmlessTo.name:null,countered:!!b.countered})),
     hitbox:{bulletCoreRadius:BULLET_CORE_RADIUS,p1:fighterHitbox(p1),p2:fighterHitbox(p2)},
