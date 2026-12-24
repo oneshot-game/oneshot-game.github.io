@@ -81,6 +81,8 @@
   #titleHelp summary { display:inline-block; padding:4px 14px; font-size:11px; font-weight:bold; color:#cfdcff; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.30); border-radius:999px; cursor:pointer; list-style:none; }
   #titleHelp summary::-webkit-details-marker { display:none; }
   #titleHelp[open] summary { margin-bottom:5px; }
+  #fullscreenBtn { position:absolute; z-index:11; right:10px; top:10px; padding:7px 14px; font-size:12px; font-weight:bold; color:#fff; background:rgba(10,16,44,.78); border:2px solid rgba(141,245,255,.65); border-radius:999px; cursor:pointer; }
+  #fullscreenBtn:active { background:rgba(80,200,255,.45); }
   #stopBtn { position:absolute; z-index:8; right:12px; top:52px; padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
   #endPanel { position:absolute; z-index:9; left:50%; top:60%; transform:translate(-50%,-50%); display:flex; gap:14px; }
   #endPanel button { padding:14px 30px; font-size:18px; font-weight:bold; border-radius:999px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.5); }
@@ -107,7 +109,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.23-back-button</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-guest-lag</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -172,6 +174,7 @@
       <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
       <div id="trainStatus"></div>
     </div>
+    <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
     <button id="stopBtn" class="hidden">観戦を止めてタイトルへ</button>
     <div id="endPanel" class="hidden">
       <button id="rematchBtn">再戦</button>
@@ -203,7 +206,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.23-back-button';
+const BUILD_VERSION='v2026.12.24-guest-lag';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -224,10 +227,40 @@ addEventListener('resize',()=>{ fit(); if(typeof applyLayout==='function')applyL
 addEventListener('orientationchange',()=>setTimeout(()=>{ fit(); if(typeof applyLayout==='function')applyLayout(layoutEditing?layoutDraft:settings.layout); },60));
 fit();
 
-// 注意: 開始時にフルスクリーン化／screen.orientation.lock は呼ばない。
+// 注意: 開始時に自動でフルスクリーン化／screen.orientation.lock は呼ばない。
 // Androidアプリ内ブラウザ（WebView）やiframe内プレビューでは、
 // フルスクリーン遷移が完了せず画面が固まることがあるため。
-// 横画面表示は上のCSS回転（fit）だけで行う。
+// 横画面表示は上のCSS回転（fit）だけで行い、全画面は右上ボタンを押したときだけ切り替える。
+const fullscreenBtn=document.getElementById('fullscreenBtn');
+function isFullscreen(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+function syncFullscreenBtn(){ fullscreenBtn.textContent=isFullscreen()?'全画面を解除':'全画面'; }
+async function toggleFullscreen(){
+  try{
+    if(isFullscreen()){
+      const p=document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen&&document.webkitExitFullscreen();
+      if(p&&p.catch)await p;
+    }else{
+      const el=document.documentElement;
+      const p=el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen&&el.webkitRequestFullscreen();
+      if(!p&&!el.requestFullscreen&&!el.webkitRequestFullscreen)throw new Error('fullscreen unsupported');
+      if(p&&p.catch)await p;
+      // 横画面固定できる環境では固定する。失敗しても全画面のまま続ける。
+      try{ const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape'); if(q&&q.catch)q.catch(()=>{}); }catch(e){}
+    }
+  }catch(e){
+    fullscreenBtn.textContent='全画面できません';
+    setTimeout(syncFullscreenBtn,1500);
+    return;
+  }
+  syncFullscreenBtn();
+  setTimeout(()=>{ fit(); if(typeof applyLayout==='function')applyLayout(layoutEditing?layoutDraft:settings.layout); },60);
+}
+fullscreenBtn.addEventListener('click',toggleFullscreen);
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])
+  document.addEventListener(ev,()=>{
+    syncFullscreenBtn();
+    setTimeout(()=>{ fit(); if(typeof applyLayout==='function')applyLayout(layoutEditing?layoutDraft:settings.layout); },60);
+  });
 addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---------- stage ----------
@@ -698,7 +731,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'synth',trainMatches:100,mapId:'arena',attackMode:'stick'},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',trainMatches:100,mapId:'arena',attackMode:'stick'},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -839,9 +872,9 @@ function toggleAttackMode(){
   applyAttackModeSetting();
   playSfx('ui');
 }
-let bgmFileMissing=false; // BGM別ファイルが読めない環境では合成フォンクへ切り替える
+let bgmFileMissing=false; // BGM別ファイルが読めない環境では合成BGMへ切り替える
 function toggleBgm(){
-  // 旧API互換: オフ⇔合成フォンクの切り替え
+  // 旧API互換: オフ⇔合成BGMの切り替え
   setBgmTrack(settings.bgmTrack==='off'?'synth':'off');
 }
 function syncMapSelect(){
@@ -1179,7 +1212,7 @@ function sfxComboPitch(name,now){
 }
 const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
-  go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220};
+  count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220};
 function playSfx(name,opt){
   if(simMode||!settings.soundOn||!audioCtx||audioCtx.state!=='running')return;
   const now=performance.now();
@@ -1267,6 +1300,9 @@ function playSfx(name,opt){
         sfxNoise(0.42,0.040,'bandpass',1500,210);
         sfxSub(160,40,0.28,0.075,0.30);
         sfxGrain(0.20,0.020,1200,420,0.05,9);break;
+      case 'count': // カウントダウンの短い電子音（3・2・1）
+        sfxTone('square',660,660,0.12,0.05);
+        sfxNoise(0.05,0.03,'highpass',1800,1200);break;
       case 'go': // スタートの号砲っぽい破裂
         sfxDuck(0.16,0.030);
         sfxNoise(0.04,0.155,'highpass',1800,900,0.030);
@@ -1294,18 +1330,20 @@ function playSfx(name,opt){
   }catch(e){ /* 音の失敗でゲームを止めない */ }
 }
 
-// ---------- BGM選択（合成フォンク＋フル曲10曲つなげ再生＋オフ） ----------
+// ---------- BGM選択（合成BGM＋フル曲12曲つなげ再生＋オフ） ----------
 // 候補曲はフル曲（途中で切らない）を圧縮したMP3をbase64テキスト化して bgm/<id>.js に分け、
-// 選んだ曲から始めて10曲全部を順番につなげて再生し、最後まで行ったら最初に戻る。
+// 選んだ曲から始めて12曲全部を順番につなげて再生し、最後まで行ったら最初に戻る。
 // 相対パスで読み込む（埋め込むとHTMLが約4.8MBになりプレビューできないため）。index.htmlとbgm/を
-// 同じ場所に置くこと。ファイルが読めない環境では合成フォンクへ自動で切り替わる。
-// 全曲クレジット必須（CC BY系）で、選択中のクレジットをタイトル画面とREADMEに表示する。
+// 同じ場所に置くこと。ファイルが読めない環境では合成BGMへ自動で切り替わる。
+// クレジットは選択中の曲をタイトル画面に表示する（ANDROMEDAはクレジット＋リンク必須）。
 const BGM_TRACKS=[
- {id:"brazilian",label:"Brazilian Phonk（フォンク）",credit:"Brazilian Phonk by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/brazilian.js'},
- {id:"metaphonk",label:"Metaphonk（フォンク）",credit:"Metaphonk by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/metaphonk.js'},
- {id:"fury",label:"Fury（フォンク）",credit:"Fury by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/fury.js'},
- {id:"incident",label:"incident（フォンク）",credit:"incident by Rexlambo | https://soundcloud.com/rexlambo / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/incident.js'},
- {id:"execution",label:"Phonk Execution（フォンク）",credit:"Phonk Execution by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/execution.js'},
+ {id:"cyber16",label:"RUN!RUN!RUN!（サイバー）",credit:"RUN!RUN!RUN! / 音楽：魔王魂 https://maou.audio/",src:'bgm/cyber16.js'},
+ {id:"hyperzone",label:"HYPER ZONE（EDM）",credit:"HYPER ZONE by MOTOSHI(ANDROMEDA) http://andromeda.mobi/",src:'bgm/hyperzone.js',parts:4},
+ {id:"breakdown",label:"BREAK DOWN（EDM）",credit:"BREAK DOWN by MOTOSHI(ANDROMEDA) http://andromeda.mobi/",src:'bgm/breakdown.js',parts:4},
+ {id:"nolimit",label:"NO LIMIT（EDM）",credit:"NO LIMIT by MOTOSHI(ANDROMEDA) http://andromeda.mobi/",src:'bgm/nolimit.js',parts:4},
+ {id:"firescrew",label:"FIRE SCREW（EDM）",credit:"FIRE SCREW by MOTOSHI(ANDROMEDA) http://andromeda.mobi/",src:'bgm/firescrew.js',parts:2},
+ {id:"clubdarkness",label:"CLUB DARKNESS（EDM）",credit:"CLUB DARKNESS by MOTOSHI(ANDROMEDA) http://andromeda.mobi/",src:'bgm/clubdarkness.js',parts:3},
+ {id:"coredown",label:"CORE-DOWN（EDM）",credit:"CORE-DOWN by MOTOSHI(ANDROMEDA) http://andromeda.mobi/",src:'bgm/coredown.js'},
  {id:"stepping",label:"Stepping Along The Sky（ドラムンベース）",credit:"Stepping Along The Sky by TeknoAXE | http://teknoaxe.com / Royalty Free Music by https://www.free-stock-music.com / CC BY 4.0",src:'bgm/stepping.js'},
  {id:"spectrum",label:"Spectrum（シンセウェーブ）",credit:"Spectrum by Mehul Choudhary | https://soundcloud.com/mehulchoudhary / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/spectrum.js'},
  {id:"hawkins",label:"80s Synthwave HAWKINS LAB（シンセウェーブ）",credit:"80s Synthwave | HAWKINS LAB by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/hawkins.js'},
@@ -1319,15 +1357,44 @@ function bgmNextTrackId(id){
   const i=BGM_TRACKS.findIndex(t=>t.id===id);
   return BGM_TRACKS[(i+1+BGM_TRACKS.length)%BGM_TRACKS.length].id;
 }
+function loadBgmData(info,onload,onerror){
+  // 長い曲はbase64を複数ファイル（bgm/<id>-1.js ...）に分けて置き、全部読んでからつなぐ。
+  // 1ファイルで置ける曲は従来どおり bgm/<id>.js を読む。
+  if((window.__BGM_DATA||{})[info.id]){ onload(); return; }
+  const n=info.parts||1;
+  if(n<=1){
+    const sc=document.createElement('script'); sc.src=info.src;
+    sc.onload=onload; sc.onerror=onerror;
+    document.head.appendChild(sc); return;
+  }
+  window.__BGM_PARTS=window.__BGM_PARTS||{};
+  const arr=window.__BGM_PARTS[info.id]=window.__BGM_PARTS[info.id]||[];
+  let left=0,failed=false;
+  for(let i=0;i<n;i++){
+    if(arr[i])continue;
+    left++;
+    const sc=document.createElement('script');
+    sc.src='bgm/'+info.id+'-'+(i+1)+'.js';
+    sc.onload=()=>{ if(--left===0&&!failed){
+      window.__BGM_DATA=window.__BGM_DATA||{};
+      window.__BGM_DATA[info.id]='data:audio/mpeg;base64,'+arr.join('');
+      onload(); } };
+    sc.onerror=()=>{ if(!failed){ failed=true; onerror(); } };
+    document.head.appendChild(sc);
+  }
+  if(left===0){
+    window.__BGM_DATA=window.__BGM_DATA||{};
+    window.__BGM_DATA[info.id]='data:audio/mpeg;base64,'+arr.join('');
+    onload();
+  }
+}
 function preloadNextBgm(id){
   // 次の曲を先読みして、曲切替で読み込み待ちにならないようにする
   const next=bgmNextTrackId(id);
   if((window.__BGM_DATA||{})[next]||bgmPreloaded.has(next))return;
   bgmPreloaded.add(next);
   const info=bgmTrackInfo(next); if(!info)return;
-  const sc=document.createElement('script'); sc.src=info.src;
-  sc.onerror=()=>bgmPreloaded.delete(next);
-  document.head.appendChild(sc);
+  loadBgmData(info,()=>{},()=>bgmPreloaded.delete(next));
 }
 function advanceBgmPlaylist(){
   // 曲が終わったら次の曲へ。最後まで行ったら最初に戻る。
@@ -1339,7 +1406,7 @@ function advanceBgmPlaylist(){
 }
 function bgmTrackInfo(id){ return BGM_TRACKS.find(t=>t.id===id)||null; }
 if(settings.bgmTrack!=='synth'&&settings.bgmTrack!=='off'&&!bgmTrackInfo(settings.bgmTrack))
-  settings.bgmTrack=settings.bgmOn===false?'off':'synth';
+  settings.bgmTrack=settings.bgmOn===false?'off':'cyber16';
 settings.bgmOn=settings.bgmTrack!=='off';
 function syncBgmStatus(){
   const el=document.getElementById('bgmStatus');
@@ -1357,7 +1424,7 @@ function syncBgmSelect(){
   const sel=document.getElementById('bgmSelect');
   if(sel){
     if(!sel.options.length){
-      const opts=[['synth','合成フォンク（オリジナル）'],
+      const opts=[['synth','合成BGM（オリジナル）'],
         ...BGM_TRACKS.map(t=>[t.id,t.label]),['off','オフ']];
       for(const [v,label] of opts){
         const o=document.createElement('option');o.value=v;o.textContent=label;sel.appendChild(o);
@@ -1369,8 +1436,8 @@ function syncBgmSelect(){
   if(c){
     const info=bgmTrackInfo(bgmCurrentTrack||settings.bgmTrack);
     c.textContent=(info?('♪ '+info.label+'｜'+info.credit):
-      (settings.bgmTrack==='synth'?'♪ 合成フォンク（WebAudio合成のオリジナル）':''))+
-      (bgmFileMissing?' ※BGMファイルが見つからないため合成フォンクで再生中（bgm/フォルダをindex.htmlと同じ場所に置いてください）':'');
+      (settings.bgmTrack==='synth'?'♪ 合成BGM（WebAudio合成のオリジナル）':''))+
+      (bgmFileMissing?' ※BGMファイルが見つからないため合成BGMで再生中（bgm/フォルダをindex.htmlと同じ場所に置いてください）':'');
   }
   syncBgmStatus();
 }
@@ -1398,15 +1465,14 @@ function updateMp3Bgm(){
     bgmAudioTrack=info.id;
     try{ bgmAudio.pause(); }catch(e){}
     // BGMはbase64テキストのJS（bgm/<id>.js）として置き、読み込んでから再生する。
-    // GitHub Pages等でバイナリを直接置けない経路でも10曲全部が鳴る形。
+    // GitHub Pages等でバイナリを直接置けない経路でも全曲が鳴る形。長い曲は分割ファイル。
     const data=(window.__BGM_DATA||{})[info.id];
     if(data){ bgmAudio.src=data; try{bgmAudio.currentTime=0;}catch(e){} bgmAudio.load(); }
     else{
       const trackId=info.id;
-      const sc=document.createElement('script'); sc.src=info.src;
-      sc.onload=()=>{ if(bgmCurrentTrack===trackId&&!bgmFileMissing){ bgmAudioTrack=null; updateBgm(); } };
-      sc.onerror=()=>mp3BgmFailed(trackId);
-      document.head.appendChild(sc);
+      loadBgmData(info,
+        ()=>{ if(bgmCurrentTrack===trackId&&!bgmFileMissing){ bgmAudioTrack=null; updateBgm(); } },
+        ()=>mp3BgmFailed(trackId));
       return true; // 読み込み完了後に再生する
     }
   }
@@ -1426,7 +1492,7 @@ function updateMp3Bgm(){
   return true;
 }
 
-// ---------- BGM: フォンク（WebAudio合成のオリジナルループ、外部ファイルなし） ----------
+// ---------- BGM: 合成BGM（WebAudio合成のオリジナルループ、外部ファイルなし） ----------
 // 著作権のある曲・サンプルは使わず、808ベース／カウベル／ハイハット／
 // 暗いメロディをその場で合成する。140BPM・4小節（64ステップ）ループ、
 // Fマイナー。タイトルでは控えめ、対戦・観戦では少し上げる。
@@ -1632,6 +1698,7 @@ let simShotStats=null; // 自己対戦中の発射弾速・決着理由の記録
 let simRoundStats=null; // 自己対戦のラウンド別記録（検証用）
 let bulletSeq=0,grazeCd=0;
 let shake=0,slowmo=0,roundState='title',roundTimer=0,winner=null;
+let countFull=false,goFlashT=0,lastCountNum=0; // スマブラ風3・2・1カウントダウン（試合開始時）
 // 弾速は試合の進行度で上がる（弾1発が飛ぶにつれて加速するのではない。
 // 撃った瞬間の進行度でその弾の速さが決まり、飛行中は一定）。
 // 試合開始時は視認できる500。完了ラウンドごとに+30、ラウンド内は
@@ -1726,7 +1793,7 @@ function startMatch(){
     :Object.assign({},DEFAULT_GENOME);
   learn.matches++;saveLearn();
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=1.0;
+  roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
   document.getElementById('stopBtn').classList.add('hidden');
   updateLearnInfo();
@@ -1737,7 +1804,7 @@ function startSpectate(){
   p1.isCPU=true;p1.name='CPU-A';p1.params=Object.assign({},champion.genome);
   p2.isCPU=true;p2.name='CPU-B';p2.params=Object.assign({},champion.genome);
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=1.0;
+  roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
   stopBtn.textContent='観戦を止めてタイトルへ';
@@ -1889,7 +1956,7 @@ const ONLINE_PREFIX='onehit-arena-';
 const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const online={role:null,peer:null,conn:null,pc:null,dc:null,code:'',
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
-  lastRemoteAt:0,lastSentAt:0,seq:0,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
+  lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
   joinTimer:0,manualRole:null,manualConnected:false};
 function onlineEl(id){ return document.getElementById(id); }
 function onlineSetStatus(msg,code){
@@ -1934,14 +2001,14 @@ function onlineFail(msg){
 }
 function startOnlineMatch(role){
   mode='online';gameEl.classList.remove('spectating');online.role=role;online.connected=true;online.connecting=false;
-  online.lastRemoteAt=performance.now();online.lastSentAt=0;online.seq=0;
+  online.lastRemoteAt=performance.now();online.lastSentAt=0;online.seq=0;online.inputSeq=0;online.lastSnapSeq=0;online.lastInputSeq=0;online.rtt=60;online.ackT=0;online.localInput=null;
   online.targets=null;online.prevScores=[0,0];online.prevBulletIds=new Set();
   p1.isCPU=false;p2.isCPU=false;
   p1.params=Object.assign({},DEFAULT_GENOME);p2.params=Object.assign({},DEFAULT_GENOME);
   p1.name=(role==='host')?'あなた':'相手';
   p2.name=(role==='host')?'相手':'あなた';
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=1.0;
+  roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
   document.getElementById('practiceTurretBtn').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
@@ -1959,8 +2026,8 @@ function onlineFighterState(f){
     counterT:+f.counterT.toFixed(3),anim:+f.anim.toFixed(3),score:f.score};
 }
 function onlineSnapshot(){
-  return {t:'snap',seq:++online.seq,mapId:currentMap.id,
-    roundState,roundTimer:+roundTimer.toFixed(3),fightAge:+fightAge.toFixed(3),
+  return {t:'snap',seq:++online.seq,ackT:online.ackT,mapId:currentMap.id,
+    roundState,roundTimer:+roundTimer.toFixed(3),countFull,fightAge:+fightAge.toFixed(3),
     winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
     p1:onlineFighterState(p1),p2:onlineFighterState(p2),
     bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x*10)/10,y:Math.round(b.y*10)/10,
@@ -1968,26 +2035,46 @@ function onlineSnapshot(){
       speed:Math.round(b.speed||Math.hypot(b.vx,b.vy)),age:+b.age.toFixed(3),
       countered:!!b.countered}))};
 }
-function onlineApplyFighter(f,st){
+function onlineApplyFighter(f,st,isSelf){
   if(!st)return;
-  const dx=st.x-f.x,dy=st.y-f.y;
-  if(Math.hypot(dx,dy)>220||!online.targets){ f.x=st.x;f.y=st.y; }
+  // ホスト状態は片道遅延ぶん過去の姿。速度で現在へ外挿してから合わせる
+  // （過去位置へ追従すると常時遅れて見えるのがゲストのラグ感の主因）。
+  const age=Math.min(0.12,online.rtt/2000);
+  const tx=st.x+st.vx*age, ty=st.y+st.vy*age;
+  f.score=st.score;
+  if(isSelf&&f.alive&&st.alive&&online.targets){
+    // 自キャラはローカル予測が主。ホスト状態は誤差補正だけに使う。
+    const dx=tx-f.x,dy=ty-f.y,err=Math.hypot(dx,dy);
+    if(err>200){ f.x=tx;f.y=ty;f.vx=st.vx;f.vy=st.vy;f.ground=st.ground;f.dashStock=st.dashStock; }
+    else if(err>6){ f.x+=dx*0.22;f.y+=dy*0.22; }
+    if(f.dashT<=0&&f.strafeT<=0){ f.vx+=(st.vx-f.vx)*0.18;f.vy+=(st.vy-f.vy)*0.18; }
+    f.dashStock=Math.min(f.dashStock,st.dashStock);
+    f.counterCd=Math.max(f.counterCd,st.counterCd);
+    f.counterT=Math.max(f.counterT,st.counterT);
+    return {x:tx,y:ty,vx:st.vx,vy:st.vy,at:performance.now()};
+  }
+  const dx=tx-f.x,dy=ty-f.y;
+  if(Math.hypot(dx,dy)>220||!online.targets||!st.alive){ f.x=tx;f.y=ty; }
   f.prevX=f.x;f.prevY=f.y;
   f.vx=st.vx;f.vy=st.vy;f.face=st.face;f.alive=st.alive;f.ground=st.ground;
   f.crouch=st.crouch;f.slideT=st.slideT;f.dashT=st.dashT;f.strafeT=st.strafeT;
   f.fastFall=st.fastFall;f.wallSliding=st.wallSliding;f.dashStock=st.dashStock;
-  f.counterCd=st.counterCd;f.counterT=st.counterT;f.anim=st.anim;f.score=st.score;
-  return {x:st.x,y:st.y};
+  f.counterCd=st.counterCd;f.counterT=st.counterT;f.anim=st.anim;
+  return {x:tx,y:ty,vx:st.vx,vy:st.vy,at:performance.now()};
 }
 function onlineApplySnapshot(snap){
   if(online.role!=='guest')return;
+  if(snap.seq&&snap.seq<=online.lastSnapSeq)return; // 順序保証なしチャネル: 古い状態は捨てる
+  if(snap.seq)online.lastSnapSeq=snap.seq;
   online.lastRemoteAt=performance.now();
+  if(snap.ackT){ const r=performance.now()-snap.ackT;
+    if(r>0&&r<2000)online.rtt=online.rtt*0.8+r*0.2; }
   if(snap.mapId&&snap.mapId!==currentMap.id)applyMap(snap.mapId);
   const prevState=roundState;
-  roundState=snap.roundState;roundTimer=snap.roundTimer;fightAge=snap.fightAge;
+  roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;fightAge=snap.fightAge;
   winner=snap.winner===0?p1:(snap.winner===1?p2:null);
   shake=Math.max(shake,snap.shake||0);
-  const t1=onlineApplyFighter(p1,snap.p1),t2=onlineApplyFighter(p2,snap.p2);
+  const t1=onlineApplyFighter(p1,snap.p1,false),t2=onlineApplyFighter(p2,snap.p2,true);
   online.targets={p1:t1,p2:t2};
   // 弾はIDで対応付け、位置は補間目標として持つ
   const seen=new Set();
@@ -2000,9 +2087,14 @@ function onlineApplySnapshot(snap){
         evadeCounted:false,grazed:false,harmlessTo:null};
       if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0});
     }
-    b.tx=bs.x;b.ty=bs.y;b.vx=bs.vx;b.vy=bs.vy;
+    const bAge=Math.min(0.12,online.rtt/2000);
+    b.tx=bs.x+bs.vx*bAge;b.ty=bs.y+bs.vy*bAge;b.vx=bs.vx;b.vy=bs.vy;b.tAt=performance.now();
     b.owner=bs.owner===0?p1:p2;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
     next.push(b);
+  }
+  // 予測で出した自弾は、ホストの弾が届くまで残す（消えて後ろから出直すのを防ぐ）
+  for(const b of bullets){
+    if(b.id<0&&b.age<0.4&&!next.some(n=>n.owner===p2&&Math.hypot(n.x-b.x,n.y-b.y)<110))next.push(b);
   }
   bullets=next;
   // 得点が動いたら被弾音と破片で知らせる（ホストの判定結果の表示）
@@ -2016,7 +2108,7 @@ function onlineApplySnapshot(snap){
     playSfx('hit');
     online.prevScores=scores;
   }
-  if(prevState==='count'&&roundState==='fight')playSfx('go');
+  if(prevState==='count'&&roundState==='fight'){ goFlashT=0.55;playSfx('go'); }
 }
 function onlineOnData(data){
   let msg=data;
@@ -2031,6 +2123,9 @@ function onlineOnData(data){
     if(mode!=='online')startOnlineMatch('host');
     onlineSend(onlineSnapshot());
   }else if(msg.t==='input'&&online.role==='host'&&msg.input){
+    if(msg.seq&&msg.seq<=online.lastInputSeq)return;
+    if(msg.seq)online.lastInputSeq=msg.seq;
+    if(msg.t0)online.ackT=msg.t0;
     const i=msg.input;
     online.remoteInput={x:clamp(+i.x||0,-1,1),y:clamp(+i.y||0,-1,1),
       jump:!!i.jump,jumpHeld:!!i.jumpHeld,dash:!!i.dash,
@@ -2142,7 +2237,7 @@ async function onlineJoinRoom(){
   },18000);
   peer.on('open',()=>{
     const conn=peer.connect(ONLINE_PREFIX+raw.toLowerCase(),
-      {reliable:true,serialization:'json'});
+      {reliable:false,serialization:'json'});
     onlineWireConn(conn,'guest');
   });
   peer.on('error',err=>{
@@ -2218,7 +2313,7 @@ async function onlineManualHost(){
   onlineSetStatus('招待コードを作ってるよ…','');
   try{
     const pc=onlineNewPeerConnection('host');
-    const dc=pc.createDataChannel('onehit',{ordered:true});
+    const dc=pc.createDataChannel('onehit',{ordered:false,maxRetransmits:0});
     onlineWireDataChannel(dc,'host');
     await pc.setLocalDescription(await pc.createOffer());
     await onlineWaitIce(pc);
@@ -2258,29 +2353,54 @@ async function onlineManualConnect(){
     },18000);
   }catch(e){ onlineFail('接続できなかったよ。返信コードが合っているか確認してね。'); }
 }
-// ホスト: 状態を約30回/秒送る。ゲスト: 入力を約30回/秒送る。
+// ホスト: 状態を約60回/秒送る。ゲスト: 入力を約60回/秒送る。
+// チャネルは順序保証なし・再送なし（ゲーム用）。古い状態はseqで捨てるので、
+// パケットロスで後続が止まる（信頼性ありチャネルの頭詰まり）が起きない。
 function onlineTick(now){
   if(mode!=='online'||!online.connected)return;
-  if(now-online.lastSentAt<33)return;
+  if(now-online.lastSentAt<15)return;
   online.lastSentAt=now;
   if(online.role==='host')onlineSend(onlineSnapshot());
-  else if(online.role==='guest')onlineSend({t:'input',input:playerInput()});
+  else if(online.role==='guest')onlineSend({t:'input',seq:++online.inputSeq,t0:now,
+    input:online.localInput||playerInput()});
 }
 function onlineGuestInterpolate(dt){
   if(online.role!=='guest'||!online.targets)return;
-  const k=1-Math.exp(-dt*20);
-  for(const [f,t] of [[p1,online.targets.p1],[p2,online.targets.p2]]){
-    if(!t)continue;
-    f.prevX=f.x;f.prevY=f.y;
-    f.x+=(t.x-f.x)*k;f.y+=(t.y-f.y)*k;
-    if(Math.abs(t.x-f.x)<0.4)f.x=t.x;
-    if(Math.abs(t.y-f.y)<0.4)f.y=t.y;
+  // 相手キャラ: 速度で進めながら最新目標へ寄せる（外挿＋補間）
+  const t=online.targets.p1;
+  if(t&&p1.alive){
+    const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
+    const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead;
+    const k=1-Math.exp(-dt*32);
+    p1.prevX=p1.x;p1.prevY=p1.y;
+    p1.x+=(gx-p1.x)*k;p1.y+=(gy-p1.y)*k;
+    if(Math.abs(gx-p1.x)<0.4)p1.x=gx;
+    if(Math.abs(gy-p1.y)<0.4)p1.y=gy;
+    p1.anim+=dt*(Math.abs(p1.vx)>30?1.6:0.6);
   }
   for(const b of bullets){
-    if(b.tx===undefined)continue;
     b.px=b.x;b.py=b.y;
-    b.x+=(b.tx-b.x)*k;b.y+=(b.ty-b.y)*k;
+    b.x+=b.vx*dt;b.y+=b.vy*dt; // 弾は等速直進をローカルで進める
+    if(b.tx!==undefined&&b.id>=0){
+      const ahead=Math.min(0.1,(performance.now()-(b.tAt||performance.now()))/1000);
+      const gx=b.tx+b.vx*ahead, gy=b.ty+b.vy*ahead;
+      const k=1-Math.exp(-dt*32);
+      b.x+=(gx-b.x)*k;b.y+=(gy-b.y)*k;
+    }
     b.age+=dt;
+  }
+}
+// ゲスト自キャラ予測: 入力を即時反映して物理を回す。判定・得点はホストが確定し、
+// スナップショット到着時に誤差だけ補正する（onlineApplyFighterのisSelf側）。
+function onlineGuestPredict(dt){
+  if(online.role!=='guest')return;
+  const inp=playerInput();
+  online.localInput=inp;
+  if(roundState==='fight'&&p2.alive){
+    const before=bullets.length;
+    updateFighter(p2,p1,inp,dt);
+    // 予測で生まれた弾は負IDにしてホストの弾と区別する
+    for(let i=before;i<bullets.length;i++)if(bullets[i].owner===p2)bullets[i].id=-(++bulletSeq);
   }
 }
 
@@ -3632,11 +3752,30 @@ function drawHUD(){
     ctx.font='11px monospace';ctx.fillStyle='#ff8080';ctx.textAlign='left';
     ctx.fillText('ERR: '+frameError.slice(0,80),34,20);ctx.textAlign='center';
   }
-  if(roundState==='count'){
+  if(roundState==='count'&&countFull){
+    // スマブラ風: 大きな3・2・1がポップして出る
+    const num=Math.min(3,Math.max(1,Math.ceil(roundTimer/0.8)));
+    const frac=(roundTimer-(num-1)*0.8)/0.8; // 1→0
+    const pop=1+Math.max(0,frac-0.75)*2.2; // 出た瞬間だけ大きく
+    ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
+    ctx.font='bold 150px sans-serif';ctx.fillStyle='#ffe259';
+    ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=14;
+    ctx.strokeText(String(num),0,50);ctx.fillText(String(num),0,50);
+    ctx.restore();
+  }else if(roundState==='count'){
     ctx.font='bold 64px sans-serif';ctx.fillStyle='#ffe259';
     ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=8;
     const t=roundTimer>0.35?'READY':'GO!';
     ctx.strokeText(t,W/2,H/2-60);ctx.fillText(t,W/2,H/2-60);
+  }
+  if(goFlashT>0&&roundState==='fight'){
+    const pop=1+goFlashT*0.9;
+    ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
+    ctx.globalAlpha=Math.min(1,goFlashT*2.5);
+    ctx.font='bold 130px sans-serif';ctx.fillStyle='#7dff8a';
+    ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=14;
+    ctx.strokeText('GO!',0,45);ctx.fillText('GO!',0,45);
+    ctx.restore();
   }
   if(roundState==='roundEnd'&&!winner){
     ctx.font='bold 40px sans-serif';ctx.fillStyle='#fff';
@@ -4216,9 +4355,13 @@ function step(now){
     p2.shootCd=Math.max(0,p2.shootCd-dt);
     updateBullets(dt);
     roundTimer-=dt;
-    if(roundTimer<=0){ roundState='fight';playSfx('go'); }
+    if(countFull){
+      const num=Math.min(3,Math.max(1,Math.ceil(Math.max(0,roundTimer)/0.8)));
+      if(num!==lastCountNum){ lastCountNum=num;playSfx('count'); }
+    }
+    if(roundTimer<=0){ roundState='fight';goFlashT=0.55;playSfx('go'); }
   }else if(roundState==='fight'){
-    fightAge+=dt;
+    fightAge+=dt;goFlashT=Math.max(0,goFlashT-dt);
     if(mode==='spectate'){
       try{
         const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt);
@@ -4241,7 +4384,8 @@ function step(now){
       if(practiceLastTech)practiceLastTech.t+=dt;
       detectPracticeTechnique();
     }else if(mode==='online'&&online.role==='guest'){
-      // ゲストは物理を回さず、ホストのスナップショットへ補間する
+      // ゲスト: 自キャラは予測で即時反映、相手と弾は外挿補間
+      onlineGuestPredict(dt);
       onlineGuestInterpolate(dt);
     }else if(mode==='online'){
       const pin=playerInput();
@@ -4269,7 +4413,7 @@ function step(now){
         playSfx(mode==='spectate'||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
       }else{
         resetPositions();
-        roundState='count'; roundTimer=0.8;
+        roundState='count'; roundTimer=0.8;countFull=false;
       }
     }
   }else if(!(mode==='online'&&online.role==='guest')){
