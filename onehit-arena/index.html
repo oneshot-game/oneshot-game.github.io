@@ -136,7 +136,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-counter-roundreset</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-stick-sensitivity</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -210,6 +210,12 @@
         <input type="range" id="sfxVolumeRange" min="0" max="150" step="5" value="100">
         <span class="volVal" id="sfxVolumeVal">100%</span>
       </div>
+      <h3>スティック感度</h3>
+      <div class="volRow">
+        <label for="stickSensitivityRange">感度</label>
+        <input type="range" id="stickSensitivityRange" min="60" max="220" step="10" value="130">
+        <span class="volVal" id="stickSensitivityVal">130%</span>
+      </div>
       <div class="btnRow">
         <button class="smallBtn" id="muteToggle">ミュート：オフ</button>
         <button class="smallBtn" id="soundToggle">効果音：オン</button>
@@ -278,7 +284,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-counter-roundreset';
+const BUILD_VERSION='v2026.12.25-stick-sensitivity';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -569,6 +575,19 @@ addEventListener('pointerup',e=>{
   if(e.pointerType==='mouse')releaseCode('Mouse'+e.button);
 },true);
 const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,counterQueued:false,aimX:0,aimY:0,aimActive:false};
+// スティック感度: 既定130%（従来より高め）。設定読み込み後に同期する。
+// 左はデッドゾーン0.10（従来0.16）＋小さい倒しを強めるカーブ＋倍率で、
+// 半分倒した時点で従来の約1.7倍、約3/4倒しで最大入力になる。
+// 右（狙い）は方向だけなので、反応し始める倒し量を感度で下げる。
+let stickSensitivity=130;
+function stickSensFactor(){ return Math.max(0.6,Math.min(2.2,(stickSensitivity||130)/100)); }
+const STICK_DEADZONE=0.10;
+function shapedStickMagnitude(m){
+  if(!(m>STICK_DEADZONE))return 0;
+  const n=Math.min(1,(m-STICK_DEADZONE)/(1-STICK_DEADZONE));
+  return Math.min(1,Math.pow(n,0.8)*stickSensFactor());
+}
+function aimStickThreshold(){ return Math.max(0.12,0.28/stickSensFactor()); }
 let attackMode='stick'; // 攻撃方式: 'stick'=狙いスティック / 'button'=向いている方向へ撃つボタン（設定読み込み後に同期）
 const stickBase=document.getElementById('stickBase'),stickKnob=document.getElementById('stickKnob');
 let stickId=null;
@@ -593,8 +612,9 @@ function stickMove(e){
   // 狙って出すため、上方向が横よりはっきり強い時だけジャンプにする。
   // 斜め上ダッシュ／斜め上撃ちのつもりで跳ぶ誤爆を減らす。
   const mostlyUp=dy<0&&Math.abs(dy)>Math.abs(dx)*1.25;
+  const sf=stickSensFactor();
   if(stickJumpArmed&&mostlyUp&&now>=stickJumpCdUntil&&
-     (dy<-0.60||(dy<-0.48&&velY<-3.4))){
+     (dy<-0.60/sf||(dy<-0.48/sf&&velY<-3.4/sf))){
     touch.jumpPulseUntil=now+160;
     stickJumpArmed=false;
     stickJumpCdUntil=now+180; // 二段ジャンプを狙ってすぐはじき直せる間隔
@@ -641,7 +661,7 @@ bindBtn('btnJump','jump'); bindBtn('btnDash','dash');
     const rad=el.offsetWidth/2;
     let dx=(rotated?sy:sx)/rad,dy=(rotated?-sx:sy)/rad;
     const m=Math.hypot(dx,dy);
-    if(m>0.35){ touch.aimActive=true;touch.aimX=dx/m;touch.aimY=dy/m; }
+    if(m>aimStickThreshold()){ touch.aimActive=true;touch.aimX=dx/m;touch.aimY=dy/m; }
     else{ touch.aimActive=false;touch.aimX=0;touch.aimY=0; }
     const km=Math.min(1,m);
     knob.style.left=(28.3+(m>0?dx/m*km:0)*26.7)+'%';
@@ -710,11 +730,12 @@ function playerInput(){
   else if(actionDown('right'))x+=1;
   if(actionDown('up'))y-=1;
   if(actionDown('down'))y+=1;
-  // スティックは放射状デッドゾーン0.16＋再スケール。倒した方向と強さが
-  // そのまま入力になる（横だけ／縦だけで効き方が変わらない）。
+  // スティックは放射状デッドゾーン＋感度カーブ。方向はそのまま、強さだけ
+  // 小さい倒しでも強く効く形に整える（横だけ／縦だけで効き方が変わらない）。
   const tm=Math.hypot(touch.x,touch.y);
-  if(tm>0.16){
-    const scale=Math.min(1,(tm-0.16)/(0.84*tm));
+  const shaped=shapedStickMagnitude(tm);
+  if(shaped>0){
+    const scale=shaped/tm;
     x=touch.x*scale; y=touch.y*scale;
   }
   const jumpKey=!!(actionDown('jump')||actionDown('up')||touch.jump);
@@ -735,7 +756,7 @@ function playerInput(){
     jump:!!(jumpKey||jumpPulse),
     // ジャンプの高さ調整用「押しっぱなし」。スティックを上に入れ続けると
     // 高く跳べる（はじいた瞬間だけ跳んで、入れっぱなしでは再発動しない）。
-    jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62),
+    jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62/stickSensFactor()),
     dash:!!(actionDown('dash')||touch.dash),
     shoot:!!(actionDown('shoot')||(keys.Mouse0&&!codeClaimedByOther('Mouse0','shoot'))||touch.shoot||consumeShootQueue()),
     aimActive:aim.active,aimX:aim.x,aimY:aim.y,
@@ -1003,7 +1024,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1013,6 +1034,8 @@ if(typeof settings.bgmLoop!=='boolean')settings.bgmLoop=true; // 既定は1曲�
 settings.bgmVolume=isFinite(settings.bgmVolume)?clamp(settings.bgmVolume,0,150):100;
 settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):100;
 if(typeof settings.muted!=='boolean')settings.muted=false;
+settings.stickSensitivity=isFinite(settings.stickSensitivity)?clamp(Math.round(settings.stickSensitivity/10)*10,60,220):130;
+stickSensitivity=settings.stickSensitivity;
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
 settings.keyBinds=sanitizeKeyBinds(settings.keyBinds);
 keyBinds=settings.keyBinds;
@@ -1169,10 +1192,21 @@ function toggleMute(){
   applyVolumeSetting();
   if(!settings.muted){ initAudio(); playSfx('ui'); }
 }
+function applyStickSensitivitySetting(){
+  stickSensitivity=settings.stickSensitivity;
+  const r=document.getElementById('stickSensitivityRange'),v=document.getElementById('stickSensitivityVal');
+  if(r)r.value=settings.stickSensitivity;
+  if(v)v.textContent=settings.stickSensitivity+'%';
+}
+function setStickSensitivity(val){
+  settings.stickSensitivity=clamp(Math.round(Number(val)/10)*10,60,220);
+  storageSet(SETTINGS_KEY,settings);
+  applyStickSensitivitySetting();
+}
 let settingsOpen=false;
 function openSettings(){
   settingsOpen=true;
-  applyVolumeSetting();applySoundSetting();applyAttackModeSetting();
+  applyVolumeSetting();applyStickSensitivitySetting();applySoundSetting();applyAttackModeSetting();
   applyJumpButtonSetting();applyBgmLoopSetting();syncMapSelect();syncBgmSelect();
   document.getElementById('settingsPanel').classList.remove('hidden');
   playSfx('ui');
@@ -5557,6 +5591,7 @@ bindTitleTap('settingsCloseBtn',()=>closeSettings());
 document.getElementById('bgmVolumeRange').addEventListener('input',e=>setVolume('bgm',Number(e.target.value)));
 document.getElementById('sfxVolumeRange').addEventListener('input',e=>setVolume('sfx',Number(e.target.value)));
 document.getElementById('sfxVolumeRange').addEventListener('change',()=>playSfx('ui'));
+document.getElementById('stickSensitivityRange').addEventListener('input',e=>setStickSensitivity(Number(e.target.value)));
 bindTitleTap('muteToggle',()=>toggleMute());
 document.getElementById('attackModeToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleAttackMode();
@@ -5605,6 +5640,7 @@ applyBgmLoopSetting();
 applySoundSetting();
 applyAttackModeSetting();
 applyVolumeSetting();
+applyStickSensitivitySetting();
 updateLearnInfo();
 
 // テスト・確認用API（通常プレイでは使わない）
@@ -5649,7 +5685,12 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
-  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,
+  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,
+    stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
+      deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
+      shaped:{'0.1':+shapedStickMagnitude(0.1).toFixed(3),'0.25':+shapedStickMagnitude(0.25).toFixed(3),
+        '0.5':+shapedStickMagnitude(0.5).toFixed(3),'0.75':+shapedStickMagnitude(0.75).toFixed(3),
+        '1':+shapedStickMagnitude(1).toFixed(3)}}),
     volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   bulletSpeed:()=>currentBulletSpeed(),
