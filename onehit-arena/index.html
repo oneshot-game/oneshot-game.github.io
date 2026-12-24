@@ -80,8 +80,10 @@
   #trainStatus { min-height:14px; margin-top:2px; }
   #titleSettingsRow, #mapBgmRow { margin-top:4px; }
   #mapBgmRow { flex-wrap:nowrap; width:100%; }
-  #mapBgmRow #mapSelect { width:min(190px,32%); max-width:32%; }
-  #mapBgmRow #bgmSelect { width:min(270px,42%); max-width:42%; }
+  #mapBgmRow #mapSelect { width:min(170px,28%); max-width:28%; }
+  #mapBgmRow #bgmSelect { width:min(230px,36%); max-width:36%; }
+  #bgmLoopToggle { padding:5px 9px; font-size:11px; white-space:nowrap; }
+  #bgmLoopToggle.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
   #bgmInfoRow { display:flex; flex-wrap:wrap; gap:2px 10px; justify-content:center; align-items:center; max-width:96%; margin-top:2px; }
   #bgmInfoRow #bgmCredit { margin-top:0; }
   #bgmInfoRow #bgmStatus { margin-top:0 !important; }
@@ -120,7 +122,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-iphone-lag</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.24-bgm-loop</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -177,6 +179,7 @@
         <select id="mapSelect" aria-label="マップ選択"></select>
         <span style="font-size:11px;color:#cfdcff;font-weight:bold">BGM</span>
         <select id="bgmSelect" aria-label="BGM選択"></select>
+        <button class="smallBtn" id="bgmLoopToggle" aria-label="BGMループ切り替え">ループ：ON</button>
       </div>
       <div id="bgmInfoRow">
         <div id="bgmCredit"></div>
@@ -218,7 +221,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.24-iphone-lag';
+const BUILD_VERSION='v2026.12.24-bgm-loop';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -751,12 +754,13 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',trainMatches:100,mapId:'arena',attackMode:'stick'},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick'},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
 applyMap(settings.mapId);
 if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と別設定
+if(typeof settings.bgmLoop!=='boolean')settings.bgmLoop=true; // 既定は1曲ループ（OFFで全曲つなげ再生）
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
 settings.layout=sanitizeLayout(settings.layout);
 if((savedSettings.layoutVersion||0)<2){
@@ -897,6 +901,23 @@ function toggleBgm(){
   // 旧API互換: オフ⇔合成BGMの切り替え
   setBgmTrack(settings.bgmTrack==='off'?'synth':'off');
 }
+function applyBgmLoopSetting(){
+  const t=document.getElementById('bgmLoopToggle');
+  if(t){ t.textContent='ループ：'+(settings.bgmLoop?'ON':'OFF');
+    t.classList.toggle('active',!!settings.bgmLoop); }
+  // Audio要素のネイティブloopで頭に戻す（ended待ちより継ぎ目が短い）
+  try{ if(bgmAudio)bgmAudio.loop=!!settings.bgmLoop; }catch(e){ /* 宣言前は無視 */ }
+}
+function toggleBgmLoop(){
+  settings.bgmLoop=!settings.bgmLoop;
+  storageSet(SETTINGS_KEY,settings);
+  applyBgmLoopSetting();
+  // ループONにした曲は今鳴っている曲をそのまま繰り返す。
+  // OFFに戻したら曲の終わりで次曲へ進む（endedで処理）。
+  if(settings.bgmOn){ initAudio(); updateBgm(); }
+  syncBgmStatus();
+  playSfx('ui');
+}
 function syncMapSelect(){
   const sel=document.getElementById('mapSelect');
   if(!sel)return;
@@ -917,7 +938,7 @@ function setMap(id){
 }
 function setBgmTrack(id){
   bgmFileMissing=false;
-  // 曲を選んだらその曲から始めて、以降は10曲を順番につなげて再生する
+  // 曲を選んだらその曲から始める。ループONならその曲を繰り返し、OFFなら全曲を順番につなげて再生する
   if(typeof bgmCurrentTrack!=='undefined'){ bgmCurrentTrack=(id!=='synth'&&id!=='off')?id:null; bgmAudioTrack=null; }
   settings.bgmTrack=id;
   settings.bgmOn=id!=='off';
@@ -1350,9 +1371,9 @@ function playSfx(name,opt){
   }catch(e){ /* 音の失敗でゲームを止めない */ }
 }
 
-// ---------- BGM選択（合成BGM＋フル曲12曲つなげ再生＋オフ） ----------
+// ---------- BGM選択（合成BGM＋フル曲12曲・ループ／つなげ再生＋オフ） ----------
 // 候補曲はフル曲（途中で切らない）を圧縮したMP3をbase64テキスト化して bgm/<id>.js に分け、
-// 選んだ曲から始めて12曲全部を順番につなげて再生し、最後まで行ったら最初に戻る。
+// 既定は選んだ曲の1曲ループ（Audio要素のloop）。ループOFFでは12曲全部を順番につなげて再生し、最後まで行ったら最初に戻る。
 // 相対パスで読み込む（埋め込むとHTMLが約4.8MBになりプレビューできないため）。index.htmlとbgm/を
 // 同じ場所に置くこと。ファイルが読めない環境では合成BGMへ自動で切り替わる。
 // クレジットは選択中の曲をタイトル画面に表示する（ANDROMEDAはクレジット＋リンク必須）。
@@ -1417,6 +1438,8 @@ function preloadNextBgm(id){
   loadBgmData(info,()=>{},()=>bgmPreloaded.delete(next));
 }
 function advanceBgmPlaylist(){
+  // ループONではAudio要素が頭に戻すので次曲へ進まない（念のため二重に止める）。
+  if(settings.bgmLoop)return;
   // 曲が終わったら次の曲へ。最後まで行ったら最初に戻る。
   if(settings.bgmTrack==='synth'||settings.bgmTrack==='off'||bgmFileMissing)return;
   bgmCurrentTrack=bgmNextTrackId(bgmCurrentTrack||settings.bgmTrack);
@@ -1437,7 +1460,7 @@ function syncBgmStatus(){
     ?!!(bgmAudio&&!bgmAudio.paused)
     :!!(bgmTimer&&audioCtx&&audioCtx.state==='running');
   const cur=bgmTrackInfo(bgmCurrentTrack||settings.bgmTrack);
-  const txt=playing?('BGM：再生中'+(cur?'（'+cur.label+'）':'')):'BGM：画面をタップすると再生';
+  const txt=playing?('BGM：再生中'+(settings.bgmLoop?'・ループ':'')+(cur?'（'+cur.label+'）':'')):'BGM：画面をタップすると再生';
   if(el.textContent!==txt)el.textContent=txt;
 }
 function syncBgmSelect(){
@@ -1459,6 +1482,7 @@ function syncBgmSelect(){
       (settings.bgmTrack==='synth'?'♪ 合成BGM（WebAudio合成のオリジナル）':''))+
       (bgmFileMissing?' ※BGMファイルが見つからないため合成BGMで再生中（bgm/フォルダをindex.htmlと同じ場所に置いてください）':'');
   }
+  if(typeof applyBgmLoopSetting==='function')applyBgmLoopSetting();
   syncBgmStatus();
 }
 function stopMp3Bgm(){ if(bgmAudio){ try{bgmAudio.pause();}catch(e){} } }
@@ -1478,7 +1502,7 @@ function updateMp3Bgm(){
   if(!bgmCurrentTrack)bgmCurrentTrack=settings.bgmTrack;
   const info=bgmTrackInfo(bgmCurrentTrack);
   if(!info)return false;
-  if(!bgmAudio){ bgmAudio=new Audio(); bgmAudio.loop=false; bgmAudio.preload='auto';
+  if(!bgmAudio){ bgmAudio=new Audio(); bgmAudio.loop=!!settings.bgmLoop; bgmAudio.preload='auto';
     bgmAudio.addEventListener('error',()=>mp3BgmFailed(bgmAudioTrack));
     bgmAudio.addEventListener('ended',advanceBgmPlaylist); }
   if(bgmAudioTrack!==info.id){
@@ -1496,8 +1520,9 @@ function updateMp3Bgm(){
       return true; // 読み込み完了後に再生する
     }
   }
+  bgmAudio.loop=!!settings.bgmLoop;
   bgmAudio.volume=(typeof roundState!=='undefined'&&roundState!=='title')?0.38:0.16;
-  if(roundState==='title'||roundState==='over')preloadNextBgm(info.id); // 対戦中に次曲のbase64読み込みを走らせない
+  if(!settings.bgmLoop&&(roundState==='title'||roundState==='over'))preloadNextBgm(info.id); // ループ中は次曲不要。対戦中も読み込まない
   syncBgmStatus();
   if(bgmAudio.paused){
     const trackId=info.id;
@@ -4243,6 +4268,9 @@ document.getElementById('attackModeToggle').addEventListener('pointerdown',e=>{
 document.getElementById('bgmSelect').addEventListener('change',e=>{
   setBgmTrack(e.target.value);
 });
+document.getElementById('bgmLoopToggle').addEventListener('pointerdown',e=>{
+  e.preventDefault();toggleBgmLoop();
+});
 document.getElementById('mapSelect').addEventListener('change',e=>{
   setMap(e.target.value);playSfx('ui');
 });
@@ -4271,6 +4299,7 @@ applyLayout(settings.layout);
 applyJumpButtonSetting();
 syncMapSelect();
 syncBgmSelect();
+applyBgmLoopSetting();
 applySoundSetting();
 applyAttackModeSetting();
 updateLearnInfo();
