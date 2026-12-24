@@ -136,7 +136,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-cover-map</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-bullet-smooth</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -275,7 +275,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-cover-map';
+const BUILD_VERSION='v2026.12.25-bullet-smooth';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2673,12 +2673,26 @@ function onlineApplySnapshot(snap){
   for(const bs of snap.bullets||[]){
     seen.add(bs.id);
     let b=bullets.find(v=>v.id===bs.id);
+    // 片道遅延の推定は強く平滑化する。RTT推定の揺れをそのまま目標位置に
+    // 反映すると、弾が進行方向へ前後に揺れて「ぶれる」。
+    const bAgeRaw=Math.min(0.12,onlineEffRtt()/2000);
+    online.bulletAge=(online.bulletAge===undefined)?bAgeRaw
+      :online.bulletAge+(bAgeRaw-online.bulletAge)*0.04;
+    const bAge=online.bulletAge;
     if(!b){
-      b={id:bs.id,x:bs.x,y:bs.y,px:bs.x,py:bs.y,life:2.6,threat:false,
+      b={id:bs.id,x:bs.x+bs.vx*bAge,y:bs.y+bs.vy*bAge,px:bs.x,py:bs.y,life:2.6,threat:false,
         evadeCounted:false,grazed:false,harmlessTo:null};
+      // 予測で出した自弾を引き継ぐ時は、予測位置から続ける
+      // （ホストの弾位置へ跳ぶと自弾が一瞬戻って見える）。
+      if(bs.owner===1){
+        const pred=bullets.find(v=>v.id<0&&Math.hypot(v.x-b.x,v.y-b.y)<110);
+        if(pred){ b.x=pred.x;b.y=pred.y; }
+      }
       if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0});
+    }else if(Math.hypot(bs.vx-b.vx,bs.vy-b.vy)>160){
+      // カウンターで向き・速さが変わった弾は、補正で追わず即座に合わせる
+      b.x=bs.x+bs.vx*bAge;b.y=bs.y+bs.vy*bAge;
     }
-    const bAge=Math.min(0.12,onlineEffRtt()/2000);
     b.tx=bs.x+bs.vx*bAge;b.ty=bs.y+bs.vy*bAge;b.vx=bs.vx;b.vy=bs.vy;b.tAt=performance.now();
     b.owner=bs.owner===0?p1:p2;b.speed=bs.speed;b.age=bs.age;b.countered=bs.countered;
     next.push(b);
@@ -3352,11 +3366,26 @@ function onlineGuestInterpolate(dt){
       const gx=b.tx+b.vx*ahead, gy=b.ty+b.vy*ahead;
       const dx=gx-b.x,dy=gy-b.y,err=Math.hypot(dx,dy);
       if(err>0.5){
-        const k=(1-Math.exp(-dt*20))*(err/(err+6));
-        let cx=dx*k,cy=dy*k;
-        const cap=420*dt,cm=Math.hypot(cx,cy);
-        if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
-        b.x+=cx;b.y+=cy;
+        // 誤差を進行方向（along）と横方向（cross）に分ける。
+        // along誤差の主因は到着時刻の揺れで、強く直すと弾速が脈打って
+        // 「ぶれる」。alongはゆっくり（最大36px/s）だけ寄せ、軌道の
+        // ずれであるcrossは速く直す。大きなずれだけ即座に合わせる。
+        const sp=Math.hypot(b.vx,b.vy)||1,ux=b.vx/sp,uy=b.vy/sp;
+        const along=dx*ux+dy*uy;
+        const crossX=dx-along*ux,crossY=dy-along*uy;
+        const crossErr=Math.hypot(crossX,crossY);
+        if(crossErr>0.5){
+          const k=(1-Math.exp(-dt*20))*(crossErr/(crossErr+6));
+          let cx=crossX*k,cy=crossY*k;
+          const cap=420*dt,cm=Math.hypot(cx,cy);
+          if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
+          b.x+=cx;b.y+=cy;
+        }
+        if(Math.abs(along)>70){ b.x+=along*ux;b.y+=along*uy; }
+        else if(Math.abs(along)>3){
+          const step=Math.max(-36*dt,Math.min(36*dt,along*dt*1.2));
+          b.x+=step*ux;b.y+=step*uy;
+        }
       }
     }
     b.age+=dt;
