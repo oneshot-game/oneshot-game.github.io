@@ -129,7 +129,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-lagfix2</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-smooth</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -244,7 +244,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-lagfix2';
+const BUILD_VERSION='v2026.12.25-smooth';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2219,6 +2219,7 @@ const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
   lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
   pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,peerLegacy:false,rttMin:9999,
+  jitter:0,prevRttSample:0,lastSnapAt:0,snapGapCount:0,snapBurstCount:0,snapCount:0,hostOppOff:{x:0,y:0},
   joinTimer:0,iceTimer:0,joinAttempt:0,reconnects:0,manualRole:null,manualConnected:false};
 function onlineEl(id){ return document.getElementById(id); }
 function onlineSetStatus(msg,code){
@@ -2238,6 +2239,10 @@ function onlineMakeCode(){
 }
 function onlineNoteRtt(r){
   if(!(r>0&&r<2000))return;
+  // ジッタ: RTTサンプルの揺れ幅。TCPリレーではロスが再送で隠れる代わりに
+  // 到着が固まる（頭詰まり）ので、ping平均だけでは見えない引っかかりを出す。
+  if(online.prevRttSample>0)online.jitter=online.jitter*0.85+Math.abs(r-online.prevRttSample)*0.15;
+  online.prevRttSample=r;
   online.rtt=online.rtt*0.8+r*0.2;
   online.rttMin=Math.min(online.rttMin*1.002+0.02,r);
 }
@@ -2300,6 +2305,7 @@ function startOnlineMatch(role){
   online.lastRemoteAt=performance.now();online.lastSentAt=0;online.seq=0;online.inputSeq=0;online.lastSnapSeq=0;online.lastInputSeq=0;online.rtt=60;online.ackT=0;online.localInput=null;
   online.pendingEdges=null;online.prevLocalInput=null;online.ratingApplied=false;online.counterSeq=0;online.lastCounterSeq=0;online.lastPingAt=0;online.sentCount=0;online.recvCount=0;
   online.targets=null;online.prevScores=[0,0];online.prevBulletIds=new Set();
+  online.jitter=0;online.prevRttSample=0;online.lastSnapAt=0;online.snapGapCount=0;online.snapBurstCount=0;online.snapCount=0;online.hostOppOff={x:0,y:0};online.rttMin=9999;
   p1.isCPU=false;p2.isCPU=false;
   p1.params=Object.assign({},DEFAULT_GENOME);p2.params=Object.assign({},DEFAULT_GENOME);
   p1.name=(role==='host')?'あなた':'相手';
@@ -2372,16 +2378,23 @@ function onlineApplyFighter(f,st,isSelf){
   // 空中は重力で落ちる分も足す（直線外挿だとジャンプ頂点で上にずれ続ける）
   const ty=st.y+st.vy*age+(st.ground?0:0.5*1650*age*age);
   f.score=st.score;
-  if(isSelf&&f.alive&&st.alive&&online.targets){
-    // 自キャラはローカル予測が主。ホスト状態は誤差補正だけに使う。
-    const dx=tx-f.x,dy=ty-f.y,err=Math.hypot(dx,dy);
-    if(err>200){ f.x=tx;f.y=ty;f.vx=st.vx;f.vy=st.vy;f.ground=st.ground;f.dashStock=st.dashStock; }
-    else if(err>10){ f.x+=dx*0.10;f.y+=dy*0.10; } // 60回/秒で22%寄せは引き戻し感が強いので弱める
-    if(f.dashT<=0&&f.strafeT<=0){ f.vx+=(st.vx-f.vx)*0.10;f.vy+=(st.vy-f.vy)*0.10; }
-    f.dashStock=Math.min(f.dashStock,st.dashStock);
-    f.counterCd=Math.max(f.counterCd,st.counterCd);
-    f.counterT=Math.max(f.counterT,st.counterT);
-    return {x:tx,y:ty,vx:st.vx,vy:st.vy,at:performance.now()};
+  if(isSelf&&online.targets){
+    // 自キャラはローカル予測が主（オフラインと同じ物理を即時反映）。
+    // ここ（メッセージ受信時）では位置も速度も一切触らない。理由:
+    //  1) 速度を遅れたホスト速度へ寄せると加速・ジャンプ・切り返しの
+    //     たびに予測と引っ張り合い、速度が脈打って「飛んで」見える。
+    //  2) TCPリレーは到着が固まる（頭詰まり）ため、受信ごとに補正すると
+    //     1フレームに複数回ぶんの補正が重なってワープする。
+    // 誤差補正は描画フレーム側で1回だけ、上限付きで滑らかに行う
+    // （onlineGuestCorrect）。ダッシュ残数・カウンターCDも予測側を信じる
+    // （ホストの遅れた値で上書きすると入力が遅れて感じる）。
+    if(!st.alive){ f.alive=false; }
+    else if(!f.alive){ f.alive=true;f.x=tx;f.y=ty;f.vx=st.vx;f.vy=st.vy;f.ground=st.ground; }
+    else{
+      const err=Math.hypot(tx-f.x,ty-f.y);
+      if(err>220){ f.x=tx;f.y=ty;f.vx=st.vx;f.vy=st.vy;f.ground=st.ground; } // 復帰等の大きなずれだけ即時
+    }
+    return {x:tx,y:ty,vx:st.vx,vy:st.vy,ground:st.ground,at:performance.now()};
   }
   const dx=tx-f.x,dy=ty-f.y;
   if(Math.hypot(dx,dy)>220||!online.targets||!st.alive){ f.x=tx;f.y=ty; }
@@ -2389,14 +2402,21 @@ function onlineApplyFighter(f,st,isSelf){
   f.vx=st.vx;f.vy=st.vy;f.face=st.face;f.alive=st.alive;f.ground=st.ground;
   f.crouch=st.crouch;f.slideT=st.slideT;f.dashT=st.dashT;f.strafeT=st.strafeT;
   f.fastFall=st.fastFall;f.wallSliding=st.wallSliding;f.dashStock=st.dashStock;
-  f.counterCd=st.counterCd;f.counterT=st.counterT;f.anim=st.anim;
-  return {x:tx,y:ty,vx:st.vx,vy:st.vy,at:performance.now()};
+  f.counterCd=st.counterCd;f.counterT=st.counterT; // animはローカルで進める（受信ごとの巻き戻し防止）
+  return {x:tx,y:ty,vx:st.vx,vy:st.vy,ground:st.ground,at:performance.now()};
 }
 function onlineApplySnapshot(snap){
   if(online.role!=='guest')return;
   if(snap.seq&&snap.seq<=online.lastSnapSeq)return; // 順序保証なしチャネル: 古い状態は捨てる
   if(snap.seq)online.lastSnapSeq=snap.seq;
   online.lastRemoteAt=performance.now();
+  // 到着間隔の記録: 固まって届く（burst）と間が空く（gap）が頭詰まりの証拠。
+  if(online.lastSnapAt>0){
+    const iv=online.lastRemoteAt-online.lastSnapAt;
+    if(iv<4)online.snapBurstCount++;
+    if(iv>40)online.snapGapCount++;
+  }
+  online.lastSnapAt=online.lastRemoteAt;online.snapCount++;
   if(snap.ackT)onlineNoteRtt(performance.now()-snap.ackT);
   if(snap.mapId&&snap.mapId!==currentMap.id)applyMap(snap.mapId);
   const prevState=roundState;
@@ -2994,16 +3014,25 @@ function onlineTick(now,force){
 }
 function onlineGuestInterpolate(dt){
   if(online.role!=='guest'||!online.targets)return;
-  // 相手キャラ: 速度で進めながら最新目標へ寄せる（外挿＋補間）
+  // 相手キャラ: まず自分の速度で進め（外挿）、最新目標への誤差だけを
+  // 上限付きで滑らかに寄せる。目標へ直接強く寄せると、スナップショットが
+  // 固まって届いたフレームで相手がワープして見える。
   const t=online.targets.p1;
   if(t&&p1.alive){
-    const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
-    const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead;
-    const k=1-Math.exp(-dt*60);
     p1.prevX=p1.x;p1.prevY=p1.y;
-    p1.x+=(gx-p1.x)*k;p1.y+=(gy-p1.y)*k;
-    if(Math.abs(gx-p1.x)<0.4)p1.x=gx;
-    if(Math.abs(gy-p1.y)<0.4)p1.y=gy;
+    p1.x+=p1.vx*dt;
+    if(!p1.ground)p1.vy=Math.min(980,p1.vy+GRAV*dt);
+    p1.y+=p1.vy*dt;
+    const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
+    const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead+(t.ground?0:0.5*GRAV*ahead*ahead);
+    const dx=gx-p1.x,dy=gy-p1.y,err=Math.hypot(dx,dy);
+    if(err>0.5){
+      const k=(1-Math.exp(-dt*12))*(err/(err+8));
+      let cx=dx*k,cy=dy*k;
+      const cap=(err>70?520:240)*dt,cm=Math.hypot(cx,cy);
+      if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
+      p1.x+=cx;p1.y+=cy;
+    }
     p1.anim+=dt*(Math.abs(p1.vx)>30?1.6:0.6);
   }
   for(const b of bullets){
@@ -3012,11 +3041,35 @@ function onlineGuestInterpolate(dt){
     if(b.tx!==undefined&&b.id>=0){
       const ahead=Math.min(0.1,(performance.now()-(b.tAt||performance.now()))/1000);
       const gx=b.tx+b.vx*ahead, gy=b.ty+b.vy*ahead;
-      const k=1-Math.exp(-dt*60);
-      b.x+=(gx-b.x)*k;b.y+=(gy-b.y)*k;
+      const dx=gx-b.x,dy=gy-b.y,err=Math.hypot(dx,dy);
+      if(err>0.5){
+        const k=(1-Math.exp(-dt*20))*(err/(err+6));
+        let cx=dx*k,cy=dy*k;
+        const cap=420*dt,cm=Math.hypot(cx,cy);
+        if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
+        b.x+=cx;b.y+=cy;
+      }
     }
     b.age+=dt;
   }
+}
+// ゲスト自キャラの誤差補正。受信時ではなく描画フレームで1回だけ、
+// 補正速度に上限を付けて滑らかに寄せる。小さい誤差（6px未満）は
+// 触らないので、通常時はオフラインとほぼ同じ動きになる。
+function onlineGuestCorrect(dt){
+  if(online.role!=='guest'||!online.targets||!p2.alive)return;
+  const t=online.targets.p2;
+  if(!t)return;
+  const ahead=Math.min(0.1,(performance.now()-t.at)/1000);
+  const gx=t.x+t.vx*ahead, gy=t.y+t.vy*ahead+(t.ground?0:0.5*GRAV*ahead*ahead);
+  const dx=gx-p2.x,dy=gy-p2.y,err=Math.hypot(dx,dy);
+  if(err<6)return;
+  if(err>220){ p2.x=gx;p2.y=gy;return; }
+  const k=(1-Math.exp(-dt*6))*(err/(err+16));
+  let cx=dx*k,cy=dy*k;
+  const cap=(err>70?460:120)*dt,cm=Math.hypot(cx,cy);
+  if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
+  p2.x+=cx;p2.y+=cy;
 }
 // ゲスト自キャラ予測: 入力を即時反映して物理を回す。判定・得点はホストが確定し、
 // スナップショット到着時に誤差だけ補正する（onlineApplyFighterのisSelf側）。
@@ -4391,7 +4444,7 @@ function drawHUD(){
   if(mode==='online'){
     const stale=performance.now()-online.lastRemoteAt>2500;
     ctx.fillText('オンライン対戦　'+(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）')+
-      (stale?'　相手の通信待ち…':'　ping '+Math.round(online.rtt)+'ms'),W/2,66);
+      (stale?'　相手の通信待ち…':'　ping '+Math.round(online.rtt)+'ms ±'+Math.round(online.jitter||0)),W/2,66);
   }else if(mode==='spectate'){
     ctx.fillText('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION,W/2,66);
   }else if(cpuDifficulty==='strongest'){
@@ -4474,7 +4527,11 @@ function draw(){
     let ox=p2.vx*ahead, oy=p2.vy*ahead+(p2.ground?0:0.5*1650*ahead*ahead);
     const om=Math.hypot(ox,oy);
     if(om>42){ ox*=42/om;oy*=42/om; }
-    ctx.save();ctx.translate(ox,oy);drawFighter(p2);ctx.restore();
+    // ずらし量を滑らかに追従させる（ダッシュ開始で速度が跳ねると
+    // ずらし量も跳ねて相手がワープして見えるため）
+    const off=online.hostOppOff||(online.hostOppOff={x:0,y:0});
+    off.x+=(ox-off.x)*0.25;off.y+=(oy-off.y)*0.25;
+    ctx.save();ctx.translate(off.x,off.y);drawFighter(p2);ctx.restore();
   }else drawFighter(p2);
   // PCマウスエイム表示: 自キャラからマウス方向へ点線＋照準
   if(mouseAim.seen&&mode!=='spectate'&&
@@ -5008,7 +5065,8 @@ window.OneHitArena={
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
   startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,
   onlineState:()=>({mode,role:online.role,connected:online.connected,
-    connecting:online.connecting,code:online.code,rtt:Math.round(online.rtt),
+    connecting:online.connecting,code:online.code,rtt:Math.round(online.rtt),jitter:Math.round(online.jitter||0),
+    snapCount:online.snapCount||0,snapBurst:online.snapBurstCount||0,snapGap:online.snapGapCount||0,
     sent:online.sentCount,recv:online.recvCount,
     status:(document.getElementById('onlineStatus')||{}).textContent||''}),
   onlineDebug:()=>online,
@@ -5132,7 +5190,7 @@ function simStep(rawDt,now){
   shake=Math.max(0,shake-46*dt);
 
   if(roundState==='count'&&mode==='online'&&online.role==='guest'){
-    onlineGuestInterpolate(dt);
+    onlineGuestInterpolate(dt);onlineGuestCorrect(dt);
   }else if(roundState==='count'){
     p1.shootCd=Math.max(0,p1.shootCd-dt);
     p2.shootCd=Math.max(0,p2.shootCd-dt);
@@ -5170,6 +5228,7 @@ function simStep(rawDt,now){
       // ゲスト: 自キャラは予測で即時反映、相手と弾は外挿補間
       onlineGuestPredict(dt);
       onlineGuestInterpolate(dt);
+      onlineGuestCorrect(dt);
     }else if(mode==='online'){
       const pin=playerInput();
       updateFighter(p1,p2,pin,dt);
@@ -5183,7 +5242,7 @@ function simStep(rawDt,now){
       if(roundState==='fight')updateBullets(dt);
     }
   }else if(roundState==='roundEnd'&&mode==='online'&&online.role==='guest'){
-    onlineGuestInterpolate(dt); // 次ラウンドはホストのスナップショットで始まる
+    onlineGuestInterpolate(dt);onlineGuestCorrect(dt); // 次ラウンドはホストのスナップショットで始まる
   }else if(roundState==='roundEnd'){
     roundTimer-=dt;
     // survivors keep moving a little
