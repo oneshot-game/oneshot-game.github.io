@@ -1,6 +1,6 @@
 {
-  "name": "ワンパンアリーナ",
-  "short_name": "ワンパン",
+  "name": "ONE SHOT",
+  "short_name": "ONE SHOT",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

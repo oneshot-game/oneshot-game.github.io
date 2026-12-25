@@ -7,12 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ワンパンアリーナ">
+<meta name="apple-mobile-web-app-title" content="ONE SHOT">
 <meta name="theme-color" content="#0b1026">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<title>ワンパンアリーナ - 1v1 シューティング</title>
+<title>ONE SHOT - 1v1 シューティング</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { width:100%; height:100%; height:100dvh; overflow:hidden; background:#0b1026; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
@@ -61,7 +61,7 @@
   #game.layoutEditing .touch.layoutHidden { opacity:.32; filter:grayscale(1); outline-color:rgba(255,90,90,.95); outline-style:dotted; }
   #game.layoutEditing .touch.layoutHidden.selected { outline-color:#8df5ff; outline-style:solid; }
   #overlay { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; background:rgba(5,8,25,.72); border-radius:10px; color:#fff; text-align:center; padding:10px 16px; }
-  #overlay h1 { font-size:min(6vw,34px); font-size:clamp(18px,3.6cqw,34px); letter-spacing:.06em; margin-bottom:2px; text-shadow:0 3px 0 #243b8f,0 6px 18px rgba(0,0,0,.6); }
+  #overlay h1 { font-size:min(6vw,38px); font-size:clamp(20px,4cqw,38px); letter-spacing:.14em; margin-bottom:2px; text-shadow:0 3px 0 #243b8f,0 6px 18px rgba(0,0,0,.6); }
   #overlay p { font-size:min(3vw,13px); font-size:clamp(9px,1.55cqw,13px); line-height:1.38; color:#cfdcff; }
   #startBtn { margin-top:6px; padding:8px 32px; font-size:16px; font-weight:bold; color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 0 #b96a1e,0 10px 24px rgba(0,0,0,.5); }
   #startBtn:active { transform:translateY(4px); box-shadow:0 2px 0 #b96a1e; }
@@ -162,8 +162,8 @@
     <div id="btnDash" class="touch btn">ダッシュ</div>
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
-      <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-kill-motion</div>
+      <h1>ONE SHOT</h1>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-oneshot-randomcpu</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -349,7 +349,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-fantasy-sfx';
+const BUILD_VERSION='v2026.12.25-oneshot-randomcpu';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -920,6 +920,20 @@ function loadLearn(){
 }
 let learn=loadLearn();
 let learnSaveT=0;
+let lastMatchCountAt=0;
+function countMatch(){
+  const now=performance.now();
+  if(now-lastMatchCountAt<1200)return; // 接続経路の二重開始ガード
+  lastMatchCountAt=now;
+  learn.matches++;saveLearn();
+  if(typeof updateLearnInfo==='function')updateLearnInfo();
+}
+function countRound(localWon){
+  learn.rounds++;
+  if(localWon)learn.wins++;else learn.losses++;
+  saveLearn();
+  if(typeof updateLearnInfo==='function')updateLearnInfo();
+}
 function saveLearn(){ storageSet(LEARN_KEY,learn); }
 
 // CPUパラメータ（ゲノム）。自己対戦で進化する対象。
@@ -1292,9 +1306,24 @@ function applySkinIdxArr(f,a){
 // 試合開始時のスキン割り当て。自キャラだけ保存済みスキン、相手・CPUは
 // スタンダードから始めて、オンラインでは相手の申告（hello/ready/スナップ
 // ショット）で上書きする。旧版相手は申告がないのでスタンダードのまま。
-function applyMatchSkins(localFighter){
+function randomSkinPayload(){
+  const out={};
+  for(const cat of Object.keys(SKIN_CATS)){
+    const list=SKIN_CATS[cat];
+    out[cat]=list[Math.floor(Math.random()*list.length)].id;
+  }
+  return out;
+}
+function applyMatchSkins(localFighter,randomCpu){
   applySkinsToFighter(p1,null);applySkinsToFighter(p2,null);
   if(localFighter)applySkinsToFighter(localFighter,localSkinPayload());
+  // CPU相手は全カテゴリ（キャラ・武器・弾道・オーラ・軌跡・足元・キル）
+  // ランダム。試合ごとに変わり、SSR武器なら専用銃声も鳴る。
+  // オンライン相手は申告スキンを使うのでランダムにしない。
+  if(randomCpu){
+    for(const f of [p1,p2])
+      if(f!==localFighter)applySkinsToFighter(f,randomSkinPayload());
+  }
 }
 function addCoins(n){
   if(!n)return;
@@ -2548,14 +2577,14 @@ function resetPositions(){
   bullets=[];particles=[];killFx=[];fightAge=0;touch.shootQueued=false;touch.counterQueued=false;
 }
 function startMatch(){
-  applyMatchSkins(p1);
+  applyMatchSkins(p1,true);
   mode='player';gameEl.classList.remove('spectating');
   p1.isCPU=false;p1.name='あなた';p1.params=Object.assign({},DEFAULT_GENOME);
   p2.isCPU=true;p2.name='CPU';
   p2.params=(cpuDifficulty==='strongest')
     ?Object.assign({},champion.genome)
     :Object.assign({},DEFAULT_GENOME);
-  learn.matches++;saveLearn();
+  countMatch();
   p1.score=0;p2.score=0;winner=null;resetPositions();
   roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
@@ -2566,7 +2595,7 @@ function startMatch(){
   updateBgm();
 }
 function startSpectate(){
-  applyMatchSkins(null);
+  applyMatchSkins(null,true);
   mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p1.name='CPU-A';p1.params=Object.assign({},champion.genome);
   p2.isCPU=true;p2.name='CPU-B';p2.params=Object.assign({},champion.genome);
@@ -2664,7 +2693,7 @@ function respawnPracticeFighter(f){
     counterBufT:0,shootCd:f===p1?0:999,practiceInvulnT:0.8});
 }
 function startPractice(){
-  applyMatchSkins(p1);
+  applyMatchSkins(p1,true);
   mode='practice';gameEl.classList.remove('spectating');
   p1.isCPU=false;p1.name='あなた';p1.params=Object.assign({},DEFAULT_GENOME);
   p2.isCPU=false;p2.name='的';p2.params=Object.assign({},DEFAULT_GENOME);
@@ -2909,6 +2938,7 @@ function startOnlineMatch(role){
   p1.params=Object.assign({},DEFAULT_GENOME);p2.params=Object.assign({},DEFAULT_GENOME);
   p1.name=(role==='host')?'あなた':'相手';
   p2.name=(role==='host')?'相手':'あなた';
+  countMatch(); // オンライン対戦（再戦含む）も対戦数に入れる
   p1.score=0;p2.score=0;winner=null;resetPositions();
   roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
@@ -3220,6 +3250,8 @@ function onlineApplySnapshot(snap){
   // 得点が動いたら被弾音と破片で知らせる（ホストの判定結果の表示）
   const scores=[p1.score,p2.score];
   if(scores[1]>online.prevScores[1])addCoins(10); // ゲストのラウンド勝利
+  if(scores[0]!==online.prevScores[0]||scores[1]!==online.prevScores[1])
+    countRound(scores[1]>online.prevScores[1]);
   if(scores[0]!==online.prevScores[0]||scores[1]!==online.prevScores[1]){
     const victim=scores[0]>online.prevScores[0]?p2:p1;
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,42,420);
@@ -4195,6 +4227,7 @@ function onlineGuestPredict(dt){
   if(online.role!=='guest')return;
   const inp=playerInput();
   if(touch.counterQueued){ touch.counterQueued=false;inp.counter=true; } // 短いタップも入力ストリームへ1フレーム届ける
+  observePlayer(inp,dt,p2,p1); // ゲスト側でも癖学習が進む
   online.localInput=inp;
   // ボタンの押し始め（エッジ）は送信までラッチし、すぐ送る。
   // 送信待ち最大14ms＋取りこぼしをなくす。
@@ -4518,11 +4551,13 @@ function kill(victim,scorer,cause){
     else if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit'); // キル音はspawnKillFx側
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
     if(mode==='player'){
-      learn.rounds++;
-      if(scorer===p1){ learn.wins++;addCoins(10); }else learn.losses++;
-      saveLearn();updateLearnInfo();
+      countRound(scorer===p1);
+      if(scorer===p1)addCoins(10);
     }
-    if(mode==='online'&&online.role==='host'&&scorer===p1)addCoins(10);
+    if(mode==='online'&&online.role==='host'){
+      countRound(scorer===p1);
+      if(scorer===p1)addCoins(10);
+    }
   }
   roundState='roundEnd'; roundTimer=1.5;
   if(mode==='online'&&online.role==='host'&&!simMode)onlineTick(performance.now(),true);
@@ -4530,14 +4565,16 @@ function kill(victim,scorer,cause){
 
 // ---------- player habit observation ----------
 let obsPrev={},obsSampleT=0;
-function observePlayer(inp,dt){
-  if(simMode||mode!=='player'||roundState!=='fight'||!p1.alive)return;
+function observePlayer(inp,dt,me,foe){
+  me=me||p1;foe=foe||p2;
+  if(simMode||roundState!=='fight'||!me.alive)return;
+  if(mode!=='player'&&mode!=='practice'&&mode!=='online')return;
   learn.fightTime+=dt;
-  if(p1.ground)learn.groundTime+=dt;else learn.airTime+=dt;
+  if(me.ground)learn.groundTime+=dt;else learn.airTime+=dt;
   obsSampleT-=dt;
   if(obsSampleT<=0){
     obsSampleT=0.25;learn.samples++;
-    const cy=p1.y+p1.h/2,cx=p1.x+p1.w/2;
+    const cy=me.y+me.h/2,cx=me.x+me.w/2;
     const band=cy>430?0:(cy>340?1:(cy>240?2:3));
     learn.bands[band]++;
     learn.sides[cx<WORLD_W/3?0:(cx<WORLD_W*2/3?1:2)]++;
@@ -4546,18 +4583,19 @@ function observePlayer(inp,dt){
   const dashEdge=inp.dash&&!obsPrev.dash;
   const counterEdge=inp.counter&&!obsPrev.counter;
   if(jumpEdge){
-    if(p1.ground||p1.coyote>0)learn.actions.jump++;
+    if(me.ground||me.coyote>0)learn.actions.jump++;
     else learn.actions.doubleJump++;
   }
   if(dashEdge){
-    if(p1.ground&&inp.y>0.4)learn.actions.slide++;
+    if(me.ground&&inp.y>0.4)learn.actions.slide++;
     else learn.actions.dash++;
   }
   if(counterEdge)learn.actions.counter++;
+  if(mode!=='player'&&inp.shoot&&!obsPrev.shoot)learn.actions.shoot++; // CPU戦はupdateFighter側で数える
   // 弾の避け方: CPU弾が近づいたら脅威として記録し、最初の回避行動を数える
   for(const b of bullets){
-    if(b.owner!==p2||b.evadeCounted)continue;
-    const dx=(p1.x+p1.w/2)-b.x, dy=(p1.y+p1.h/2)-b.y;
+    if(b.owner!==foe||b.evadeCounted)continue;
+    const dx=(me.x+me.w/2)-b.x, dy=(me.y+me.h/2)-b.y;
     if(!b.threat&&Math.sign(b.vx)===Math.sign(dx)&&Math.abs(dx)<290&&Math.abs(dy)<85)b.threat=true;
     if(b.threat){
       let kind=null;
@@ -4567,7 +4605,7 @@ function observePlayer(inp,dt){
       if(kind){ learn.evade[kind]++;learn.evade.total++;b.evadeCounted=true; }
     }
   }
-  obsPrev={jump:inp.jump,dash:inp.dash,counter:inp.counter};
+  obsPrev={jump:inp.jump,dash:inp.dash,counter:inp.counter,shoot:inp.shoot};
   learnSaveT-=dt;
   if(learnSaveT<=0){ learnSaveT=2;saveLearn(); }
 }
@@ -7118,7 +7156,7 @@ function drawHUD(){
   }else if(cpuDifficulty==='strongest'){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
   }else if(cpuDifficulty==='learn'){
-    ctx.fillText('CPU学習 Lv'+learnLevel()+'　対戦'+learn.matches+'回・'+learn.rounds+'ラウンド',W/2,66);
+    ctx.fillText('CPU学習 Lv'+learnLevel()+'　対戦'+learn.matches+'回・'+learn.rounds+'ラウンド・学習'+learn.samples+'回',W/2,66);
   }
   if(frameError){
     ctx.font='11px monospace';ctx.fillStyle='#ff8080';ctx.textAlign='left';
@@ -7486,7 +7524,7 @@ function stopTraining(){
 function updateLearnInfo(){
   const el=document.getElementById('learnInfo');
   if(!el)return;
-  let text='癖学習 Lv'+learnLevel()+'（対戦'+learn.matches+'回・'+learn.rounds+'ラウンド）';
+  let text='癖学習 Lv'+learnLevel()+'（対戦'+learn.matches+'回・'+learn.rounds+'ラウンド・学習'+learn.samples+'回）';
   text+='　最強CPU 第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合';
   if(champion.generation>0)text+='（メタ：'+metaLabel(champion.genome)+'）';
   if(champion.staleSpec)text+='　旧仕様の学習を現仕様に合わせて調整済み（再学習推奨）';
@@ -7758,6 +7796,7 @@ applyVolumeSetting();
 applyStickSensitivitySetting();
 applyPracticeDelaySetting();
 applyMatchSkins(p1);
+{ const bv=document.getElementById('buildVersion');if(bv)bv.textContent=BUILD_VERSION; }
 updateLearnInfo();
 
 // ---------- スキンロッカー／ショップ画面 ----------
@@ -8161,6 +8200,7 @@ function simStep(rawDt,now){
       }
     }else if(mode==='practice'){
       const pin=practiceInput(rawDt);
+      observePlayer(pin,dt,p1,p2); // 訓練場でも癖学習が進む
       updateFighter(p1,p2,pin,dt);
       // 的は動かない（重力と着地だけ）。撃つのは練習装置だけ
       updateFighter(p2,p1,{x:0,y:0,jump:false,dash:false,shoot:false,counter:false},dt);
@@ -8179,6 +8219,7 @@ function simStep(rawDt,now){
       onlineGuestCorrect(dt);
     }else if(mode==='online'){
       const pin=playerInput();
+      observePlayer(pin,dt,p1,p2); // オンラインでも癖学習が進む
       updateFighter(p1,p2,pin,dt);
       if(roundState==='fight')onlineHostStepGuest(dt);
       if(roundState==='fight')updateBullets(dt);
