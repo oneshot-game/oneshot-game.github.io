@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-divine-fix';
+const BUILD_VERSION='v2026.12.26-title-center';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -406,8 +406,6 @@ function syncFullscreenBtn(){
   const fs=isFullscreen()||isStandalone();
   fullscreenBtn.classList.toggle('hidden',fs);
   fullscreenBtn.textContent='全画面';
-  const sb=document.getElementById('stopBtn');
-  if(sb)sb.style.top=fs?'10px':'52px';
   const pb=document.getElementById('practiceTurretBtn');
   if(pb)pb.style.top=fs?'52px':'94px';
   const db=document.getElementById('practiceDelayBtn');
