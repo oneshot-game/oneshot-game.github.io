@@ -163,7 +163,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-aura</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-motion-trail</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -289,6 +289,7 @@
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
         <button class="smallBtn lockerTab" data-cat="aura">オーラ</button>
+        <button class="smallBtn lockerTab" data-cat="motion">軌跡</button>
       </div>
       <div id="lockerMain">
         <div id="lockerPreviewBox">
@@ -346,7 +347,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-aura';
+const BUILD_VERSION='v2026.12.25-motion-trail';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1110,7 +1111,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1188,7 +1189,18 @@ const AURA_SKINS=[
  {id:'void',label:'深淵オーラ',price:700},
  {id:'divine',label:'神々しいオーラ',price:null,reward:'大会報酬'},
 ];
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS};
+const MOTION_SKINS=[
+ {id:'none',label:'なし',price:0},
+ {id:'comet',label:'彗星の尾',price:150},
+ {id:'afterimage',label:'残像',price:250},
+ {id:'sakura',label:'桜の軌跡',price:250},
+ {id:'flame',label:'業火の軌跡',price:350},
+ {id:'lightning',label:'雷光の軌跡',price:400},
+ {id:'rainbow',label:'虹の軌跡',price:450},
+ {id:'galaxy',label:'銀河の軌跡',price:550},
+ {id:'aurora',label:'覇王の軌跡',price:null,reward:'大会報酬'},
+];
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS,motion:MOTION_SKINS};
 function skinRarity(item){
   if(!item)return '';
   if(item.reward)return 'LEGEND';
@@ -1210,7 +1222,7 @@ function sanitizeSkins(){
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura}; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura,motion:settings.skins.motion}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
@@ -1218,20 +1230,23 @@ function applySkinsToFighter(f,skins){
   f.skinWeapon=skinItem('weapon',sk.weapon).id;
   f.skinTrail=skinItem('trail',sk.trail).id;
   f.skinAura=skinItem('aura',sk.aura).id;
+  f.skinMotion=skinItem('motion',sk.motion).id;
   f._grad=null;f._gradKey='';
 }
 function skinIdxArr(f){
   return [CHAR_SKINS.findIndex(v=>v.id===f.skinChar),
           WEAPON_SKINS.findIndex(v=>v.id===f.skinWeapon),
           TRAIL_SKINS.findIndex(v=>v.id===f.skinTrail),
-          AURA_SKINS.findIndex(v=>v.id===f.skinAura)].map(v=>v<0?0:v);
+          AURA_SKINS.findIndex(v=>v.id===f.skinAura),
+          MOTION_SKINS.findIndex(v=>v.id===f.skinMotion)].map(v=>v<0?0:v);
 }
 function applySkinIdxArr(f,a){
   if(!Array.isArray(a))return;
   applySkinsToFighter(f,{char:(CHAR_SKINS[a[0]]||CHAR_SKINS[0]).id,
     weapon:(WEAPON_SKINS[a[1]]||WEAPON_SKINS[0]).id,
     trail:(TRAIL_SKINS[a[2]]||TRAIL_SKINS[0]).id,
-    aura:(AURA_SKINS[a[3]]||AURA_SKINS[0]).id}); // 旧版はa[3]なし＝オーラなし
+    aura:(AURA_SKINS[a[3]]||AURA_SKINS[0]).id,
+    motion:(MOTION_SKINS[a[4]]||MOTION_SKINS[0]).id}); // 旧版はa[3]/a[4]なし＝オーラ・軌跡なし
 }
 // 試合開始時のスキン割り当て。自キャラだけ保存済みスキン、相手・CPUは
 // スタンダードから始めて、オンラインでは相手の申告（hello/ready/スナップ
@@ -2376,7 +2391,7 @@ let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
 function makeFighter(x,color,dark,name,isCPU){
-  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',
+  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',skinMotion:'none',motionHist:[],
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
     dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
@@ -2394,8 +2409,8 @@ let p2=makeFighter(852,'#ff4fa3','#96204f','CPU',true);
 
 function resetPositions(){
   const sp1=currentMap.spawn[0],sp2=currentMap.spawn[1];
-  Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
-  Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false});
+  Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false,motionHist:[]});
+  Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false,motionHist:[]});
   bullets=[];particles=[];fightAge=0;touch.shootQueued=false;touch.counterQueued=false;
 }
 function startMatch(){
@@ -6092,11 +6107,116 @@ function drawTrailShape(c,x1,y1,x2,y2,skinId,seed,baseColor,width){
   }
   c.restore();
 }
+
+// ---------- 軌跡（移動・ダッシュの残像／光の尾） ----------
+// 見た目だけ。判定・性能は不変。履歴は描画フレームでサンプリングし、
+// 最大22点・0.45秒で消えるので描画負荷は小さい。
+function motionColorAt(id,t,base){
+  if(id==='comet')return t<0.5?'#8df5ff':'#ffffff';
+  if(id==='flame')return t<0.4?'#ff5a1f':t<0.75?'#ff9a2f':'#ffd23d';
+  if(id==='lightning')return t<0.5?'#ffe259':'#8df5ff';
+  if(id==='rainbow')return 'hsl('+Math.floor((t*300+timeMs/14)%360)+',95%,65%)';
+  if(id==='galaxy')return t<0.5?'#7b2fff':'#ff7ac8';
+  if(id==='sakura')return t<0.5?'#ff8fb5':'#ffd6e2';
+  if(id==='aurora')return t<0.4?'#ffe259':t<0.75?'#fff3b0':'#8dffb0';
+  return base;
+}
+// pts: 古い順 [{x,y,face,slide,crouch,age01}]、head: 現在位置 {x,y}
+// c はワールド座標系（プレビューでは変換済み座標系）で描く
+function drawMotionTrailShape(c,id,pts,head,baseColor,scale){
+  if(!id||id==='none'||!pts.length)return;
+  const sc=scale||1;
+  c.save();c.lineCap='round';c.lineJoin='round';
+  if(id==='afterimage'||id==='aurora'){
+    // 残像: 過去の姿を半透明シルエットで重ねる（覇王は金色＋光の尾つき）
+    if(id==='aurora')drawMotionRibbon(c,id,pts,head,baseColor,sc);
+    const step=Math.max(1,Math.floor(pts.length/6));
+    for(let i=0;i<pts.length;i+=step){
+      const q=pts[i],a=(1-q.age01);
+      if(a<=0.03)continue;
+      c.save();c.translate(q.x,q.y);
+      c.scale((q.face||1)*(q.slide?1.25:1)*sc,(q.slide?0.62:q.crouch?0.72:1)*sc);
+      c.globalAlpha=a*(id==='aurora'?0.5:0.42);
+      c.fillStyle=id==='aurora'?'#ffd23d':baseColor;
+      roundRectOn(c,-14,-20,28,36,13);c.fill();
+      c.globalAlpha=a*0.5;c.fillStyle='#ffffff';
+      c.beginPath();c.arc(8,-11.5,3.2,0,7);c.fill();
+      c.restore();
+    }
+    c.globalAlpha=1;
+  }else{
+    drawMotionRibbon(c,id,pts,head,baseColor,sc);
+    // 飾り粒子（星・花びら・火の粉・稲妻の粒）
+    for(let i=0;i<pts.length;i+=3){
+      const q=pts[i],a=1-q.age01;
+      if(a<=0.05)continue;
+      const wob=Math.sin(timeMs/160+i*2.3)*7*sc;
+      const px=q.x,py=q.y+wob;
+      c.globalAlpha=a*0.95;
+      c.fillStyle=motionColorAt(id,q.age01,baseColor);
+      if(id==='galaxy'||id==='comet'||id==='aurora')drawStarOn(c,px,py,(2+4*a)*sc);
+      else if(id==='sakura'){c.save();c.translate(px,py);c.rotate(timeMs/300+i*1.7);
+        c.beginPath();c.ellipse(0,0,5.5*sc,3.4*sc,0,0,7);c.fill();c.restore();}
+      else if(id==='flame'){c.beginPath();c.arc(px,py-wob*0.6,(1.6+3*a)*sc,0,7);c.fill();}
+      else if(id==='lightning'){c.save();c.translate(px,py);c.rotate(0.5);
+        c.fillRect(-1.4*sc,-7*sc,2.8*sc,14*sc);c.restore();}
+      else{c.beginPath();c.arc(px,py,(1.6+3*a)*sc,0,7);c.fill();}
+    }
+    c.globalAlpha=1;
+  }
+  c.restore();
+}
+function drawMotionRibbon(c,id,pts,head,baseColor,sc){
+  const all=pts.concat([{x:head.x,y:head.y,age01:0}]);
+  // 外側の発光 → 本体 → 白い芯。頭に近いほど太く、尾で細く消える
+  for(const [wMul,alpha,white] of [[2.6,0.20,false],[1.5,0.55,false],[0.55,0.85,true]]){
+    for(let i=0;i<all.length-1;i++){
+      const a=all[i],b=all[i+1];
+      const fresh=1-((a.age01+b.age01)/2);
+      if(fresh<=0.02)continue;
+      c.globalAlpha=alpha*fresh;
+      c.strokeStyle=white?'#ffffff':motionColorAt(id,(a.age01+b.age01)/2,baseColor);
+      c.lineWidth=Math.max(0.8,17*sc*wMul*fresh);
+      if(id==='lightning'&&!white){
+        const mx=(a.x+b.x)/2+Math.sin(timeMs/40+i*7.1)*6*sc;
+        const my=(a.y+b.y)/2+Math.cos(timeMs/40+i*5.3)*6*sc;
+        c.beginPath();c.moveTo(a.x,a.y);c.lineTo(mx,my);c.lineTo(b.x,b.y);c.stroke();
+      }else{
+        c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+      }
+    }
+  }
+  c.globalAlpha=1;
+}
+function updateAndDrawMotionTrail(f){
+  const id=f.skinMotion||'none';
+  if(!Array.isArray(f.motionHist))f.motionHist=[];
+  const cx=f.x+f.w/2,cy=f.y+f.h/2,now=timeMs;
+  const hist=f.motionHist;
+  // ラウンド開始・ワープ等で大きく跳んだら履歴を切る
+  if(hist.length&&Math.hypot(cx-hist[hist.length-1].x,cy-hist[hist.length-1].y)>190)hist.length=0;
+  const speed=Math.hypot(f.vx,f.vy);
+  const active=f.alive&&(f.dashT>0||speed>150);
+  const last=hist[hist.length-1];
+  if(active&&(!last||now-last.t>=16)){
+    hist.push({x:cx,y:cy,t:now,face:f.face,slide:f.slideT>0,crouch:!!f.crouch});
+    if(hist.length>22)hist.shift();
+  }
+  const life=(f.dashT>0)?520:420;
+  while(hist.length&&now-hist[0].t>life)hist.shift();
+  if(id==='none'||hist.length<2)return;
+  const pts=hist.map(q=>({x:q.x,y:q.y,face:q.face,slide:q.slide,crouch:q.crouch,
+    age01:Math.min(1,(now-q.t)/life)}));
+  const base=skinItem('char',f.skinChar).color||f.color;
+  drawMotionTrailShape(ctx,id,pts,{x:cx,y:cy},base,1);
+}
 function drawFighter(f){
   if(!f.alive)return;
   const cx=f.x+f.w/2, cy=f.y+f.h/2;
-  // dash trail
-  if(f.dashT>0){
+  // 軌跡スキン（移動・ダッシュの残像／光の尾。体の後ろに描く）
+  updateAndDrawMotionTrail(f);
+  // dash trail（軌跡なしの時の従来表示）
+  if(f.dashT>0&&(!f.skinMotion||f.skinMotion==='none')){
     ctx.globalAlpha=0.35;ctx.fillStyle=f.color;
     roundRect(f.x-f.vx*0.03,f.y+4,f.w,f.h-6,12);ctx.fill();ctx.globalAlpha=1;
   }
@@ -7055,7 +7175,19 @@ function drawLockerPreview(){
   c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
   const combo=lockerPreview||settings.skins;
   const hasAura=combo.aura&&combo.aura!=='none';
-  drawPreviewChar(c,hasAura?165:(skinItem('char',combo.char).anime?118:150),
+  // 軌跡サンプル: 左から弧を描いてキャラへつながる尾（アニメーション）
+  if(combo.motion&&combo.motion!=='none'){
+    const mx=hasAura?185:180,my=H2-(hasAura?118:105);
+    const mpts=[];
+    for(let i=0;i<14;i++){
+      const t=i/14,ph=performance.now()/700;
+      mpts.push({x:mx-150+t*150,y:my+Math.sin(t*4.2-ph)*34*(1-t)+18*(1-t),
+        face:1,slide:false,crouch:false,age01:1-t});
+    }
+    drawMotionTrailShape(c,combo.motion,mpts,{x:mx,y:my},
+      skinItem('char',combo.char).color||'#22c8f5',1.7);
+  }
+  drawPreviewChar(c,(combo.motion&&combo.motion!=='none')?(hasAura?185:180):hasAura?165:(skinItem('char',combo.char).anime?118:150),
     H2-(hasAura?118:(skinItem('char',combo.char).anime?122:105)),
     (skinItem('char',combo.char).anime?3.45:2.5)*(hasAura?0.86:1),combo);
   // 弾道サンプル: 銃口から右へ
@@ -7089,6 +7221,13 @@ function drawSkinCard(cv2,cat,item){
     drawWeaponShape(c,item,'#2b3550');c.restore();
   }else if(cat==='aura'){
     drawPreviewChar(c,cv2.width/2-8,cv2.height/2+6,1.05,combo);
+  }else if(cat==='motion'){
+    const mpts=[];
+    for(let i=0;i<12;i++){const t=i/12;
+      mpts.push({x:16+t*104,y:cv2.height/2+10+Math.sin(t*4.2)*20*(1-t),
+        face:1,slide:false,crouch:false,age01:1-t});}
+    drawMotionTrailShape(c,item.id,mpts,{x:126,y:cv2.height/2+4},'#22c8f5',1.15);
+    drawPreviewChar(c,132,cv2.height/2+4,1.0,combo);
   }else{
     drawTrailShape(c,18,cv2.height/2+16,cv2.width-24,cv2.height/2-16,item.id,2,'#22c8f5',8);
     c.fillStyle='#fff';c.beginPath();c.arc(cv2.width-18,cv2.height/2-18,6,0,7);c.fill();
@@ -7211,7 +7350,7 @@ window.OneHitArena={
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,openLocker,closeLocker,grantSkin,
-    skinState:()=>({coins:settings.coins,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura}}),
+    skinState:()=>({coins:settings.coins,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
