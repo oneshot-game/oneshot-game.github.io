@@ -107,7 +107,7 @@
   #iosGuide { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,90%); padding:18px; text-align:center; color:#fff; background:rgba(10,16,44,.96); border:2px solid rgba(141,245,255,.7); border-radius:18px; font-size:15px; line-height:1.7; }
   #iosGuide b { color:#ffe259; }
   #iosGuide button { margin-top:10px; padding:8px 28px; font-size:14px; font-weight:bold; color:#08122e; background:#ffe259; border:none; border-radius:999px; cursor:pointer; }
-  #stopBtn { position:absolute; z-index:8; right:12px; top:52px; padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
+  #stopBtn { position:absolute; z-index:8; left:50%; top:13.5%; transform:translateX(-50%); padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
   #endPanel { position:absolute; z-index:9; left:50%; top:60%; transform:translate(-50%,-50%); display:flex; gap:14px; }
   #endPanel button { padding:14px 30px; font-size:18px; font-weight:bold; border-radius:999px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.5); }
   #rematchBtn { color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; }
@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-divine-judgment';
+const BUILD_VERSION='v2026.12.26-divine-fix';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2235,6 +2235,7 @@ let audioUnlocked=false;
 let audioResumeAt=0;   // resume試行の間引き（performance.now）
 let audioDuckUntil=0;  // ダッキングでマスターを下げている間は復旧しない
 const sfxLastAt={};
+let divineSfxAt=0; // 神罰が鳴っている間の再発火を止める（重なって割れるのを防ぐ）
 // マスターゲインが0付近に張り付いたら本来の音量へ戻す（無音化の保険）。
 // ダッキング中（ヒット直前の一瞬の無音）は触らない。
 function restoreSfxGain(){
@@ -2487,8 +2488,8 @@ function sfxStrings(fq,delay,vol,dur,attack){
   fl.frequency.exponentialRampToValueAtTime(Math.max(700,fq*2.4),t0+d);
   const g=audioCtx.createGain();
   g.gain.setValueAtTime(0.0001,t0);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+atk);        // 弓のゆっくりした立ち上がり
-  g.gain.setValueAtTime(Math.max(0.0002,vol),t0+Math.max(atk,d-0.38));
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*0.38),t0+atk); // 5奏者分を割って音割れを防ぐ        // 弓のゆっくりした立ち上がり
+  g.gain.setValueAtTime(Math.max(0.0002,vol*0.38),t0+Math.max(atk,d-0.38));
   g.gain.exponentialRampToValueAtTime(0.0001,t0+d);                          // 弓を離す余韻
   fl.connect(g);g.connect(audioMaster);
   const lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();           // ビブラート
@@ -2569,8 +2570,8 @@ function sfxBrass(fq,delay,vol,dur){
   fl.frequency.exponentialRampToValueAtTime(Math.max(620,fq*2.0),t0+d);
   const g=audioCtx.createGain();
   g.gain.setValueAtTime(0.0001,t0);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+0.045);
-  g.gain.setValueAtTime(Math.max(0.0002,vol),t0+Math.max(0.05,d-0.20));
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*0.55),t0+0.045); // 3本分を割る
+  g.gain.setValueAtTime(Math.max(0.0002,vol*0.55),t0+Math.max(0.05,d-0.20));
   g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
   fl.connect(g);g.connect(audioMaster);
   for(const det of [-5,0,5]){
@@ -2607,7 +2608,7 @@ function sfxHarp(fq,delay,vol,dur){
   const t0=audioCtx.currentTime+(delay||0),d=dur||0.75;
   const g=audioCtx.createGain();
   g.gain.setValueAtTime(0.0001,t0);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+0.005);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*0.70),t0+0.005); // 倍音の合計分を割る
   g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
   g.connect(audioMaster);
   for(const [mul,v,dd] of [[1,1,1],[2,0.36,0.55],[3,0.15,0.32],[4,0.06,0.20]]){
@@ -2624,8 +2625,8 @@ function sfxOrgan(fq,delay,vol,dur){
   const t0=audioCtx.currentTime+(delay||0),d=dur||1.2;
   const g=audioCtx.createGain();
   g.gain.setValueAtTime(0.0001,t0);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+0.09);   // 管が鳴り始める立ち上がり
-  g.gain.setValueAtTime(Math.max(0.0002,vol),t0+Math.max(0.10,d-0.30));
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*0.55),t0+0.09); // 倍音列の合計分を割る   // 管が鳴り始める立ち上がり
+  g.gain.setValueAtTime(Math.max(0.0002,vol*0.55),t0+Math.max(0.10,d-0.30));
   g.gain.exponentialRampToValueAtTime(0.0001,t0+d);                      // 残響に溶ける余韻
   g.connect(audioMaster);
   for(const [mul,v] of [[1,1],[2,0.52],[3,0.30],[4,0.18],[6,0.08]]){
@@ -2883,6 +2884,7 @@ function playSfx(name,opt){
         sfxSub(150,34,0.40,0.120,0.45);sfxGrain(0.60,0.036,1200,3000,0.20,22);break;
       case 'killMotion':{ // キルモーションごとの専用音（倒した側の装備で決まる）
         const kid=(opt&&opt.kill)||'none';
+        if(kid==='divine'){ if(now-divineSfxAt<1700)break; divineSfxAt=now; } // 神罰は重ねない
         if(kid!=='none'&&kid!=='sakura'&&kid!=='divine'){ // 全キル共通の迫力の一撃（桜吹雪・神罰は専用の一撃を各分岐で鳴らす）
           sfxDuck(0.10,0.025);
           sfxNoise(0.05,0.190,'highpass',1800,760,0.025);
@@ -3036,56 +3038,45 @@ function playSfx(name,opt){
           bell(147,0.80,0.040,1.05);
           melody([[440,1],[415,1],[349,1],[330,2],[262,3]],0.64,0.048,0.70,0.15,null,true); // 深淵に沈むメロディ
           sfxNoise(0.80,0.050,'lowpass',460,70,0.70);               // 闇のうなり
-        }else if(kid==='divine'){ // 神罰（LEGEND）: 宣告の鐘3打→下降する短調の旋律→最後に光が開く
+        }else if(kid==='divine'){ // 神罰（LEGEND）: 宣告の鐘→下降する弦楽→光が開く（短く・割れない形）
+          // 旧版は約3.35秒・数百ノード同時発音で、次ラウンドに被って音割れ／ザラつきが出ていた。
+          // ノード数を大きく減らし、全体を約2.1秒に収め、重ねる音量も下げた。
           sfxKillImpact();                                          // 当たった瞬間の一撃が最初に来る
-          // 前回までの明るく駆け上がる旋律とは真逆に、裁きが降りてくる下降形にした。
-          // 低い鐘とオルガンのペダル（A）が土台で、弦楽が主役のまま。
-          sfxDrum(55,0,0.210,0.90);                                 // ティンパニも衝撃と同時に打つ
-          bell(110,0,0.058,1.90);                                   // 大聖堂の鐘（1打目）
-          sfxOrgan(55,0,0.052,2.55);sfxOrgan(110,0,0.036,2.55);     // オルガンのペダル
-          // 宣告1打目（A短調）: 弦楽全奏が弓を叩きつける
-          [55,110,165,220,262,330,440].forEach(fq=>sfxStrings(fq,0,0.070,0.60,0.016));
-          [220,262,330].forEach(fq=>sfxBrass(fq,0.015,0.038,0.60));
-          [440,523,659].forEach(fq=>sfxChoir(fq,0.05,0.015,0.80));
-          sfxNoise(0.85,0.030,'bandpass',2800,640,0.03);            // 光が上から落ちてくる
-          // 宣告2打目（E長調＝属和音）: 半音下がる旋律で緊張を作る
-          sfxDrum(82,0.44,0.180,0.75);
-          bell(165,0.44,0.046,1.55);                                // 鐘（2打目）
-          [82,165,247,330,415,494].forEach(fq=>sfxStrings(fq,0.44,0.066,0.58,0.016));
-          [247,330,415].forEach(fq=>sfxBrass(fq,0.455,0.036,0.55));
-          [494,659,831].forEach(fq=>sfxChoir(fq,0.49,0.014,0.75));
-          // 宣告3打目（A短調へ戻る）: 旋律が大きく落ちる
-          sfxDrum(55,0.88,0.195,0.85);
-          bell(110,0.88,0.052,1.80);                                // 鐘（3打目）
-          [55,110,165,220,262,330].forEach(fq=>sfxStrings(fq,0.88,0.068,0.72,0.016));
-          [220,262,330].forEach(fq=>sfxBrass(fq,0.895,0.037,0.65));
-          [440,523,659].forEach(fq=>sfxChoir(fq,0.93,0.015,0.95));
-          // 下降する聖なる旋律: A5→G#5→E5→D5→C5→B4→A4（裁きが降りて静まる）
-          [[880,0],[831,0.44],[659,0.88],[587,1.12],[523,1.30],[494,1.48],[440,1.66]]
-            .forEach(([fq,at],i)=>sfxStrings(fq,at,i===0||i===6?0.074:0.064,i===6?0.62:0.50,0.055));
-          // ハープは旋律と逆に、打撃のたび下へ流れ落ちる
-          [880,659,523,440].forEach((fq,i)=>sfxHarp(fq,0.04+i*0.050,0.034,0.80));
-          [831,659,494,415].forEach((fq,i)=>sfxHarp(fq,0.48+i*0.050,0.032,0.75));
-          [659,523,440,330].forEach((fq,i)=>sfxHarp(fq,0.92+i*0.050,0.033,0.85));
-          // 低弦のうねりが下降を支える
-          sfxStrings(55,0.10,0.058,2.30,0.30);
-          sfxStrings(110,0.10,0.050,2.30,0.30);
-          sfxStrings(82,0.54,0.046,0.85,0.24);
-          // 最後はティンパニのロールから、A長調の和音で光が開く（ピカルディ終止）
-          [1.66,1.72,1.78,1.84].forEach((at,i)=>sfxDrum(82,at,0.052+i*0.018,0.32));
-          sfxDrum(55,1.96,0.200,1.00);
-          sfxSub(170,30,0.72,0.175,1.96);sfxNoise(0.05,0.125,'highpass',1900,850,1.96);
-          sfxNoise(0.90,0.032,'highpass',3600,1800,1.96);           // シンバル
-          [55,110,165,220,277,330,440].forEach(fq=>sfxStrings(fq,1.96,0.052,1.25,0.07));
-          [220,277,330].forEach(fq=>sfxBrass(fq,1.96,0.048,1.05));
-          [440,554,659,880].forEach(fq=>sfxChoir(fq,2.00,0.017,1.15));
-          sfxOrgan(55,1.96,0.050,1.35);sfxOrgan(110,1.96,0.034,1.35);
-          sfxOrgan(220,1.98,0.026,1.25);sfxOrgan(277,1.98,0.022,1.25);
-          [440,554,659,880,1109].forEach((fq,i)=>sfxHarp(fq,1.96+i*0.050,0.038,0.95)); // 光の駆け上がり
-          bell(440,1.96,0.042,1.30);                                // 鐘の決め
-          bell(880,2.08,0.024,1.00);
-          sfxStrings(1760,2.04,0.028,1.00,0.22);                    // 高弦のきらめき
-          sfxGrain(1.30,0.027,1200,2900,0.10,24);                   // 光の粒と破片
+          sfxDrum(65,0,0.150,0.65);                                 // ティンパニも衝撃と同時に打つ
+          bell(110,0,0.040,1.20);                                   // 大聖堂の鐘（1打目）
+          sfxOrgan(55,0,0.030,1.55);                                // オルガンのペダル（土台だけ）
+          // 宣告1打目（A短調）: 弦楽が弓を叩きつける
+          [110,220,262,330].forEach(fq=>sfxStrings(fq,0,0.055,0.42,0.016));
+          [220,330].forEach(fq=>sfxBrass(fq,0.015,0.028,0.42));
+          sfxChoir(440,0.05,0.012,0.55);
+          // 宣告2打目（E長調＝属和音）
+          sfxDrum(82,0.36,0.130,0.55);
+          bell(165,0.36,0.032,1.00);
+          [165,247,330,415].forEach(fq=>sfxStrings(fq,0.36,0.052,0.40,0.016));
+          [247,415].forEach(fq=>sfxBrass(fq,0.375,0.026,0.38));
+          // 宣告3打目（A短調へ戻る）
+          sfxDrum(65,0.72,0.140,0.60);
+          bell(110,0.72,0.036,1.15);
+          [110,220,262,330].forEach(fq=>sfxStrings(fq,0.72,0.054,0.48,0.016));
+          [220,330].forEach(fq=>sfxBrass(fq,0.735,0.027,0.45));
+          sfxChoir(523,0.77,0.012,0.60);
+          // 下降する聖なる旋律: A5→G#5→E5→D5→C5→A4（裁きが降りて静まる）
+          [[880,0],[831,0.36],[659,0.72],[587,0.90],[523,1.06],[440,1.22]]
+            .forEach(([fq,at],i)=>sfxStrings(fq,at,i===0||i===5?0.060:0.052,i===5?0.45:0.36,0.045));
+          // ハープは打撃のたび下へ流れ落ちる（各2音だけ）
+          [659,440].forEach((fq,i)=>sfxHarp(fq,0.04+i*0.06,0.026,0.55));
+          [659,415].forEach((fq,i)=>sfxHarp(fq,0.40+i*0.06,0.024,0.50));
+          [523,330].forEach((fq,i)=>sfxHarp(fq,0.76+i*0.06,0.025,0.55));
+          // 最後はA長調の和音で光が開く（ピカルディ終止）。余韻は約2.1秒で消える
+          sfxDrum(65,1.38,0.150,0.70);
+          sfxSub(170,30,0.50,0.120,1.38);sfxNoise(0.05,0.090,'highpass',1900,850,1.38);
+          [110,220,277,330,440].forEach(fq=>sfxStrings(fq,1.38,0.044,0.72,0.06));
+          [220,330].forEach(fq=>sfxBrass(fq,1.38,0.034,0.65));
+          sfxChoir(659,1.42,0.014,0.68);
+          sfxOrgan(55,1.38,0.028,0.78);
+          [440,659,880].forEach((fq,i)=>sfxHarp(fq,1.38+i*0.05,0.028,0.60)); // 光の駆け上がり
+          bell(440,1.38,0.030,0.80);                                // 鐘の決め
+          sfxGrain(0.80,0.020,1200,2900,0.08,14);                   // 光の粒と破片
         }
         break;}
       case 'fallout': // 落ちていく風＋遠い衝撃
