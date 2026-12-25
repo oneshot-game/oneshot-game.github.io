@@ -163,7 +163,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-foot-effect</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-motion-foot</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -348,7 +348,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-foot-effect';
+const BUILD_VERSION='v2026.12.25-motion-foot';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -6128,7 +6128,7 @@ function drawTrailShape(c,x1,y1,x2,y2,skinId,seed,baseColor,width){
   c.restore();
 }
 
-// ---------- 軌跡（移動・ダッシュの残像／光の尾） ----------
+// ---------- 軌跡（移動・ダッシュの残像／光の尾。足元から出る） ----------
 // 見た目だけ。判定・性能は不変。履歴は描画フレームでサンプリングし、
 // 最大22点・0.45秒で消えるので描画負荷は小さい。
 function motionColorAt(id,t,base){
@@ -6141,7 +6141,7 @@ function motionColorAt(id,t,base){
   if(id==='aurora')return t<0.4?'#ffe259':t<0.75?'#fff3b0':'#8dffb0';
   return base;
 }
-// pts: 古い順 [{x,y,face,slide,crouch,age01}]、head: 現在位置 {x,y}
+// pts: 古い順 [{x,y,face,slide,crouch,age01}]、head: 現在の足元 {x,y}（ptsも足元座標）
 // c はワールド座標系（プレビューでは変換済み座標系）で描く
 function drawMotionTrailShape(c,id,pts,head,baseColor,scale){
   if(!id||id==='none'||!pts.length)return;
@@ -6158,9 +6158,10 @@ function drawMotionTrailShape(c,id,pts,head,baseColor,scale){
       c.scale((q.face||1)*(q.slide?1.25:1)*sc,(q.slide?0.62:q.crouch?0.72:1)*sc);
       c.globalAlpha=a*(id==='aurora'?0.5:0.42);
       c.fillStyle=id==='aurora'?'#ffd23d':baseColor;
-      roundRectOn(c,-14,-20,28,36,13);c.fill();
+      // 足元原点: 体は足元から上へ（中心基準の-20..16を-41..-5へ）
+      roundRectOn(c,-14,-41,28,36,13);c.fill();
       c.globalAlpha=a*0.5;c.fillStyle='#ffffff';
-      c.beginPath();c.arc(8,-11.5,3.2,0,7);c.fill();
+      c.beginPath();c.arc(8,-32.5,3.2,0,7);c.fill();
       c.restore();
     }
     c.globalAlpha=1;
@@ -6171,7 +6172,7 @@ function drawMotionTrailShape(c,id,pts,head,baseColor,scale){
       const q=pts[i],a=1-q.age01;
       if(a<=0.05)continue;
       const wob=Math.sin(timeMs/160+i*2.3)*7*sc;
-      const px=q.x,py=q.y+wob;
+      const px=q.x,py=q.y-Math.abs(wob)*0.7-2*sc;
       c.globalAlpha=a*0.95;
       c.fillStyle=motionColorAt(id,q.age01,baseColor);
       if(id==='galaxy'||id==='comet'||id==='aurora')drawStarOn(c,px,py,(2+4*a)*sc);
@@ -6196,7 +6197,7 @@ function drawMotionRibbon(c,id,pts,head,baseColor,sc){
       if(fresh<=0.02)continue;
       c.globalAlpha=alpha*fresh;
       c.strokeStyle=white?'#ffffff':motionColorAt(id,(a.age01+b.age01)/2,baseColor);
-      c.lineWidth=Math.max(0.8,17*sc*wMul*fresh);
+      c.lineWidth=Math.max(0.8,13*sc*wMul*fresh);
       if(id==='lightning'&&!white){
         const mx=(a.x+b.x)/2+Math.sin(timeMs/40+i*7.1)*6*sc;
         const my=(a.y+b.y)/2+Math.cos(timeMs/40+i*5.3)*6*sc;
@@ -6211,15 +6212,15 @@ function drawMotionRibbon(c,id,pts,head,baseColor,sc){
 function updateAndDrawMotionTrail(f){
   const id=f.skinMotion||'none';
   if(!Array.isArray(f.motionHist))f.motionHist=[];
-  const cx=f.x+f.w/2,cy=f.y+f.h/2,now=timeMs;
+  const cx=f.x+f.w/2,fy=f.y+f.h+1,now=timeMs; // 軌跡は体の中心ではなく足元から出す
   const hist=f.motionHist;
   // ラウンド開始・ワープ等で大きく跳んだら履歴を切る
-  if(hist.length&&Math.hypot(cx-hist[hist.length-1].x,cy-hist[hist.length-1].y)>190)hist.length=0;
+  if(hist.length&&Math.hypot(cx-hist[hist.length-1].x,fy-hist[hist.length-1].y)>190)hist.length=0;
   const speed=Math.hypot(f.vx,f.vy);
   const active=f.alive&&(f.dashT>0||speed>150);
   const last=hist[hist.length-1];
   if(active&&(!last||now-last.t>=16)){
-    hist.push({x:cx,y:cy,t:now,face:f.face,slide:f.slideT>0,crouch:!!f.crouch});
+    hist.push({x:cx,y:fy,t:now,face:f.face,slide:f.slideT>0,crouch:!!f.crouch});
     if(hist.length>22)hist.shift();
   }
   const life=(f.dashT>0)?520:420;
@@ -6228,7 +6229,7 @@ function updateAndDrawMotionTrail(f){
   const pts=hist.map(q=>({x:q.x,y:q.y,face:q.face,slide:q.slide,crouch:q.crouch,
     age01:Math.min(1,(now-q.t)/life)}));
   const base=skinItem('char',f.skinChar).color||f.color;
-  drawMotionTrailShape(ctx,id,pts,{x:cx,y:cy},base,1);
+  drawMotionTrailShape(ctx,id,pts,{x:cx,y:fy},base,1);
 }
 
 // ---------- 足元エフェクト（魔法陣・光の輪。見た目だけ） ----------
@@ -7309,21 +7310,22 @@ function drawLockerPreview(){
   c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
   const combo=lockerPreview||settings.skins;
   const hasAura=combo.aura&&combo.aura!=='none';
-  // 軌跡サンプル: 左から弧を描いてキャラへつながる尾（アニメーション）
+  const charX=(combo.motion&&combo.motion!=='none')?(hasAura?185:180):hasAura?165:(skinItem('char',combo.char).anime?118:150);
+  const charY=H2-(hasAura?118:(skinItem('char',combo.char).anime?122:105));
+  const charScale=(skinItem('char',combo.char).anime?3.45:2.5)*(hasAura?0.86:1);
+  // 軌跡サンプル: 左から地面すれすれに弧を描いてキャラの足元へつながる尾
   if(combo.motion&&combo.motion!=='none'){
-    const mx=hasAura?185:180,my=H2-(hasAura?118:105);
+    const mx=charX,my=charY+23*charScale; // 足元
     const mpts=[];
     for(let i=0;i<14;i++){
       const t=i/14,ph=performance.now()/700;
-      mpts.push({x:mx-150+t*150,y:my+Math.sin(t*4.2-ph)*34*(1-t)+18*(1-t),
+      mpts.push({x:mx-150+t*150,y:my+Math.sin(t*4.2-ph)*13*(1-t)+10*(1-t),
         face:1,slide:false,crouch:false,age01:1-t});
     }
     drawMotionTrailShape(c,combo.motion,mpts,{x:mx,y:my},
       skinItem('char',combo.char).color||'#22c8f5',1.7);
   }
-  drawPreviewChar(c,(combo.motion&&combo.motion!=='none')?(hasAura?185:180):hasAura?165:(skinItem('char',combo.char).anime?118:150),
-    H2-(hasAura?118:(skinItem('char',combo.char).anime?122:105)),
-    (skinItem('char',combo.char).anime?3.45:2.5)*(hasAura?0.86:1),combo);
+  drawPreviewChar(c,charX,charY,charScale,combo);
   // 弾道サンプル: 銃口から右へ
   const trailY=H2-(skinItem('char',combo.char).anime?112:105);
   drawTrailShape(c,255,trailY,430,trailY-30,combo.trail,3,
@@ -7359,11 +7361,11 @@ function drawSkinCard(cv2,cat,item){
   }else if(cat==='foot'){
     drawPreviewChar(c,cv2.width/2-8,cv2.height/2-2,1.05,combo);
   }else if(cat==='motion'){
-    const mpts=[];
+    const mpts=[],footY=cv2.height/2+27; // キャラ(中心h/2+4・倍率1)の足元
     for(let i=0;i<12;i++){const t=i/12;
-      mpts.push({x:16+t*104,y:cv2.height/2+10+Math.sin(t*4.2)*20*(1-t),
+      mpts.push({x:16+t*104,y:footY+Math.sin(t*4.2)*8*(1-t),
         face:1,slide:false,crouch:false,age01:1-t});}
-    drawMotionTrailShape(c,item.id,mpts,{x:126,y:cv2.height/2+4},'#22c8f5',1.15);
+    drawMotionTrailShape(c,item.id,mpts,{x:126,y:footY},'#22c8f5',1.15);
     drawPreviewChar(c,132,cv2.height/2+4,1.0,combo);
   }else{
     drawTrailShape(c,18,cv2.height/2+16,cv2.width-24,cv2.height/2-16,item.id,2,'#22c8f5',8);
