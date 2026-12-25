@@ -90,7 +90,8 @@
   #mapBgmRow #mapSelect { width:min(170px,28%); max-width:28%; }
   #mapBgmRow #bgmSelect { width:min(230px,36%); max-width:36%; }
   #bgmLoopToggle { padding:5px 9px; font-size:11px; white-space:nowrap; }
-  #bgmLoopToggle.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
+  #bgmLoopToggle.active, #dopaModeToggle.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
+  #dopaModeNote { margin-top:3px; font-size:10px; line-height:1.35; color:#9fb4e8; }
   #bgmInfoRow { display:flex; flex-wrap:wrap; gap:2px 10px; justify-content:center; align-items:center; max-width:96%; margin-top:2px; }
   #bgmInfoRow #bgmCredit { margin-top:0; }
   #bgmInfoRow #bgmStatus { margin-top:0 !important; }
@@ -245,6 +246,11 @@
         <input type="range" id="stickSensitivityRange" min="60" max="220" step="10" value="130">
         <span class="volVal" id="stickSensitivityVal">130%</span>
       </div>
+      <h3>演出</h3>
+      <div class="btnRow">
+        <button class="smallBtn" id="dopaModeToggle" aria-label="ドパモード切り替え">ドパモード：オフ（目に優しい）</button>
+      </div>
+      <div id="dopaModeNote">通常はフラッシュ・揺れ・集中線を弱め。オンで今までの強い演出に戻る。</div>
       <div class="btnRow">
         <button class="smallBtn" id="muteToggle">ミュート：オフ</button>
         <button class="smallBtn" id="soundToggle">効果音：オン</button>
@@ -351,7 +357,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-dopa-sfx-stream';
+const BUILD_VERSION='v2026.12.25-dopa-mode';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1129,7 +1135,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1139,6 +1145,7 @@ if(typeof settings.bgmLoop!=='boolean')settings.bgmLoop=true; // 既定は1曲�
 settings.bgmVolume=isFinite(settings.bgmVolume)?clamp(settings.bgmVolume,0,150):100;
 settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):100;
 if(typeof settings.muted!=='boolean')settings.muted=false;
+if(typeof settings.dopaMode!=='boolean')settings.dopaMode=false; // 既定は目に優しい弱め演出。オンで従来の強い演出
 settings.stickSensitivity=isFinite(settings.stickSensitivity)?clamp(Math.round(settings.stickSensitivity/10)*10,60,220):130;
 stickSensitivity=settings.stickSensitivity;
 const PRACTICE_DELAY_OPTIONS=[0,20,40,60,100];
@@ -1526,10 +1533,29 @@ function setPracticeDelay(val){
   applyPracticeDelaySetting();
   if(typeof resetPracticeDelayQueue==='function')resetPracticeDelayQueue();
 }
+// 演出の強さ: 通常は目が疲れないよう弱め、ドパモードで従来の強い演出へ戻す。
+// 判定・物理・通信・音は変えず、見た目だけを切り替える。
+function dopaModeOn(){ return !!settings.dopaMode; }
+function fxVal(strong,gentle){ return dopaModeOn()?strong:gentle; }
+function applyDopaModeSetting(){
+  const t=document.getElementById('dopaModeToggle');
+  if(t){ t.textContent='ドパモード：'+(settings.dopaMode?'オン（今までの強い演出）':'オフ（目に優しい）');
+    t.classList.toggle('active',!!settings.dopaMode);
+    t.setAttribute('aria-pressed',settings.dopaMode?'true':'false'); }
+}
+function setDopaMode(on){
+  settings.dopaMode=!!on;
+  storageSet(SETTINGS_KEY,settings);
+  applyDopaModeSetting();
+  if(!settings.dopaMode){ // 弱める側へ切り替えた瞬間も眩しさを残さない
+    dopa.flash=Math.min(dopa.flash,0.30);dopa.zoom=Math.min(dopa.zoom,0.55);
+  }
+}
+function toggleDopaMode(){ setDopaMode(!settings.dopaMode);playSfx('ui'); }
 let settingsOpen=false;
 function openSettings(){
   settingsOpen=true;
-  applyVolumeSetting();applyStickSensitivitySetting();applyPracticeDelaySetting();applySoundSetting();applyAttackModeSetting();
+  applyVolumeSetting();applyStickSensitivitySetting();applyPracticeDelaySetting();applyDopaModeSetting();applySoundSetting();applyAttackModeSetting();
   applyJumpButtonSetting();applyBgmLoopSetting();syncMapSelect();syncBgmSelect();
   document.getElementById('settingsPanel').classList.remove('hidden');
   playSfx('ui');
@@ -4368,21 +4394,22 @@ startBtnEl.addEventListener('click',onStartTap);
 
 function burst(x,y,color,n,speed){
   if(simMode)return;
+  n=Math.max(1,Math.ceil(n*fxVal(1,0.68)));speed*=fxVal(1,0.88);
   if(particles.length>200)particles.splice(0,particles.length-200); // iOS描画負荷のため上限
   for(let i=0;i<n;i++){
     const a=Math.random()*Math.PI*2,s=speed*(0.3+Math.random());
-    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:0.5+Math.random()*0.5,t:0,color,size:3+Math.random()*6,rot:Math.random()*6,vr:(Math.random()-0.5)*14});
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:0.5+Math.random()*0.5,t:0,color,size:(3+Math.random()*6)*fxVal(1,0.88),rot:Math.random()*6,vr:(Math.random()-0.5)*14});
   }
 }
 // ---------- ドパ演出ヘルパー（全部見た目だけ） ----------
 function dopaRing(x,y,color,maxR,life,width){
   if(simMode)return;
-  dopa.rings.push({x,y,color,maxR:maxR||120,life:life||0.45,t:0,width:width||6});
+  dopa.rings.push({x,y,color,maxR:(maxR||120)*fxVal(1,0.88),life:(life||0.45)*fxVal(1,0.92),t:0,width:(width||6)*fxVal(1,0.72)});
   if(dopa.rings.length>10)dopa.rings.splice(0,dopa.rings.length-10);
 }
 function dopaFlash(color,amount){
   if(simMode)return;
-  dopa.flashColor=color;dopa.flash=Math.max(dopa.flash,amount||0.35);
+  dopa.flashColor=color;dopa.flash=Math.max(dopa.flash,(amount||0.35)*fxVal(1,0.52));
 }
 function dopaBanner(text,sub,color,x,y){
   if(simMode)return;
@@ -4390,11 +4417,12 @@ function dopaBanner(text,sub,color,x,y){
 }
 function dopaSparks(x,y,color,n,speed,ang,spread){
   if(simMode)return;
+  n=Math.max(1,Math.ceil(n*fxVal(1,0.62)));speed*=fxVal(1,0.84);
   if(particles.length>240)particles.splice(0,particles.length-240);
   for(let i=0;i<n;i++){
     const a=ang+(Math.random()-0.5)*(spread||0.9), sp=speed*(0.45+Math.random()*0.9);
     particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.22+Math.random()*0.3,t:0,
-      color,size:2.5+Math.random()*4.5,rot:Math.random()*6,vr:(Math.random()-0.5)*18});
+      color,size:(2.5+Math.random()*4.5)*fxVal(1,0.88),rot:Math.random()*6,vr:(Math.random()-0.5)*18});
   }
 }
 function dopaKill(scorer,victim,label){
@@ -4443,9 +4471,9 @@ function drawDopaWorld(){
   for(const r of dopa.rings){
     const p=r.t/r.life, ease=1-Math.pow(1-p,3);
     ctx.save();
-    ctx.globalAlpha=Math.max(0,(1-p))*0.95;
+    ctx.globalAlpha=Math.max(0,(1-p))*fxVal(0.95,0.60);
     ctx.strokeStyle=r.color;ctx.lineWidth=Math.max(1,r.width*(1-p)+1);
-    ctx.shadowColor=r.color;ctx.shadowBlur=14;
+    ctx.shadowColor=r.color;ctx.shadowBlur=fxVal(14,6);
     ctx.beginPath();ctx.arc(r.x,r.y,14+ease*r.maxR,0,7);ctx.stroke();
     ctx.restore();
   }
@@ -4456,38 +4484,39 @@ function drawDopaScreen(){
   const matchPoint=(roundState==='fight'||roundState==='count')&&mode!=='practice'&&
     (p1.score>=WIN_SCORE-1||p2.score>=WIN_SCORE-1)&&p1.score<WIN_SCORE&&p2.score<WIN_SCORE;
   if(matchPoint){
-    const pulse=0.10+0.07*Math.sin(timeMs/160);
+    const pulse=fxVal(0.10,0.052)+fxVal(0.07,0.032)*Math.sin(timeMs/160);
     const vg=ctx.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,H*0.78);
     vg.addColorStop(0,'rgba(255,47,109,0)');
     vg.addColorStop(1,'rgba(255,47,109,'+pulse.toFixed(3)+')');
     ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
     ctx.save();ctx.textAlign='center';
-    const pop=1+0.06*Math.sin(timeMs/160);
+    const pop=1+fxVal(0.06,0.028)*Math.sin(timeMs/160);
     ctx.translate(W/2,92);ctx.scale(pop,pop);
-    ctx.font='italic bold 25px sans-serif';
+    ctx.font='italic bold '+fxVal(25,23)+'px sans-serif';
     ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=6;
     ctx.strokeText('MATCH POINT',0,0);
     ctx.fillStyle='#ff2f6d';ctx.fillText('MATCH POINT',0,0);
     ctx.restore();
   }
   if(dopa.flash>0.01){
-    ctx.fillStyle='rgba('+dopa.flashColor+','+Math.min(0.85,dopa.flash).toFixed(3)+')';
+    ctx.fillStyle='rgba('+dopa.flashColor+','+Math.min(fxVal(0.85,0.42),dopa.flash).toFixed(3)+')';
     ctx.fillRect(0,0,W,H);
   }
   const b=dopa.banner;
   if(b){
     const p=b.t/b.life;
     const inP=Math.min(1,b.t/0.16), ease=1-Math.pow(1-inP,3);
-    const scale=0.55+ease*0.75-(p>0.75?(p-0.75)*0.5:0);
+    const scale=fxVal(0.55,0.66)+ease*fxVal(0.75,0.46)-(p>0.75?(p-0.75)*fxVal(0.5,0.32):0);
     const alpha=p>0.72?Math.max(0,1-(p-0.72)/0.28):1;
     // 決着点から放射する集中線
     const sx=W/2+(b.x-WORLD_CX)*camScale;
     const sy=H/2+(b.y-(camTop+(camBottom-camTop)/2))*camScale;
-    ctx.save();ctx.globalAlpha=alpha*0.55;ctx.strokeStyle='#ffffff';ctx.lineCap='round';
-    for(let i=0;i<28;i++){
-      const a=i/28*Math.PI*2+0.13;
-      const r0=90+ease*150+((i*37)%50), r1=r0+90+((i*53)%130);
-      ctx.lineWidth=i%3?2.5:4.5;
+    ctx.save();ctx.globalAlpha=alpha*fxVal(0.55,0.28);ctx.strokeStyle='#ffffff';ctx.lineCap='round';
+    const lineCount=fxVal(28,16);
+    for(let i=0;i<lineCount;i++){
+      const a=i/lineCount*Math.PI*2+0.13;
+      const r0=90+ease*fxVal(150,105)+((i*37)%50), r1=r0+fxVal(90,58)+((i*53)%fxVal(130,78));
+      ctx.lineWidth=i%3?fxVal(2.5,1.7):fxVal(4.5,2.8);
       ctx.beginPath();
       ctx.moveTo(sx+Math.cos(a)*r0,sy+Math.sin(a)*r0*0.72);
       ctx.lineTo(sx+Math.cos(a)*r1,sy+Math.sin(a)*r1*0.72);
@@ -4496,15 +4525,15 @@ function drawDopaScreen(){
     ctx.restore();
     ctx.save();ctx.translate(W/2,H/2-66);ctx.rotate(-0.035);
     ctx.scale(scale,scale);ctx.globalAlpha=alpha;ctx.textAlign='center';
-    ctx.font='italic bold 92px sans-serif';
-    ctx.shadowColor=b.color;ctx.shadowBlur=34;
-    ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=16;
+    ctx.font='italic bold '+fxVal(92,84)+'px sans-serif';
+    ctx.shadowColor=b.color;ctx.shadowBlur=fxVal(34,15);
+    ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=fxVal(16,12);
     ctx.strokeText(b.text,0,0);
     ctx.fillStyle='#ffffff';ctx.fillText(b.text,0,0);
     ctx.shadowBlur=0;
-    ctx.fillStyle=b.color;ctx.fillRect(-190,18,380,7);
+    ctx.fillStyle=b.color;ctx.fillRect(-fxVal(190,168),18,fxVal(380,336),fxVal(7,5));
     if(b.sub){
-      ctx.font='italic bold 40px sans-serif';
+      ctx.font='italic bold '+fxVal(40,36)+'px sans-serif';
       ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=9;
       ctx.strokeText(b.sub,0,72);
       ctx.fillStyle='#ffe259';ctx.fillText(b.sub,0,72);
@@ -4536,7 +4565,7 @@ function drawHeartOn(c,x,y,r,rot){
 function drawKillFxShape(c,id,x,y,p,seed,baseColor,scale){
   // p: 0→1 の進行度。原点は倒された位置。プレビューでも使う。
   if(!id||id==='none')return;
-  const sc=scale||1, fade=Math.min(1,(1-p)*2.2), ease=1-Math.pow(1-p,3);
+  const sc=scale||1, fade=Math.min(1,(1-p)*2.2)*fxVal(1,0.78), ease=1-Math.pow(1-p,3);
   c.save();c.translate(x,y);c.scale(sc,sc);c.lineCap='round';c.lineJoin='round';
   const R=(n)=>killFxRand(seed,n);
   if(id==='explosion'){
@@ -7628,9 +7657,9 @@ function drawHUD(){
     // スマブラ風: 大きな3・2・1がポップして出る
     const num=Math.min(3,Math.max(1,Math.ceil(roundTimer/0.8)));
     const frac=(roundTimer-(num-1)*0.8)/0.8; // 1→0
-    const pop=1+Math.max(0,frac-0.75)*2.2; // 出た瞬間だけ大きく
+    const pop=1+Math.max(0,frac-0.75)*fxVal(2.2,1.15); // 出た瞬間だけ大きく
     ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
-    ctx.font='bold 150px sans-serif';ctx.fillStyle='#ffe259';
+    ctx.font='bold '+fxVal(150,138)+'px sans-serif';ctx.fillStyle='#ffe259';
     ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=14;
     ctx.strokeText(String(num),0,50);ctx.fillText(String(num),0,50);
     ctx.restore();
@@ -7641,10 +7670,10 @@ function drawHUD(){
     ctx.strokeText(t,W/2,H/2-60);ctx.fillText(t,W/2,H/2-60);
   }
   if(goFlashT>0&&roundState==='fight'){
-    const pop=1+goFlashT*0.9;
+    const pop=1+goFlashT*fxVal(0.9,0.42);
     ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
-    ctx.globalAlpha=Math.min(1,goFlashT*2.5);
-    ctx.font='bold 130px sans-serif';ctx.fillStyle='#7dff8a';
+    ctx.globalAlpha=Math.min(1,goFlashT*fxVal(2.5,1.9));
+    ctx.font='bold '+fxVal(130,118)+'px sans-serif';ctx.fillStyle='#7dff8a';
     ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=14;
     ctx.strokeText('GO!',0,45);ctx.fillText('GO!',0,45);
     ctx.restore();
@@ -7661,10 +7690,10 @@ function drawHUD(){
   }
   if(winner){
     ctx.fillStyle='rgba(5,8,25,.55)';ctx.fillRect(0,0,W,H);
-    const winPop=1+0.05*Math.sin(timeMs/130);
+    const winPop=1+fxVal(0.05,0.024)*Math.sin(timeMs/130);
     ctx.save();ctx.translate(W/2,H/2-30);ctx.rotate(-0.03);ctx.scale(winPop,winPop);
     ctx.font='italic bold 76px sans-serif';ctx.fillStyle='#ffe259';
-    ctx.shadowColor='#ffd23d';ctx.shadowBlur=32;
+    ctx.shadowColor='#ffd23d';ctx.shadowBlur=fxVal(32,15);
     ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=13;
     const winText=mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
     ctx.strokeText(winText,0,0);ctx.fillText(winText,0,0);
@@ -7689,9 +7718,9 @@ function draw(){
   camScale=H/viewH;
   camLeft=WORLD_CX-(W/2)/camScale;camRight=WORLD_CX+(W/2)/camScale;
   ctx.save();
-  if(shake>0)ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
+  if(shake>0){ const shakePx=shake*fxVal(1,0.52);ctx.translate((Math.random()-0.5)*shakePx,(Math.random()-0.5)*shakePx); }
   ctx.translate(W/2,H/2);
-  const zoomPunch=1+0.05*dopa.zoom*dopa.zoom; // 決着・カウンターのズームパンチ（見た目だけ）
+  const zoomPunch=1+fxVal(0.05,0.026)*dopa.zoom*dopa.zoom; // 決着・カウンターのズームパンチ（見た目だけ）
   ctx.scale(camScale*zoomPunch,camScale*zoomPunch);
   ctx.translate(-WORLD_CX,-(camTop+viewH/2));
   drawBG();
@@ -7701,7 +7730,7 @@ function draw(){
   if(mode==='spectate'&&streamMode){
     // 残像（高速移動の軌跡）
     for(const g of streamGhosts){
-      const a=0.34*(1-g.t/g.life);
+      const a=fxVal(0.34,0.19)*(1-g.t/g.life);
       ctx.save();ctx.globalAlpha=a;ctx.fillStyle=g.color;
       ctx.beginPath();ctx.ellipse(g.x+g.w/2,g.y+16,17,17,0,0,7);ctx.fill();
       ctx.beginPath();ctx.ellipse(g.x+g.w/2,g.y+34,15,13,0,0,7);ctx.fill();
@@ -7711,15 +7740,15 @@ function draw(){
     for(const f of [p1,p2])if(f.alive){
       const spd=Math.hypot(f.vx,f.vy),cx=f.x+f.w/2,cy=f.y+f.h/2;
       if(spd>260){
-        const r=34+Math.min(46,spd*0.055),pulse=1+0.10*Math.sin(performance.now()*0.03+cx);
-        ctx.save();ctx.globalAlpha=0.20+Math.min(0.22,spd*0.00028);
+        const r=(34+Math.min(46,spd*0.055))*fxVal(1,0.88),pulse=1+fxVal(0.10,0.055)*Math.sin(performance.now()*0.03+cx);
+        ctx.save();ctx.globalAlpha=fxVal(0.20,0.12)+Math.min(fxVal(0.22,0.13),spd*0.00028);
         const gr=ctx.createRadialGradient(cx,cy,4,cx,cy,r*pulse);
         gr.addColorStop(0,'#ffffff');gr.addColorStop(0.45,f.color);gr.addColorStop(1,'rgba(0,0,0,0)');
         ctx.fillStyle=gr;ctx.beginPath();ctx.arc(cx,cy,r*pulse,0,7);ctx.fill();ctx.restore();
-        ctx.save();ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2.4;ctx.lineCap='round';
+        ctx.save();ctx.strokeStyle='rgba(255,255,255,'+fxVal(0.55,0.30)+')';ctx.lineWidth=fxVal(2.4,1.7);ctx.lineCap='round';
         const ux=f.vx/(spd||1),uy=f.vy/(spd||1),px=-uy,py=ux;
         for(let i=-2;i<=2;i++){
-          const ox=px*i*13,oy=py*i*13,len=34+spd*0.10-Math.abs(i)*16;
+          const ox=px*i*13,oy=py*i*13,len=(34+spd*0.10-Math.abs(i)*16)*fxVal(1,0.76);
           ctx.beginPath();ctx.moveTo(cx+ox-ux*18,cy+oy-uy*18);
           ctx.lineTo(cx+ox-ux*(18+len),cy+oy-uy*(18+len));ctx.stroke();
         }
@@ -7796,11 +7825,11 @@ function draw(){
   drawKillFx();
   drawDopaWorld();
   for(const fl of floaters){
-    const pop=fl.t<0.16?0.6+(fl.t/0.16)*0.75:1.35-Math.min(0.35,(fl.t-0.16)*0.9);
+    const pop=fl.t<0.16?fxVal(0.6,0.72)+(fl.t/0.16)*fxVal(0.75,0.46):fxVal(1.35,1.18)-Math.min(fxVal(0.35,0.24),(fl.t-0.16)*0.9);
     ctx.save();ctx.translate(fl.x,fl.y-fl.t*52);ctx.rotate(-0.03);ctx.scale(pop,pop);
     ctx.font='italic bold '+(fl.size||30)+'px sans-serif';ctx.textAlign='center';
     ctx.globalAlpha=Math.max(0,1-fl.t/1.1);
-    ctx.shadowColor=fl.color;ctx.shadowBlur=16;
+    ctx.shadowColor=fl.color;ctx.shadowBlur=fxVal(16,8);
     ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
     ctx.strokeText(fl.text,0,0);
     ctx.fillStyle=fl.color;ctx.fillText(fl.text,0,0);
@@ -8245,6 +8274,7 @@ document.getElementById('sfxVolumeRange').addEventListener('input',e=>setVolume(
 document.getElementById('sfxVolumeRange').addEventListener('change',()=>playSfx('ui'));
 document.getElementById('stickSensitivityRange').addEventListener('input',e=>setStickSensitivity(Number(e.target.value)));
 bindTitleTap('muteToggle',()=>toggleMute());
+bindTitleTap('dopaModeToggle',()=>toggleDopaMode());
 document.getElementById('attackModeToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleAttackMode();
 });
@@ -8304,6 +8334,7 @@ applyAttackModeSetting();
 applyVolumeSetting();
 applyStickSensitivitySetting();
 applyPracticeDelaySetting();
+applyDopaModeSetting();
 applyMatchSkins(p1);
 { const bv=document.getElementById('buildVersion');if(bv)bv.textContent=BUILD_VERSION; }
 updateLearnInfo();
@@ -8668,7 +8699,8 @@ window.OneHitArena={
     playing:!!(bgmAudio&&!bgmAudio.paused), fileMissing:bgmFileMissing,
     mp3Track:bgmAudioTrack,mp3Time:bgmAudio?+bgmAudio.currentTime.toFixed(2):0,
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
-  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,openLocker,closeLocker,grantSkin,
+  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
+    dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
     skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
@@ -8773,7 +8805,7 @@ function step(now){
 function simStep(rawDt,now){
   let dt=rawDt;
   if(slowmo>0){ slowmo-=dt; dt*=0.32; }
-  shake=Math.max(0,shake-46*dt);
+  shake=Math.max(0,shake-fxVal(46,62)*dt);
 
   if(roundState==='count'&&mode==='online'&&online.role==='guest'){
     onlineGuestInterpolate(dt);onlineGuestCorrect(dt);
@@ -8873,17 +8905,17 @@ function simStep(rawDt,now){
   for(let i=floaters.length-1;i>=0;i--){ floaters[i].t+=dt; if(floaters[i].t>1.1)floaters.splice(i,1); }
   for(let i=killFx.length-1;i>=0;i--){ killFx[i].t+=rawDt; if(killFx[i].t>=killFx[i].life)killFx.splice(i,1); }
   // ドパ演出の時間は実時間で進める（スローの影響を受けない）
-  dopa.flash=Math.max(0,dopa.flash-rawDt*2.6);
-  dopa.zoom=Math.max(0,dopa.zoom-rawDt*2.2);
+  dopa.flash=Math.max(0,dopa.flash-rawDt*fxVal(2.6,3.5));
+  dopa.zoom=Math.max(0,dopa.zoom-rawDt*fxVal(2.2,2.9));
   for(let i=dopa.rings.length-1;i>=0;i--){ dopa.rings[i].t+=rawDt;
     if(dopa.rings[i].t>=dopa.rings[i].life)dopa.rings.splice(i,1); }
   if(dopa.banner){ dopa.banner.t+=rawDt;
     if(dopa.banner.t>=dopa.banner.life)dopa.banner=null; }
   if(winner&&!simMode){ // 優勝紙吹雪
     dopa.confettiT-=rawDt;
-    if(dopa.confettiT<=0){ dopa.confettiT=0.14;
+    if(dopa.confettiT<=0){ dopa.confettiT=fxVal(0.14,0.22);
       const cols=['#ff4f6d','#ffd23d','#54d8ff','#8dffb0','#b06bff','#ffffff'];
-      for(let i=0;i<7;i++)particles.push({
+      for(let i=0;i<fxVal(7,4);i++)particles.push({
         x:80+Math.random()*(WORLD_W-160),y:-150-Math.random()*60,
         vx:(Math.random()-0.5)*130,vy:60+Math.random()*130,
         life:1.6+Math.random(),t:0,color:cols[(Math.random()*cols.length)|0],
