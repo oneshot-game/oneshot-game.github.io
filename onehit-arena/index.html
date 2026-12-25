@@ -163,7 +163,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-anime-skins</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-anime-redesign</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -345,7 +345,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-anime-skins';
+const BUILD_VERSION='v2026.12.25-anime-redesign';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1139,14 +1139,14 @@ const CHAR_SKINS=[
  {id:'panda',label:'パンダ',price:300,color:'#f7f7f7',dark:'#2b2b33',accent:'#2b2b33',pattern:'dots',hat:'ears'},
  {id:'champion',label:'チャンピオン',price:null,reward:'大会報酬',color:'#f5f7ff',dark:'#8a93b8',accent:'#ffd23d',pattern:'shine',hat:'laurel'},
  // アニメ風（定番モチーフのオリジナル。既存indexをずらさないよう末尾に追加）
- {id:'seifuku',label:'セーラー制服',price:300,color:'#3a4f8a',dark:'#22315e',accent:'#ff4f6d',pattern:'none',hat:'none',anime:1,hair:'long',hairColor:'#4a3220',eye:'#7a4a21',outfit:'sailor'},
- {id:'mahou',label:'魔法少女',price:450,color:'#ff8fc7',dark:'#c94f8f',accent:'#ffe259',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#ff5fa2',eye:'#ff4f8f',outfit:'dress'},
- {id:'hero',label:'ヒーロー',price:400,color:'#2f6bff',dark:'#173a8a',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#ffd23d',eye:'#2f6bff',outfit:'hero'},
- {id:'maid',label:'メイド',price:350,color:'#333344',dark:'#171724',accent:'#ffffff',pattern:'none',hat:'none',anime:1,hair:'bob',hairColor:'#5b3a29',eye:'#8a5a2b',outfit:'maid'},
- {id:'idol',label:'アイドル',price:400,color:'#54d8ff',dark:'#1b7fb8',accent:'#ff7ac8',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#54d8ff',eye:'#1b9fd8',outfit:'idol'},
- {id:'witch',label:'魔女っ子',price:380,color:'#7b4dff',dark:'#3d1f8a',accent:'#ffb03d',pattern:'stars',hat:'none',anime:1,hair:'long',hairColor:'#b06bff',eye:'#7b4dff',outfit:'witch'},
- {id:'gakuran',label:'学ラン',price:320,color:'#2e3440',dark:'#14181f',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#222222',eye:'#333333',outfit:'gakuran'},
- {id:'miko',label:'巫女',price:360,color:'#ffffff',dark:'#cfd2dd',accent:'#e33b3b',pattern:'none',hat:'none',anime:1,hair:'hime',hairColor:'#1a1a1a',eye:'#a33333',outfit:'miko'},
+ {id:'seifuku',label:'セーラー制服',price:300,color:'#3a4f8a',dark:'#22315e',accent:'#ff4f6d',pattern:'none',hat:'none',anime:1,hair:'long',hairColor:'#51321f',hairDark:'#2c1a12',hairLight:'#9a683f',eye:'#8a4a1d',outfit:'sailor'},
+ {id:'mahou',label:'魔法少女',price:450,color:'#ff8fc7',dark:'#c94f8f',accent:'#ffe259',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#ff6fae',hairDark:'#c93d7d',hairLight:'#ffc0da',eye:'#ff4f8f',outfit:'dress'},
+ {id:'hero',label:'ヒーロー',price:400,color:'#2f6bff',dark:'#173a8a',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#ff8a2a',hairDark:'#9a4a08',hairLight:'#ffc46b',eye:'#2f6bff',outfit:'hero'},
+ {id:'maid',label:'メイド',price:350,color:'#333344',dark:'#171724',accent:'#ffffff',pattern:'none',hat:'none',anime:1,hair:'bob',hairColor:'#7a4630',hairDark:'#462619',hairLight:'#c0835c',eye:'#9a5a24',outfit:'maid'},
+ {id:'idol',label:'アイドル',price:400,color:'#54d8ff',dark:'#1b7fb8',accent:'#ff7ac8',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#35c8f2',hairDark:'#1283b3',hairLight:'#a8ecff',eye:'#1599c9',outfit:'idol'},
+ {id:'witch',label:'魔女っ子',price:380,color:'#7b4dff',dark:'#3d1f8a',accent:'#ffb03d',pattern:'stars',hat:'none',anime:1,hair:'long',hairColor:'#a66cff',hairDark:'#6730b8',hairLight:'#d9bdff',eye:'#7b4dff',outfit:'witch'},
+ {id:'gakuran',label:'学ラン',price:320,color:'#2e3440',dark:'#14181f',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#252a36',hairDark:'#10131c',hairLight:'#68758e',eye:'#334155',outfit:'gakuran'},
+ {id:'miko',label:'巫女',price:360,color:'#ffffff',dark:'#cfd2dd',accent:'#e33b3b',pattern:'none',hat:'none',anime:1,hair:'hime',hairColor:'#211d28',hairDark:'#0f0d15',hairLight:'#655a78',eye:'#b92f3d',outfit:'miko'},
 ];
 const WEAPON_SKINS=[
  {id:'standard',label:'スタンダード',price:0,body:'#2b3550',tip:'#ffd166',grip:null,shape:'normal'},
@@ -5366,132 +5366,421 @@ function drawCharHat(c,skin,anim){
   c.restore();
 }
 
-// アニメ風スキン（髪・大きな目・衣装）。phase: back=体の後ろ / outfit / face / front=前髪と飾り
-function drawAnimeSkin(c,skin,anim,phase){
+// アニメ風スキン：約2頭身のちびキャラとして全身を描く。
+// 大きな頭・頭より狭い肩・低めの大きな目・大きな毛束の髪で、
+// 小さい対戦画面でもシルエットと衣装の特徴が読めるようにする。
+function drawAnimeCharacter(c,skin,anim,legSwing){
   if(!skin||!skin.anime)return;
-  const hc=skin.hairColor||'#333333', sway=Math.sin((anim||0)*8)*2;
+  const hc=skin.hairColor||'#333333';
+  const hd=skin.hairDark||'#1d1d2b';
+  const hl=skin.hairLight||'#ffffff';
+  const ink='#252038';
+  const sway=Math.sin((anim||0)*8)*1.6;
+  const lp=(legSwing===undefined?3:legSwing);
+  const outfit=skin.outfit;
   c.save();
-  if(phase==='back'){
-    if(skin.outfit==='hero'){ // 赤マント
-      c.fillStyle='#e33b3b';c.beginPath();c.moveTo(-8,-14);
-      c.quadraticCurveTo(-30,-4+sway,-28,16+sway);c.quadraticCurveTo(-16,10,-9,14);
-      c.closePath();c.fill();
+  c.lineJoin='round';c.lineCap='round';
+
+  function shape(fill,lw){
+    c.fillStyle=fill;c.fill();
+    c.strokeStyle=ink;c.lineWidth=lw||1.7;c.stroke();
+  }
+  function ellipse(x,y,rx,ry,fill,rot){
+    c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,7);shape(fill,1.5);
+  }
+  function limb(x1,y1,x2,y2,color,width){
+    c.strokeStyle=ink;c.lineWidth=(width||6)+2.4;
+    c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+    c.strokeStyle=color;c.lineWidth=width||6;
+    c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+  }
+  function bow(x,y,s,color){
+    c.fillStyle=color;
+    for(const d of [-1,1]){
+      c.beginPath();c.moveTo(x,y);
+      c.quadraticCurveTo(x+d*8*s,y-6*s,x+d*10*s,y-1*s);
+      c.quadraticCurveTo(x+d*8*s,y+5*s,x,y+2*s);c.closePath();shape(color,1.4);
     }
-    c.fillStyle=hc;
-    if(skin.hair==='long'||skin.hair==='hime'){
-      c.beginPath();c.moveTo(-15,-14);c.quadraticCurveTo(-17,4,-14,16);
-      c.lineTo(-9,11);c.lineTo(-5,17);c.lineTo(0,11);c.lineTo(5,16);
-      c.quadraticCurveTo(13,2,11,-14);c.quadraticCurveTo(0,-24,-15,-14);c.closePath();c.fill();
-    }else if(skin.hair==='twintail'){
-      for(const d of [-1,1]){
-        c.beginPath();c.moveTo(d*11,-18);
-        c.quadraticCurveTo(d*24,-12,d*22,4+sway*d);
-        c.quadraticCurveTo(d*21,14+sway*d,d*15,18);
-        c.quadraticCurveTo(d*13,4,d*9,-8);c.closePath();c.fill();
-        c.fillStyle=skin.accent;c.beginPath();c.arc(d*12,-18,3.6,0,7);c.fill();c.fillStyle=hc;
-      }
-    }else if(skin.hair==='bob'){
-      c.beginPath();c.arc(-1,-11,15,Math.PI*0.95,Math.PI*2.05);
-      c.quadraticCurveTo(14,4,9,5);c.lineTo(-12,5);c.quadraticCurveTo(-16,-2,-15,-11);c.closePath();c.fill();
+    ellipse(x,y,3*s,3*s,color);
+  }
+
+  // ---- 後ろのシルエット（マント・後ろ髪・ツインテール）----
+  if(outfit==='hero'){
+    c.beginPath();
+    c.moveTo(-7,-5);
+    c.quadraticCurveTo(-27,-2+sway,-31,13+sway);
+    c.quadraticCurveTo(-22,10,-18,17);
+    c.quadraticCurveTo(-13,9,-8,13);
+    c.closePath();shape('#d92f45',1.8);
+    c.strokeStyle='rgba(90,0,20,.35)';c.lineWidth=2;
+    c.beginPath();c.moveTo(-10,0);c.quadraticCurveTo(-20,5,-24,13);c.stroke();
+  }
+  if(outfit==='witch'){
+    c.beginPath();
+    c.moveTo(-10,-3);c.quadraticCurveTo(-24,3,-22,15);
+    c.lineTo(-14,11);c.lineTo(-9,16);c.closePath();shape('#3d1f8a',1.7);
+  }
+
+  c.fillStyle=hc;
+  if(skin.hair==='long'||skin.hair==='hime'){
+    c.beginPath();
+    c.moveTo(-17,-22);
+    c.quadraticCurveTo(-21,-4,-18,12);
+    c.lineTo(-13,7);c.lineTo(-9,14);c.lineTo(-4,8);c.lineTo(1,14);
+    c.lineTo(6,8);c.lineTo(11,13);c.lineTo(15,7);
+    c.quadraticCurveTo(19,-5,16,-22);
+    c.quadraticCurveTo(8,-31,-1,-31);
+    c.quadraticCurveTo(-12,-31,-17,-22);
+    c.closePath();shape(hc,1.8);
+    c.strokeStyle=hd;c.lineWidth=2;c.globalAlpha=.55;
+    for(const x of [-13,-6,8,13]){
+      c.beginPath();c.moveTo(x,-18);c.quadraticCurveTo(x-1,-2,x,9);c.stroke();
     }
-  }else if(phase==='outfit'){
-    const ac=skin.accent;
-    if(skin.outfit==='sailor'||skin.outfit==='miko'||skin.outfit==='dress'||skin.outfit==='idol'||skin.outfit==='witch'||skin.outfit==='maid'){
-      // スカート（プリーツ／フリル）
-      c.fillStyle=skin.outfit==='miko'?'#e33b3b':skin.outfit==='maid'?'#23232f':skin.dark;
-      c.beginPath();c.moveTo(-13,6);c.lineTo(13,6);c.lineTo(17,17);c.lineTo(-17,17);c.closePath();c.fill();
-      c.strokeStyle='rgba(0,0,0,.25)';c.lineWidth=1.6;
-      for(let x=-12;x<=12;x+=6){c.beginPath();c.moveTo(x*0.75,7);c.lineTo(x,16.5);c.stroke();}
-      if(skin.outfit==='dress'||skin.outfit==='idol'||skin.outfit==='maid'){
-        c.fillStyle='#ffffff';
-        for(let x=-15;x<=15;x+=5){c.beginPath();c.arc(x,17,3,0,7);c.fill();}
-      }
+    c.globalAlpha=1;
+  }else if(skin.hair==='twintail'){
+    for(const d of [-1,1]){
+      const lift=d<0?sway:-sway;
+      c.beginPath();
+      c.moveTo(d*12,-25);
+      c.quadraticCurveTo(d*25,-24,d*26,-9);
+      c.quadraticCurveTo(d*27,4+lift,d*20,15+lift);
+      c.lineTo(d*16,8+lift);c.lineTo(d*13,16+lift);
+      c.quadraticCurveTo(d*11,2,d*10,-12);
+      c.quadraticCurveTo(d*9,-21,d*12,-25);
+      c.closePath();shape(hc,1.8);
+      c.strokeStyle=hl;c.lineWidth=2.6;c.globalAlpha=.75;
+      c.beginPath();c.moveTo(d*17,-20);
+      c.quadraticCurveTo(d*22,-10,d*20,3+lift);c.stroke();
+      c.strokeStyle=hd;c.globalAlpha=.5;
+      c.beginPath();c.moveTo(d*13,-13);
+      c.quadraticCurveTo(d*16,-2,d*15,9+lift);c.stroke();
+      c.globalAlpha=1;
     }
-    if(skin.outfit==='sailor'){
-      c.fillStyle='#1d2a4d';c.beginPath();c.moveTo(-13,-16);c.lineTo(13,-16);c.lineTo(4,-3);c.lineTo(-5,-3);c.closePath();c.fill();
-      c.strokeStyle='#ffffff';c.lineWidth=2;c.beginPath();c.moveTo(-12,-13);c.lineTo(12,-13);c.stroke();
-      c.fillStyle='#e33b3b'; // 胸リボン
-      for(const d of [-1,1]){c.beginPath();c.moveTo(0,-5);c.lineTo(d*8,-9);c.lineTo(d*8,-1);c.closePath();c.fill();}
-      c.beginPath();c.arc(0,-5,2.6,0,7);c.fill();
-    }else if(skin.outfit==='miko'){
-      c.strokeStyle='#e33b3b';c.lineWidth=3;c.beginPath();c.moveTo(-6,-16);c.lineTo(2,-4);c.lineTo(10,-16);c.stroke();
-      c.fillStyle='#e33b3b';for(const d of [-1,1]){c.beginPath();c.moveTo(2,-3);c.lineTo(2+d*8,-7);c.lineTo(2+d*8,1);c.closePath();c.fill();}
-    }else if(skin.outfit==='maid'){
-      c.fillStyle='#ffffff';roundRectOn(c,-8,-8,17,15,5);c.fill(); // エプロン
-      c.fillStyle='#e33b3b';c.beginPath();c.arc(1,-10,3,0,7);c.fill();
-    }else if(skin.outfit==='hero'){
-      c.fillStyle='#ffd23d';c.fillRect(-14,4,28,5); // ベルト
-      c.fillStyle='#ffffff';c.beginPath();c.arc(1,-6,6.5,0,7);c.fill();
-      c.fillStyle='#e33b3b';drawStarOn(c,1,-6,5);
-    }else if(skin.outfit==='gakuran'){
-      c.fillStyle='#ffd23d';for(let y=-12;y<=8;y+=7){c.beginPath();c.arc(2,y,1.9,0,7);c.fill();}
-      c.strokeStyle='#14181f';c.lineWidth=3;c.beginPath();c.moveTo(-8,-17);c.lineTo(12,-17);c.stroke();
-    }else{ // dress / idol / witch: 胸のリボン＋フリル襟
+  }else if(skin.hair==='bob'){
+    c.beginPath();
+    c.moveTo(-17,-20);
+    c.quadraticCurveTo(-19,-2,-13,3);
+    c.quadraticCurveTo(-8,0,-4,3);c.lineTo(5,3);
+    c.quadraticCurveTo(12,3,15,-2);
+    c.quadraticCurveTo(18,-14,14,-23);
+    c.quadraticCurveTo(5,-31,-5,-30);
+    c.quadraticCurveTo(-14,-29,-17,-20);
+    c.closePath();shape(hc,1.8);
+  }
+
+  // ---- 短い脚と靴 ----
+  const legColor=
+    outfit==='gakuran'?'#232936':
+    outfit==='dress'?'#ff6fae':
+    outfit==='hero'?'#d92f45':
+    outfit==='idol'?'#1599c9':
+    outfit==='witch'?'#4b278f':'#fff7ee';
+  const shoeColor=
+    outfit==='sailor'?'#6b3a24':
+    outfit==='miko'?'#c92f3d':
+    outfit==='maid'||outfit==='gakuran'?'#252038':
+    outfit==='dress'?'#c93d7d':
+    outfit==='idol'?'#ff5f9e':'#252038';
+  limb(-4,11,-5+lp,19,legColor,5.6);
+  limb(5,11,6-lp,19,legColor,5.6);
+  ellipse(-4+lp,21,5.2,3,shoeColor);
+  ellipse(7-lp,21,5.2,3,shoeColor);
+  c.fillStyle='rgba(255,255,255,.75)';
+  c.beginPath();c.ellipse(-5+lp,20,2,1,0,0,7);c.fill();
+  c.beginPath();c.ellipse(6-lp,20,2,1,0,0,7);c.fill();
+
+  // ---- 後ろ腕（袖＋ミトン手）----
+  const sleeveColor=
+    outfit==='sailor'||outfit==='miko'?'#fff7ee':
+    outfit==='maid'?'#2b2b3d':
+    outfit==='hero'?'#2456d6':
+    outfit==='gakuran'?'#252b38':
+    outfit==='witch'?'#6d3bd1':
+    outfit==='idol'?'#35c8f2':'#ff8fc7';
+  limb(-8,0,-14,8,sleeveColor,6.4);
+  ellipse(-15,9,3.4,3.4,'#ffe2cf');
+
+  // ---- 小さい胴体（Aライン）----
+  const torsoColor=
+    outfit==='sailor'||outfit==='miko'?'#fff8ef':
+    outfit==='maid'?'#2b2b3d':
+    outfit==='hero'?'#2f6bff':
+    outfit==='gakuran'?'#252b38':
+    outfit==='witch'?'#7b4dff':
+    outfit==='idol'?'#eafaff':'#ff8fc7';
+  c.beginPath();
+  c.moveTo(-10,-4);
+  c.quadraticCurveTo(0,-7,11,-4);
+  c.quadraticCurveTo(12,4,10,10);
+  c.lineTo(-10,10);
+  c.quadraticCurveTo(-12,3,-10,-4);
+  c.closePath();shape(torsoColor,1.8);
+
+  // スカート／袴／ジャケット下部
+  if(outfit!=='hero'&&outfit!=='gakuran'){
+    const skirtColor=
+      outfit==='sailor'?'#263d78':
+      outfit==='miko'?'#d92f45':
+      outfit==='maid'?'#20202f':
+      outfit==='witch'?'#4b278f':
+      outfit==='idol'?'#1599c9':'#ff5f9e';
+    c.beginPath();
+    c.moveTo(-10,6);c.lineTo(11,6);
+    c.quadraticCurveTo(16,11,17,16);
+    c.quadraticCurveTo(8,18,0,16.5);
+    c.quadraticCurveTo(-9,18,-16,16);
+    c.quadraticCurveTo(-15,10,-10,6);
+    c.closePath();shape(skirtColor,1.8);
+    c.strokeStyle='rgba(20,16,45,.35)';c.lineWidth=1.5;
+    for(const x of [-10,-5,0,5,10]){
+      c.beginPath();c.moveTo(x*.72,7);c.lineTo(x,15.8);c.stroke();
+    }
+    if(outfit==='dress'||outfit==='idol'||outfit==='maid'){
       c.fillStyle='#ffffff';
-      for(let x=-9;x<=11;x+=5){c.beginPath();c.arc(x,-13,3.2,0,7);c.fill();}
-      c.fillStyle=ac;
-      for(const d of [-1,1]){c.beginPath();c.moveTo(1,-7);c.lineTo(1+d*9,-11);c.lineTo(1+d*9,-3);c.closePath();c.fill();}
-      c.beginPath();c.arc(1,-7,2.8,0,7);c.fill();
+      for(let x=-14;x<=14;x+=3.5){
+        c.beginPath();c.arc(x,16.2,1.9,0,7);c.fill();
+      }
     }
-  }else if(phase==='face'){
-    c.fillStyle='#ffe3cf';c.beginPath();c.ellipse(3,-11,11,9.5,0,0,7);c.fill(); // 肌
-    // 大きなアニメ目（横向き寄りの3/4）
-    for(const [ex,ew] of [[0,2.6],[9,3.4]]){
-      c.fillStyle='#ffffff';c.beginPath();c.ellipse(ex,-11,ew,4.6,0,0,7);c.fill();
-      c.fillStyle=skin.eye;c.beginPath();c.ellipse(ex+0.6,-10.6,ew*0.62,3.9,0,0,7);c.fill();
-      c.fillStyle='#1a1a2e';c.beginPath();c.ellipse(ex+0.8,-10.4,ew*0.32,2.2,0,0,7);c.fill();
-      c.fillStyle='#ffffff';c.beginPath();c.arc(ex+1.4,-12.4,1.15,0,7);c.fill();
-      c.strokeStyle='#1a1a2e';c.lineWidth=1.8;c.lineCap='round'; // まつげ
-      c.beginPath();c.arc(ex,-11.6,ew+0.7,Math.PI*1.08,Math.PI*1.92);c.stroke();
+  }else{
+    c.beginPath();
+    c.moveTo(-10,6);c.lineTo(11,6);c.lineTo(10,15);c.lineTo(-9,15);
+    c.closePath();shape(outfit==='hero'?'#173a8a':'#1c222e',1.7);
+  }
+
+  // ---- 衣装の大きな特徴 ----
+  if(outfit==='sailor'){
+    c.beginPath();
+    c.moveTo(-11,-5);c.lineTo(12,-5);c.lineTo(7,3);c.lineTo(-6,3);
+    c.closePath();shape('#263d78',1.6);
+    c.strokeStyle='#ffffff';c.lineWidth=2;
+    c.beginPath();c.moveTo(-9,-2.5);c.lineTo(10,-2.5);c.stroke();
+    bow(1,3,.82,'#e33b4e');
+  }else if(outfit==='dress'){
+    c.fillStyle='#ffffff';
+    for(let x=-8;x<=10;x+=4.5){c.beginPath();c.arc(x,-3.5,2.8,0,7);c.fill();}
+    bow(1,1,.9,'#ff3f8f');
+    c.fillStyle='#ffe259';drawStarOn(c,1,1,3.2);
+    c.strokeStyle='#ffffff';c.lineWidth=2;
+    c.beginPath();c.moveTo(-9,7);c.quadraticCurveTo(0,10,11,7);c.stroke();
+  }else if(outfit==='hero'){
+    ellipse(1,1,6.4,6.4,'#ffffff');
+    c.fillStyle='#e33b4e';drawStarOn(c,1,1,5);
+    c.fillStyle='#ffd23d';c.fillRect(-10,7,21,4);
+    c.strokeStyle=ink;c.lineWidth=1.4;c.strokeRect(-10,7,21,4);
+    ellipse(1,9,3,2.4,'#fff3b0');
+  }else if(outfit==='maid'){
+    c.beginPath();
+    c.moveTo(-7,-3);c.lineTo(8,-3);c.lineTo(10,12);
+    c.quadraticCurveTo(0,15,-9,12);c.closePath();shape('#ffffff',1.6);
+    c.strokeStyle='#d9d4e8';c.lineWidth=1.5;
+    c.beginPath();c.moveTo(-5,2);c.lineTo(7,2);c.stroke();
+    bow(1,-2,.72,'#e33b4e');
+  }else if(outfit==='idol'){
+    c.beginPath();
+    c.moveTo(-10,-4);c.lineTo(11,-4);c.lineTo(8,5);c.lineTo(-8,5);
+    c.closePath();shape('#35c8f2',1.5);
+    bow(1,1,.82,'#ff5f9e');
+    c.fillStyle='#ffe259';drawStarOn(c,-7,4,3.4);drawStarOn(c,9,4,3);
+  }else if(outfit==='witch'){
+    c.beginPath();
+    c.moveTo(-11,-4);c.quadraticCurveTo(0,-8,12,-4);
+    c.lineTo(8,4);c.lineTo(-7,4);c.closePath();shape('#4b278f',1.6);
+    bow(1,1,.78,'#ffb03d');
+    c.fillStyle='#ffe9a8';
+    drawStarOn(c,-7,8,2.7);drawStarOn(c,8,9,2.4);
+  }else if(outfit==='gakuran'){
+    c.fillStyle='#ffd23d';
+    for(const y of [-1,4,9]){c.beginPath();c.arc(2,y,1.9,0,7);c.fill();}
+    c.strokeStyle='#0f131c';c.lineWidth=2.4;
+    c.beginPath();c.moveTo(-7,-5);c.lineTo(10,-5);c.stroke();
+    c.fillStyle='#d92f45';c.fillRect(-11,1,5,7);
+    c.strokeStyle=ink;c.lineWidth=1.2;c.strokeRect(-11,1,5,7);
+  }else if(outfit==='miko'){
+    c.strokeStyle='#d92f45';c.lineWidth=3;
+    c.beginPath();c.moveTo(-6,-5);c.lineTo(1,3);c.lineTo(9,-5);c.stroke();
+    bow(1,4,.78,'#d92f45');
+    c.fillStyle='#ffd23d';c.beginPath();c.arc(1,4,2,0,7);c.fill();
+  }
+
+  // ---- 首と大きな顔 ----
+  c.fillStyle='#f2bda0';roundRectOn(c,-3,-7,7,6,2);c.fill();
+  c.beginPath();
+  c.moveTo(-15,-18);
+  c.quadraticCurveTo(-16,-7,-9,-2.5);
+  c.quadraticCurveTo(-2,1.5,5,-1.5);
+  c.quadraticCurveTo(15,-4,16,-15);
+  c.quadraticCurveTo(16,-27,5,-30);
+  c.quadraticCurveTo(-8,-31,-15,-18);
+  c.closePath();shape('#ffe2cf',1.8);
+  // 前髪の下の影
+  c.fillStyle='rgba(214,130,110,.20)';
+  c.beginPath();c.ellipse(0,-20,14,5,0,0,7);c.fill();
+  ellipse(-15,-11,3,4,'#ffe2cf');
+  ellipse(16,-11,3,4,'#ffe2cf');
+
+  // ---- 低めの大きな目 ----
+  const sharp=(outfit==='hero'||outfit==='gakuran');
+  for(const ex of [-6.5,8]){
+    const ew=ex<0?4.1:4.7, eh=sharp?5.2:6.2, ey=-11.5;
+    c.fillStyle='#ffffff';c.beginPath();c.ellipse(ex,ey,ew,eh,0,0,7);c.fill();
+    const iris=c.createLinearGradient(0,ey-eh,0,ey+eh);
+    iris.addColorStop(0,hd);iris.addColorStop(.38,skin.eye);iris.addColorStop(1,'#ffffff');
+    c.fillStyle=iris;
+    c.beginPath();c.ellipse(ex+.5,ey+.4,ew*.82,eh*.88,0,0,7);c.fill();
+    c.fillStyle='#17142b';
+    c.beginPath();c.ellipse(ex+.7,ey+.6,ew*.34,eh*.48,0,0,7);c.fill();
+    c.fillStyle='#ffffff';
+    c.beginPath();c.arc(ex-1,ey-2.6,1.45,0,7);c.fill();
+    c.beginPath();c.arc(ex+1.8,ey+2.4,.85,0,7);c.fill();
+    // 太い上まつげと目尻
+    c.strokeStyle='#211b35';c.lineWidth=2.5;
+    c.beginPath();c.arc(ex,ey-.4,ew+.5,Math.PI*1.05,Math.PI*1.95);c.stroke();
+    c.lineWidth=2;
+    c.beginPath();
+    c.moveTo(ex+(ex<0?-ew:ew),ey-2.8);
+    c.lineTo(ex+(ex<0?-ew-2.2:ew+2.4),ey-4.2);
+    c.stroke();
+    c.strokeStyle='rgba(33,27,53,.45)';c.lineWidth=1.2;
+    c.beginPath();c.arc(ex,ey+.8,ew*.8,Math.PI*.18,Math.PI*.82);c.stroke();
+  }
+  // 鼻・口・頬
+  c.strokeStyle='rgba(180,95,80,.75)';c.lineWidth=1.3;
+  c.beginPath();c.moveTo(3,-7.5);c.lineTo(2.2,-6.4);c.stroke();
+  c.fillStyle='rgba(255,120,155,.48)';
+  c.beginPath();c.ellipse(-10,-6,3.6,1.9,-.15,0,7);c.fill();
+  c.beginPath();c.ellipse(12,-6,3.6,1.9,.15,0,7);c.fill();
+  c.strokeStyle='#a83d55';c.lineWidth=1.8;
+  if(outfit==='hero'){
+    c.fillStyle='#7c2438';
+    c.beginPath();c.arc(4,-4.6,3,Math.PI*.08,Math.PI*.92);c.closePath();c.fill();
+    c.fillStyle='#ffffff';c.fillRect(1.8,-4.7,4.4,1.5);
+  }else if(outfit==='gakuran'){
+    c.beginPath();c.moveTo(1.5,-4.5);c.quadraticCurveTo(4,-3.6,6.5,-4.5);c.stroke();
+  }else{
+    c.beginPath();c.arc(4,-5.2,2.6,Math.PI*.15,Math.PI*.85);c.stroke();
+  }
+
+  // ---- 大きな毛束の前髪・横髪 ----
+  c.fillStyle=hc;
+  if(skin.hair==='spiky'){
+    c.beginPath();
+    c.moveTo(-16,-15);
+    c.lineTo(-20,-25);c.lineTo(-11,-22);c.lineTo(-10,-31);
+    c.lineTo(-2,-24);c.lineTo(2,-33);c.lineTo(7,-24);
+    c.lineTo(13,-30);c.lineTo(14,-21);c.lineTo(19,-24);
+    c.lineTo(16,-13);c.lineTo(10,-18);c.lineTo(5,-14);
+    c.lineTo(0,-19);c.lineTo(-5,-14);c.lineTo(-11,-18);
+    c.closePath();shape(hc,1.8);
+    c.strokeStyle=hl;c.lineWidth=2.6;c.globalAlpha=.8;
+    c.beginPath();c.moveTo(-8,-27);c.lineTo(-3,-21);c.stroke();
+    c.beginPath();c.moveTo(4,-29);c.lineTo(8,-22);c.stroke();
+    c.globalAlpha=1;
+  }else{
+    c.beginPath();
+    c.moveTo(-16,-14);
+    c.quadraticCurveTo(-17,-29,-4,-31);
+    c.quadraticCurveTo(10,-32,16,-23);
+    c.quadraticCurveTo(18,-17,15,-13);
+    c.lineTo(11,-18);c.lineTo(7,-14.5);c.lineTo(3,-19);
+    c.lineTo(-1,-14.5);c.lineTo(-5,-19);c.lineTo(-9,-14.5);
+    c.lineTo(-13,-18);
+    c.closePath();shape(hc,1.8);
+    // 横髪は顔を細く見せるフレーム。目にはかぶせない
+    for(const d of [-1,1]){
+      const x=d<0?-15:15;
+      c.beginPath();
+      c.moveTo(x,-22);
+      c.quadraticCurveTo(x+d*4,-10,x+d*1,skin.hair==='hime'?5:1);
+      c.lineTo(x-d*4,-3);
+      c.quadraticCurveTo(x-d*3,-13,x-d*2,-21);
+      c.closePath();shape(hc,1.6);
     }
-    c.fillStyle='rgba(255,130,160,.55)'; // 頬
-    c.beginPath();c.ellipse(11,-5.5,3.2,1.8,0,0,7);c.fill();
-    c.beginPath();c.ellipse(-3,-5.5,2.6,1.5,0,0,7);c.fill();
-    c.strokeStyle='#c25b6e';c.lineWidth=1.6;c.lineCap='round'; // 口
-    c.beginPath();c.arc(6,-4.6,2.2,Math.PI*0.15,Math.PI*0.85);c.stroke();
-  }else if(phase==='front'){
-    c.fillStyle=hc;
-    if(skin.hair==='spiky'){
-      c.beginPath();c.moveTo(-13,-12);c.lineTo(-15,-24);c.lineTo(-7,-18);c.lineTo(-5,-29);
-      c.lineTo(1,-19);c.lineTo(7,-28);c.lineTo(9,-18);c.lineTo(15,-23);c.lineTo(13,-11);
-      c.lineTo(7,-15);c.lineTo(2,-12);c.lineTo(-4,-15);c.lineTo(-9,-12);c.closePath();c.fill();
-    }else{
-      // 前髪（ギザギザ）
-      c.beginPath();c.moveTo(-13,-9);c.quadraticCurveTo(-13,-23,1,-23);
-      c.quadraticCurveTo(14,-23,13,-9);c.lineTo(9,-14);c.lineTo(5,-10);c.lineTo(1,-15);
-      c.lineTo(-3,-10);c.lineTo(-7,-14);c.lineTo(-10,-10);c.closePath();c.fill();
-      // 横髪
-      for(const d of [-1,1]){c.beginPath();c.moveTo(d*12,-16);
-        c.quadraticCurveTo(d*15,-4,d*12,4);c.lineTo(d*8,-2);c.lineTo(d*8,-14);c.closePath();c.fill();}
+    // 髪のハイライトと毛束の影
+    c.strokeStyle=hl;c.lineWidth=2.2;c.globalAlpha=.5;
+    c.beginPath();c.arc(0,-20,12.5,Math.PI*1.12,Math.PI*1.62);c.stroke();
+    c.lineWidth=2.2;
+    c.beginPath();c.moveTo(-13,-20);c.quadraticCurveTo(-14,-11,-12,-4);c.stroke();
+    c.beginPath();c.moveTo(14,-20);c.quadraticCurveTo(15,-11,13,-4);c.stroke();
+    c.strokeStyle=hd;c.globalAlpha=.28;c.lineWidth=1.5;
+    for(const x of [-8,-1,7]){
+      c.beginPath();c.moveTo(x,-27);c.quadraticCurveTo(x+1,-22,x,-18);c.stroke();
     }
-    if(skin.outfit==='dress'){ // 大きなリボン
-      c.fillStyle='#ff4f8f';
-      for(const d of [-1,1]){c.beginPath();c.moveTo(6,-21);c.lineTo(6+d*11,-26);c.lineTo(6+d*11,-16);c.closePath();c.fill();}
-      c.beginPath();c.arc(6,-21,3.4,0,7);c.fill();
-    }else if(skin.outfit==='maid'){ // ヘッドドレス
-      c.fillStyle='#ffffff';
-      for(let x=-10;x<=12;x+=5.5){c.beginPath();c.arc(x,-21,3.6,0,7);c.fill();}
-    }else if(skin.outfit==='witch'){ // とんがり帽子
-      c.fillStyle='#3d1f8a';
-      c.beginPath();c.ellipse(0,-19,17,4.5,-0.12,0,7);c.fill();
-      c.beginPath();c.moveTo(-10,-20);c.quadraticCurveTo(-2,-38,9,-40);
-      c.quadraticCurveTo(4,-30,10,-20);c.closePath();c.fill();
-      c.fillStyle='#ffb03d';c.fillRect(-9,-23,19,4);
-    }else if(skin.outfit==='idol'){ // 星ピン＋ヘッドセット
-      c.fillStyle='#ffe259';drawStarOn(c,11,-18,4.5);
-      c.strokeStyle='#333344';c.lineWidth=2.4;c.beginPath();c.arc(1,-12,13,Math.PI*1.05,Math.PI*1.75);c.stroke();
-      c.fillStyle='#333344';c.beginPath();c.arc(13,-6,2.6,0,7);c.fill();
-    }else if(skin.outfit==='miko'){ // 赤リボン
-      c.fillStyle='#e33b3b';
-      for(const d of [-1,1]){c.beginPath();c.moveTo(8,-20);c.lineTo(8+d*9,-25);c.lineTo(8+d*9,-15);c.closePath();c.fill();}
-      c.beginPath();c.arc(8,-20,3,0,7);c.fill();
-    }else if(skin.outfit==='hero'){ // 額当て
-      c.fillStyle='#e33b3b';roundRectOn(c,-12,-19,25,5.5,2.5);c.fill();
-      c.fillStyle='#ffd23d';drawStarOn(c,6,-16.2,3.2);
+    c.globalAlpha=1;
+    if(skin.hair==='twintail'){
+      // アホ毛
+      c.strokeStyle=hc;c.lineWidth=3;
+      c.beginPath();c.moveTo(0,-31);c.quadraticCurveTo(1,-38,7,-37);c.stroke();
+      c.strokeStyle=ink;c.lineWidth=1;
+      c.beginPath();c.moveTo(0,-31);c.quadraticCurveTo(1,-38,7,-37);c.stroke();
     }
   }
+
+  // 眉（前髪の上でも読めるよう薄く）
+  c.strokeStyle=hd;c.globalAlpha=.42;c.lineWidth=1.5;
+  if(sharp){
+    c.beginPath();c.moveTo(-10,-18);c.lineTo(-3,-16.5);c.stroke();
+    c.beginPath();c.moveTo(12,-18);c.lineTo(5,-16.5);c.stroke();
+  }else{
+    c.beginPath();c.arc(-6.5,-16.8,3.6,Math.PI*1.15,Math.PI*1.82);c.stroke();
+    c.beginPath();c.arc(8,-16.8,3.8,Math.PI*1.18,Math.PI*1.85);c.stroke();
+  }
+  c.globalAlpha=1;
+
+  // ---- 頭の大きな特徴 ----
+  if(outfit==='dress'){
+    bow(-13,-25,1.05,'#ff3f8f');
+    bow(14,-25,1.05,'#ff3f8f');
+    c.fillStyle='#ffe259';drawStarOn(c,1,-29,4);
+  }else if(outfit==='idol'){
+    bow(-13,-25,.9,'#ff5f9e');
+    bow(14,-25,.9,'#ff5f9e');
+    c.fillStyle='#ffe259';drawStarOn(c,12,-19,4.2);
+    c.strokeStyle='#252038';c.lineWidth=2.6;
+    c.beginPath();c.arc(0,-13,16.5,Math.PI*1.08,Math.PI*1.72);c.stroke();
+    ellipse(16,-8,3,4,'#252038');
+    c.strokeStyle='#252038';c.lineWidth=2;
+    c.beginPath();c.moveTo(15,-5);c.quadraticCurveTo(13,-1,8,-1);c.stroke();
+    ellipse(7,-1,2,2,'#ff5f9e');
+  }else if(outfit==='maid'){
+    c.fillStyle='#ffffff';
+    for(let x=-11;x<=12;x+=3.4){
+      c.beginPath();c.arc(x,-27.4,2.3,0,7);shape('#ffffff',1);
+    }
+    bow(13,-23,.72,'#e33b4e');
+  }else if(outfit==='witch'){
+    c.beginPath();c.ellipse(-1,-25,21,5.2,-.1,0,7);shape('#3d1f8a',1.8);
+    c.beginPath();
+    c.moveTo(-12,-27);
+    c.quadraticCurveTo(-8,-43,8,-46);
+    c.quadraticCurveTo(5,-36,11,-27);
+    c.closePath();shape('#5b2ea6',1.8);
+    c.fillStyle='#ffb03d';c.fillRect(-11,-30,22,4.5);
+    c.strokeStyle=ink;c.lineWidth=1.3;c.strokeRect(-11,-30,22,4.5);
+    c.fillStyle='#ffe259';drawStarOn(c,7,-38,3.6);
+  }else if(outfit==='miko'){
+    bow(-14,-24,.9,'#d92f45');
+    bow(15,-24,.9,'#d92f45');
+    c.fillStyle='#ffd23d';
+    c.beginPath();c.arc(-14,-24,2,0,7);c.fill();
+    c.beginPath();c.arc(15,-24,2,0,7);c.fill();
+  }else if(outfit==='hero'){
+    c.fillStyle='#d92f45';
+    roundRectOn(c,-15,-22,31,6,3);shape('#d92f45',1.5);
+    c.fillStyle='#ffd23d';drawStarOn(c,8,-19,3.4);
+    c.strokeStyle='#d92f45';c.lineWidth=4;
+    c.beginPath();c.moveTo(-14,-19);
+    c.quadraticCurveTo(-24,-14+sway,-25,-5+sway);c.stroke();
+  }else if(outfit==='sailor'){
+    ellipse(14,-22,3.2,3.2,'#e33b4e');
+    c.fillStyle='#ffffff';c.beginPath();c.arc(13,-23,1.1,0,7);c.fill();
+  }
+
+  // ---- 前腕。武器のグリップへつなぐ ----
+  limb(8,0,13,4,sleeveColor,6.6);
+  ellipse(13.5,4.5,3.5,3.5,'#ffe2cf');
   c.restore();
 }
+
 function drawWeaponShape(c,skin,gripColor){
   const w=skin||WEAPON_SKINS[0];
   c.save();
@@ -5643,16 +5932,18 @@ function drawFighter(f){
   const sliding=f.slideT>0;
   const squash=f.ground?1+Math.sin(f.anim*6)*0.03:1+Math.max(-0.12,Math.min(0.16,-f.vy/4200));
   ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
-  // legs
   const run=f.ground&&Math.abs(f.vx)>40;
   const lp=run?Math.sin(f.anim*14)*8:3;
-  ctx.strokeStyle=skinItem('char',f.skinChar).dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
+  const charSkin=skinItem('char',f.skinChar);
+  const bodyColor=charSkin.color||f.color, bodyDark=charSkin.dark||f.dark;
+  if(charSkin.anime){
+    drawAnimeCharacter(ctx,charSkin,f.anim,lp);
+  }else{
+  // legs
+  ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(-5,12);ctx.lineTo(-5+lp,21);ctx.stroke();
   ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(6-lp,21);ctx.stroke();
   // body（スキンで色・模様が変わる。判定・大きさは不変）
-  const charSkin=skinItem('char',f.skinChar);
-  drawAnimeSkin(ctx,charSkin,f.anim,'back');
-  const bodyColor=charSkin.color||f.color, bodyDark=charSkin.dark||f.dark;
   const gradKey=charSkin.id+bodyColor+bodyDark;
   if(!f._grad||f._gradKey!==gradKey){ const gr=ctx.createLinearGradient(0,-21,0,16);
     gr.addColorStop(0,bodyColor);gr.addColorStop(1,bodyDark);f._grad=gr;f._gradKey=gradKey; }
@@ -5660,11 +5951,6 @@ function drawFighter(f){
   ctx.fillStyle=bg;roundRect(-14,-20,28,36,13);ctx.fill();
   drawCharPattern(ctx,charSkin);
   ctx.strokeStyle='rgba(0,0,0,.28)';ctx.lineWidth=2;roundRect(-14,-20,28,36,13);ctx.stroke();
-  if(charSkin.anime){
-    drawAnimeSkin(ctx,charSkin,f.anim,'outfit');
-    drawAnimeSkin(ctx,charSkin,f.anim,'face');
-    drawAnimeSkin(ctx,charSkin,f.anim,'front');
-  }else{
   // belly
   ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.ellipse(2,6,8,10,0,0,7);ctx.fill();
   // scarf
@@ -5678,7 +5964,7 @@ function drawFighter(f){
   drawCharHat(ctx,charSkin,f.anim);
   }
   // gun（武器スキン）
-  ctx.save();ctx.translate(10,0);
+  ctx.save();ctx.translate(charSkin.anime?11:10,charSkin.anime?3:0);
   drawWeaponShape(ctx,skinItem('weapon',f.skinWeapon),bodyDark);
   ctx.restore();
   ctx.restore();
@@ -5689,25 +5975,26 @@ function drawFighter(f){
     roundRect(hb.x-r,hb.y-r,hb.w+r*2,hb.h+r*2,13);ctx.stroke();
   }
   // name + dash cooldown pip
+  const hudLift=charSkin.anime?10:0;
   ctx.font='bold 12px sans-serif';ctx.textAlign='center';
-  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(f.name,cx+1,f.y-11);
-  ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-12);
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(f.name,cx+1,f.y-11-hudLift);
+  ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-12-hudLift);
   // ダッシュストック（2つ）。相手の残りを見て撃つ読み合いの材料なので
   // 大きめに描き、切れている時は暗くする
   for(let i=0;i<2;i++){
     ctx.fillStyle=i<f.dashStock?'#ffe259':'rgba(255,255,255,.18)';
     ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.arc(cx-10+i*20,f.y-7,6.5,0,7);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.arc(cx-10+i*20,f.y-7-hudLift,6.5,0,7);ctx.fill();ctx.stroke();
   }
   // カウンターのクールダウン表示（頭上の輪。満タンで金色＝使える）
   {
     const ready=f.counterCd<=0;
     const frac=ready?1:1-f.counterCd/COUNTER_COOLDOWN;
     ctx.strokeStyle='rgba(255,255,255,.30)';ctx.lineWidth=3.5;
-    ctx.beginPath();ctx.arc(cx+27,f.y-7,7.5,0,7);ctx.stroke();
+    ctx.beginPath();ctx.arc(cx+27,f.y-7-hudLift,7.5,0,7);ctx.stroke();
     ctx.strokeStyle=ready?'#ffe259':'#8dffb0';
-    ctx.beginPath();ctx.arc(cx+27,f.y-7,7.5,-Math.PI/2,-Math.PI/2+frac*Math.PI*2);ctx.stroke();
-    if(ready){ ctx.fillStyle='#ffe259';ctx.beginPath();ctx.arc(cx+27,f.y-7,3,0,7);ctx.fill(); }
+    ctx.beginPath();ctx.arc(cx+27,f.y-7-hudLift,7.5,-Math.PI/2,-Math.PI/2+frac*Math.PI*2);ctx.stroke();
+    if(ready){ ctx.fillStyle='#ffe259';ctx.beginPath();ctx.arc(cx+27,f.y-7-hudLift,3,0,7);ctx.fill(); }
   }
   // カウンター受付窓中は判定半径（56px）まで一気に広がる輪で見せる
   // （ジャスト判定なので、輪が広がり切る前に弾が入らないと返らない）
@@ -6475,18 +6762,17 @@ let lockerOpen=false,lockerTab='char',lockerPreview=null;
 function drawPreviewChar(c,x,y,scale,combo){
   const cs=skinItem('char',combo.char),ws=skinItem('weapon',combo.weapon);
   c.save();c.translate(x,y);c.scale(scale,scale);
+  if(cs.anime){
+    drawAnimeCharacter(c,cs,1,3);
+  }else{
   c.strokeStyle=cs.dark||'#0d6e96';c.lineWidth=7;c.lineCap='round';
   c.beginPath();c.moveTo(-5,12);c.lineTo(-8,21);c.stroke();
   c.beginPath();c.moveTo(6,12);c.lineTo(9,21);c.stroke();
-  drawAnimeSkin(c,cs,1,'back');
   const gr=c.createLinearGradient(0,-21,0,16);
   gr.addColorStop(0,cs.color||'#22c8f5');gr.addColorStop(1,cs.dark||'#0d6e96');
   c.fillStyle=gr;roundRectOn(c,-14,-20,28,36,13);c.fill();
   drawCharPattern(c,cs);
   c.strokeStyle='rgba(0,0,0,.28)';c.lineWidth=2;roundRectOn(c,-14,-20,28,36,13);c.stroke();
-  if(cs.anime){
-    drawAnimeSkin(c,cs,1,'outfit');drawAnimeSkin(c,cs,1,'face');drawAnimeSkin(c,cs,1,'front');
-  }else{
   c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.ellipse(2,6,8,10,0,0,7);c.fill();
   c.fillStyle=cs.accent||'#ffe259';
   c.beginPath();c.moveTo(-12,-9);c.quadraticCurveTo(-26,-6,-30,2);
@@ -6496,7 +6782,7 @@ function drawPreviewChar(c,x,y,scale,combo){
   c.fillStyle='#10203f';c.beginPath();c.arc(9.2,-11.5,1.8,0,7);c.fill();
   drawCharHat(c,cs,1);
   }
-  c.save();c.translate(10,0);drawWeaponShape(c,ws,cs.dark||'#0d6e96');c.restore();
+  c.save();c.translate(cs.anime?11:10,cs.anime?3:0);drawWeaponShape(c,ws,cs.dark||'#0d6e96');c.restore();
   c.restore();
 }
 function drawLockerPreview(){
@@ -6513,11 +6799,12 @@ function drawLockerPreview(){
   c.fillStyle='#3f7d4e';roundRectOn(c,40,H2-52,W2-80,18,8);c.fill();
   c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
   const combo=lockerPreview||settings.skins;
-  drawPreviewChar(c,150,H2-105,2.5,combo);
+  drawPreviewChar(c,skinItem('char',combo.char).anime?118:150,H2-(skinItem('char',combo.char).anime?122:105),skinItem('char',combo.char).anime?3.45:2.5,combo);
   // 弾道サンプル: 銃口から右へ
-  drawTrailShape(c,255,H2-105,430,H2-135,combo.trail,3,
+  const trailY=H2-(skinItem('char',combo.char).anime?112:105);
+  drawTrailShape(c,255,trailY,430,trailY-30,combo.trail,3,
     skinItem('char',combo.char).color||'#22c8f5',9);
-  c.fillStyle='#fff';c.beginPath();c.arc(436,H2-136,8,0,7);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.arc(436,trailY-31,8,0,7);c.fill();
   const item=skinItem(lockerTab,combo[lockerTab]);
   const nameEl=document.getElementById('lockerPreviewName');
   if(nameEl)nameEl.textContent=item.label+
@@ -6537,7 +6824,7 @@ function drawSkinCard(cv2,cat,item){
   const c=cv2.getContext('2d');
   c.clearRect(0,0,cv2.width,cv2.height);
   const combo=Object.assign({},lockerPreview||settings.skins);combo[cat]=item.id;
-  if(cat==='char')drawPreviewChar(c,cv2.width/2-14,cv2.height/2+4,1.05,combo);
+  if(cat==='char')drawPreviewChar(c,cv2.width/2-(item.anime?18:14),cv2.height/2+4,item.anime?1.28:1.05,combo);
   else if(cat==='weapon'){
     drawPreviewChar(c,42,cv2.height/2+4,0.85,combo);
     c.save();c.translate(78,cv2.height/2);c.scale(1.7,1.7);
