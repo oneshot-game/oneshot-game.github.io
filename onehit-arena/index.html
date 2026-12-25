@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-aim-pose';
+const BUILD_VERSION='v2026.12.26-aim-grip-fix';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -8238,10 +8238,10 @@ function drawFighter(f){
     ctx.save();ctx.translate(hand.x,hand.y);ctx.scale(1/pose.sx,1/pose.sy);ctx.translate(-hand.x,-hand.y);
     const aim=animeAimPose(charSkin);
     drawAnimatedWeapon(ctx,skinItem('weapon',f.skinWeapon),bodyDark,pose,
-      hand.x-(aim?5:4.1),hand.y-(aim?6:0),65/60);
+      hand.x-(aim?7:4.1),hand.y-(aim?1:0),65/60);
     // 握った手（指）を銃のグリップの上に重ねて、持っているように見せる
     ctx.fillStyle='#f2d7c4';ctx.beginPath();
-    ctx.ellipse(hand.x+pose.wx,hand.y+pose.wy,aim?2.4:3.0,aim?2.1:2.6,0,0,7);ctx.fill();
+    ctx.ellipse(hand.x+pose.wx,hand.y+pose.wy,aim?2.9:3.0,aim?2.5:2.6,0,0,7);ctx.fill();if(aim){ctx.strokeStyle='rgba(120,72,52,.55)';ctx.lineWidth=.7;for(const fy of[-1.2,0,1.2]){ctx.beginPath();ctx.moveTo(hand.x+pose.wx-2.2,hand.y+pose.wy+fy);ctx.lineTo(hand.x+pose.wx+2.2,hand.y+pose.wy+fy);ctx.stroke();}}
     ctx.restore();
     ctx.restore();
   }else if(charSkin.anime){
@@ -9192,9 +9192,9 @@ function drawPreviewChar(c,x,y,scale,combo){
     const phand=animeHandPos(cs,ANIME_PREVIEW_RECT);
     const paim=animeAimPose(cs);
     drawAnimatedWeapon(c,ws,cs.dark||'#0d6e96',previewPose,
-      phand.x-(paim?5:4),phand.y-(paim?7:0),1);
+      phand.x-(paim?7:4),phand.y-(paim?1:0),1);
     c.fillStyle='#f2d7c4';c.beginPath();
-    c.ellipse(phand.x+previewPose.wx,phand.y+previewPose.wy,paim?3.6:4.6,paim?3.1:4.0,0,0,7);c.fill();
+    c.ellipse(phand.x+previewPose.wx,phand.y+previewPose.wy,paim?4.2:4.6,paim?3.6:4.0,0,0,7);c.fill();if(paim){c.strokeStyle='rgba(120,72,52,.55)';c.lineWidth=.9;for(const fy of[-1.7,0,1.7]){c.beginPath();c.moveTo(phand.x+previewPose.wx-3.2,phand.y+previewPose.wy+fy);c.lineTo(phand.x+previewPose.wx+3.2,phand.y+previewPose.wy+fy);c.stroke();}}
     c.restore();
   }else if(cs.anime){
     drawAnimeCharacter(c,cs,1,3);
