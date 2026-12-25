@@ -64,16 +64,12 @@
   #game.layoutEditing .touch.layoutHidden { opacity:.32; filter:grayscale(1); outline-color:rgba(255,90,90,.95); outline-style:dotted; }
   #game.layoutEditing .touch.layoutHidden.selected { outline-color:#8df5ff; outline-style:solid; }
   #overlay { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; background:rgba(5,8,25,.72); border-radius:10px; color:#fff; text-align:center; padding:10px 16px; }
-  #overlay h1 { font-size:min(6vw,42px); font-size:clamp(22px,4.6cqw,42px); letter-spacing:.10em; margin-bottom:0; font-style:italic; font-weight:900; transform:skewX(-6deg); filter:drop-shadow(0 3px 0 rgba(10,16,44,.9)) drop-shadow(0 0 14px rgba(84,216,255,.45)); }
-  #overlay h1 .logoOne { background:linear-gradient(180deg,#ffffff 18%,#aef3ff 48%,#22c8f5 82%); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #overlay h1 .logoShot { background:linear-gradient(180deg,#fff3b0 12%,#ffe259 45%,#ff4fa3 90%); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #overlay { background:linear-gradient(180deg,rgba(5,8,25,.58),rgba(5,8,25,.78)); backdrop-filter:blur(1.5px); }
+  #overlay h1 { font-size:min(6vw,38px); font-size:clamp(20px,4cqw,38px); letter-spacing:.14em; margin-bottom:2px; text-shadow:0 3px 0 #243b8f,0 6px 18px rgba(0,0,0,.6); }
   #overlay p { font-size:min(3vw,13px); font-size:clamp(9px,1.55cqw,13px); line-height:1.38; color:#cfdcff; }
-  #startBtn { margin-top:6px; padding:8px 36px; font-size:17px; font-weight:900; font-style:italic; letter-spacing:.06em; color:#08122e; background:linear-gradient(100deg,#8df5ff,#ffe259 55%,#ff8ad8); border:2px solid rgba(255,255,255,.85); border-radius:999px; cursor:pointer; box-shadow:0 6px 0 #7a4a9e,0 0 22px rgba(255,226,89,.55),0 10px 24px rgba(0,0,0,.5); animation:startGlow 1.8s ease-in-out infinite; }
-  @keyframes startGlow { 0%,100%{box-shadow:0 6px 0 #7a4a9e,0 0 14px rgba(255,226,89,.40),0 10px 24px rgba(0,0,0,.5)} 50%{box-shadow:0 6px 0 #7a4a9e,0 0 30px rgba(141,245,255,.75),0 10px 24px rgba(0,0,0,.5)} }
+  #startBtn { margin-top:6px; padding:8px 32px; font-size:16px; font-weight:bold; color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 0 #b96a1e,0 10px 24px rgba(0,0,0,.5); }
   #startBtn:active { transform:translateY(4px); box-shadow:0 2px 0 #b96a1e; }
   .btnRow { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; align-items:center; margin-top:5px; max-width:96%; }
-  .smallBtn { padding:5px 11px; font-size:11px; font-weight:bold; color:#eaf1ff; background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(120,160,255,.10)); border:2px solid rgba(141,245,255,.38); border-radius:999px; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 10px rgba(0,0,0,.35); }
+  .smallBtn { padding:5px 10px; font-size:11px; font-weight:bold; color:#eaf1ff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.35); border-radius:999px; cursor:pointer; }
   .smallBtn:active { background:rgba(255,255,255,.32); }
   .smallBtn:disabled { opacity:.45; cursor:default; }
   .diffBtn.active, .trainCountBtn.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
@@ -176,7 +172,7 @@
     <div id="btnDash" class="touch btn">ダッシュ</div>
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
-      <h1><span class="logoOne">ONE</span> <span class="logoShot">SHOT</span></h1>
+      <h1>ONE SHOT</h1>
       <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-oneshot-randomcpu</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
@@ -373,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-no-3d';
+const BUILD_VERSION='v2026.12.25-no-3d-neon-revert';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -5209,29 +5205,12 @@ function drawDopaScreen(){
     ctx.restore();
     ctx.save();ctx.translate(W/2,H/2-66);ctx.rotate(-0.035);
     ctx.scale(scale,scale);ctx.globalAlpha=alpha;ctx.textAlign='center';
-    // 斬撃バー（上下の斜めストリーク）
-    const slashP=Math.min(1,b.t/0.14), slashEase=1-Math.pow(1-slashP,3);
-    ctx.save();ctx.globalAlpha=alpha*fxVal(0.9,0.65);
-    for(const [yy,col,len] of [[-fxVal(78,70),'#54d8ff',fxVal(430,370)],[fxVal(34,30),b.color,fxVal(390,335)]]){
-      const lg=ctx.createLinearGradient(-len/2,0,len/2,0);
-      lg.addColorStop(0,'rgba(255,255,255,0)');lg.addColorStop(0.5,col);lg.addColorStop(1,'rgba(255,255,255,0)');
-      ctx.fillStyle=lg;
-      ctx.save();ctx.translate(0,yy);ctx.transform(1,0,-0.55,1,0,0);
-      ctx.fillRect(-len*slashEase/2,-2.5,len*slashEase,5);ctx.restore();
-    }
-    ctx.restore();
-    ctx.font='italic 900 '+fxVal(96,86)+'px sans-serif';
+    ctx.font='italic bold '+fxVal(92,84)+'px sans-serif';
     ctx.shadowColor=b.color;ctx.shadowBlur=fxVal(34,15);
     ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=fxVal(16,12);
     ctx.strokeText(b.text,0,0);
-    // 色ずれ（クロマティック）: 青とピンクをわずかにずらす
-    ctx.shadowBlur=0;ctx.globalAlpha=alpha*fxVal(0.55,0.34);
-    ctx.fillStyle='#54d8ff';ctx.fillText(b.text,-fxVal(4,2.5),0);
-    ctx.fillStyle='#ff4fa3';ctx.fillText(b.text,fxVal(4,2.5),0);
-    ctx.globalAlpha=alpha;
-    const banGrad=ctx.createLinearGradient(0,-70,0,14);
-    banGrad.addColorStop(0,'#ffffff');banGrad.addColorStop(0.55,'#ffffff');banGrad.addColorStop(1,b.color);
-    ctx.fillStyle=banGrad;ctx.fillText(b.text,0,0);
+    ctx.fillStyle='#ffffff';ctx.fillText(b.text,0,0);
+    ctx.shadowBlur=0;
     ctx.fillStyle=b.color;ctx.fillRect(-fxVal(190,168),18,fxVal(380,336),fxVal(7,5));
     if(b.sub){
       ctx.font='italic bold '+fxVal(40,36)+'px sans-serif';
@@ -7033,26 +7012,7 @@ function drawPlatform(p){
     gr.addColorStop(0,'#57c96b');gr.addColorStop(0.35,'#3da854');gr.addColorStop(1,'#8a6538');p._grad=gr; }
   const g=p._grad;
   ctx.fillStyle=g; roundRect(p.x,p.y,p.w,p.h,8); ctx.fill();
-  // ネオンのリムライト（上面の発光ライン＋端の光）。見た目だけ。
-  const rimPulse=0.55+0.25*Math.sin(timeMs/520+p.x*0.01);
-  ctx.save();
-  ctx.shadowColor='#54ffd8';ctx.shadowBlur=fxVal(13,7);
-  ctx.strokeStyle='rgba(140,255,226,'+(fxVal(0.95,0.72)*rimPulse+0.25).toFixed(3)+')';
-  ctx.lineWidth=2.6;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(p.x+5,p.y+2.5);ctx.lineTo(p.x+p.w-5,p.y+2.5);ctx.stroke();
-  ctx.shadowBlur=0;
-  ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.2;
-  ctx.beginPath();ctx.moveTo(p.x+8,p.y+1.6);ctx.lineTo(p.x+p.w-8,p.y+1.6);ctx.stroke();
-  // 島の下側に結晶のきらめき（小さな菱形）
-  ctx.fillStyle='rgba(141,245,255,'+fxVal(0.75,0.5)+')';
-  const shards=p.main?5:3;
-  for(let i=0;i<shards;i++){
-    const sx=p.x+p.w*(0.22+0.56*(shards===1?0.5:i/(shards-1))), sy=p.y+p.h+(p.main?30:20)+((i*17)%14);
-    const r=3.2+((i*7)%3);
-    ctx.beginPath();ctx.moveTo(sx,sy-r*1.7);ctx.lineTo(sx+r,sy);ctx.lineTo(sx,sy+r*1.7);ctx.lineTo(sx-r,sy);ctx.closePath();ctx.fill();
-  }
-  ctx.restore();
-  ctx.fillStyle='rgba(255,255,255,.35)'; roundRect(p.x+4,p.y+4,p.w-8,4,2); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.35)'; roundRect(p.x+4,p.y+2,p.w-8,5,3); ctx.fill();
 }
 function drawSolid(s){
   // 遮蔽物: 石の柱。足場（緑の島）と区別できるよう灰色のブロック＋
@@ -8338,7 +8298,6 @@ function drawPracticeTurret(){
   ctx.fillText(practiceTurretOn?('次の弾まで '+Math.max(0,practiceTurretT).toFixed(1)+'秒'):'オフ',t.x,t.y+38);
 }
 function drawHUD(){
-  if(roundState==='title')return; // タイトルではスコアHUDを出さない（ロゴと重なるため）
   ctx.textAlign='center';
   if(mode==='practice'){
     ctx.font='bold 26px sans-serif';ctx.fillStyle='#ffe259';
@@ -8383,44 +8342,17 @@ function drawHUD(){
     }
     return;
   }
-  // スコアHUD: ガラス板＋菱形ピップ＋斜めネームプレート（見た目だけ）
-  ctx.save();
-  const hudGrad=ctx.createLinearGradient(W/2-330,8,W/2+330,58);
-  hudGrad.addColorStop(0,'rgba(34,200,245,.30)');hudGrad.addColorStop(0.5,'rgba(8,14,40,.62)');hudGrad.addColorStop(1,'rgba(255,79,163,.30)');
-  ctx.fillStyle=hudGrad;
-  ctx.beginPath();
-  ctx.moveTo(W/2-338,10);ctx.lineTo(W/2+338,10);ctx.lineTo(W/2+318,56);ctx.lineTo(W/2-318,56);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.38)';ctx.lineWidth=1.6;ctx.stroke();
-  ctx.strokeStyle='rgba(141,245,255,.75)';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(W/2-338,10);ctx.lineTo(W/2-318,56);ctx.stroke();
-  ctx.strokeStyle='rgba(255,138,216,.75)';
-  ctx.beginPath();ctx.moveTo(W/2+338,10);ctx.lineTo(W/2+318,56);ctx.stroke();
-  ctx.restore();
+  // score pips
   for(let i=0;i<WIN_SCORE;i++){
-    const pip=(cx,filled,color)=>{
-      ctx.save();ctx.translate(cx,33);ctx.rotate(Math.PI/4);
-      if(filled){ctx.shadowColor=color;ctx.shadowBlur=fxVal(13,7);ctx.fillStyle=color;}
-      else ctx.fillStyle='rgba(255,255,255,.18)';
-      const r=filled?8.5:7;
-      ctx.fillRect(-r/1.35,-r/1.35,r*1.48,r*1.48);
-      ctx.shadowBlur=0;
-      if(filled){ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(-2,-2,4,4);}
-      ctx.restore();
-    };
-    pip(W/2-196+i*26,i<p1.score,'#22c8f5');
-    pip(W/2+196-i*26,i<p2.score,'#ff4fa3');
+    ctx.fillStyle=i<p1.score?'#22c8f5':'rgba(255,255,255,.22)';
+    ctx.beginPath();ctx.arc(W/2-196+i*26,34,9,0,7);ctx.fill();
+    ctx.fillStyle=i<p2.score?'#ff4fa3':'rgba(255,255,255,.22)';
+    ctx.beginPath();ctx.arc(W/2+196-i*26,34,9,0,7);ctx.fill();
   }
-  ctx.save();ctx.translate(W/2,47);ctx.transform(1,0,-0.12,1,0,0);
-  ctx.font='italic 900 32px sans-serif';
-  const scoreGrad=ctx.createLinearGradient(-52,0,52,0);
-  scoreGrad.addColorStop(0,'#aef3ff');scoreGrad.addColorStop(0.5,'#ffffff');scoreGrad.addColorStop(1,'#ffc2e2');
-  ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
-  ctx.strokeText(p1.score+'  -  '+p2.score,0,0);
-  ctx.fillStyle=scoreGrad;ctx.fillText(p1.score+'  -  '+p2.score,0,0);
-  ctx.restore();
-  ctx.font='italic bold 14px sans-serif';
-  ctx.fillStyle='#aef3ff';ctx.fillText(p1.name,W/2-272,38);
-  ctx.fillStyle='#ffc2e2';ctx.fillText(p2.name,W/2+272,38);
+  ctx.font='bold 30px sans-serif';ctx.fillStyle='#fff';
+  ctx.fillText(p1.score+'  -  '+p2.score,W/2,46);
+  ctx.font='bold 13px sans-serif';ctx.fillStyle='#bcd2ff';
+  ctx.fillText(p1.name,W/2-248,38);ctx.fillText(p2.name,W/2+248,38);
   ctx.font='bold 12px sans-serif';ctx.fillStyle='#ffe9a8';
   if(mode==='online'){
     const stale=performance.now()-online.lastRemoteAt>2500;
@@ -8444,19 +8376,10 @@ function drawHUD(){
     const num=Math.min(3,Math.max(1,Math.ceil(roundTimer/0.8)));
     const frac=(roundTimer-(num-1)*0.8)/0.8; // 1→0
     const pop=1+Math.max(0,frac-0.75)*fxVal(2.2,1.15); // 出た瞬間だけ大きく
-    ctx.save();ctx.translate(W/2,H/2-40);
-    // 数字の周りの衝撃リング
-    ctx.save();ctx.globalAlpha=Math.max(0,frac-0.55)*fxVal(1.4,0.9);
-    ctx.strokeStyle='#8df5ff';ctx.lineWidth=4;
-    ctx.beginPath();ctx.arc(0,8,86+(1-frac)*130,0,7);ctx.stroke();ctx.restore();
-    ctx.scale(pop,pop);ctx.transform(1,0,-0.08,1,0,0);
-    ctx.font='italic 900 '+fxVal(154,140)+'px sans-serif';
-    const cntGrad=ctx.createLinearGradient(0,-58,0,54);
-    cntGrad.addColorStop(0,'#ffffff');cntGrad.addColorStop(0.5,'#ffe259');cntGrad.addColorStop(1,'#ff8a3d');
-    ctx.shadowColor='#ffd23d';ctx.shadowBlur=fxVal(30,16);
-    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=15;
-    ctx.strokeText(String(num),0,50);
-    ctx.shadowBlur=0;ctx.fillStyle=cntGrad;ctx.fillText(String(num),0,50);
+    ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
+    ctx.font='bold '+fxVal(150,138)+'px sans-serif';ctx.fillStyle='#ffe259';
+    ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=14;
+    ctx.strokeText(String(num),0,50);ctx.fillText(String(num),0,50);
     ctx.restore();
   }else if(roundState==='count'){
     ctx.font='bold 64px sans-serif';ctx.fillStyle='#ffe259';
@@ -8468,13 +8391,9 @@ function drawHUD(){
     const pop=1+goFlashT*fxVal(0.9,0.42);
     ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
     ctx.globalAlpha=Math.min(1,goFlashT*fxVal(2.5,1.9));
-    ctx.font='italic 900 '+fxVal(136,122)+'px sans-serif';
-    const goGrad=ctx.createLinearGradient(0,-52,0,48);
-    goGrad.addColorStop(0,'#ffffff');goGrad.addColorStop(0.5,'#7dff8a');goGrad.addColorStop(1,'#12c95e');
-    ctx.shadowColor='#2ee66b';ctx.shadowBlur=fxVal(32,17);
-    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=15;
-    ctx.strokeText('GO!',0,45);
-    ctx.shadowBlur=0;ctx.fillStyle=goGrad;ctx.fillText('GO!',0,45);
+    ctx.font='bold '+fxVal(130,118)+'px sans-serif';ctx.fillStyle='#7dff8a';
+    ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=14;
+    ctx.strokeText('GO!',0,45);ctx.fillText('GO!',0,45);
     ctx.restore();
   }
   if(roundState==='roundEnd'&&!winner){
@@ -8489,14 +8408,6 @@ function drawHUD(){
   }
   if(winner){
     ctx.fillStyle='rgba(5,8,25,.55)';ctx.fillRect(0,0,W,H);
-    // 勝利の放射光（ゆっくり回る・通常時は薄く）
-    ctx.save();ctx.translate(W/2,H/2-30);ctx.rotate(timeMs/5200);
-    ctx.globalAlpha=fxVal(0.20,0.11);ctx.fillStyle='#ffe259';
-    for(let i=0;i<12;i++){
-      ctx.rotate(Math.PI/6);
-      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(560,-26);ctx.lineTo(560,26);ctx.closePath();ctx.fill();
-    }
-    ctx.restore();ctx.globalAlpha=1;
     const winPop=1+fxVal(0.05,0.024)*Math.sin(timeMs/130);
     ctx.save();ctx.translate(W/2,H/2-30);ctx.rotate(-0.03);ctx.scale(winPop,winPop);
     ctx.font='italic bold 76px sans-serif';ctx.fillStyle='#ffe259';
@@ -8563,25 +8474,6 @@ function draw(){
       }
     }
   }
-  // 高速移動のスピードライン（全モード共通・見た目だけ）
-  for(const f of [p1,p2])if(f.alive){
-    const spd=Math.hypot(f.vx,f.vy);
-    if(spd>540&&roundState==='fight'){
-      const cx=f.x+f.w/2,cy=f.y+f.h/2,ux=f.vx/spd,uy=f.vy/spd,px=-uy,py=ux;
-      ctx.save();ctx.lineCap='round';
-      for(let i=-2;i<=2;i++){
-        if(i===0)continue;
-        const off=i*11,len=(26+spd*0.055-Math.abs(i)*9)*fxVal(1,0.72);
-        ctx.strokeStyle='rgba(255,255,255,'+(fxVal(0.5,0.28)*(1-Math.abs(i)*0.18)).toFixed(3)+')';
-        ctx.lineWidth=fxVal(2.4,1.7);
-        ctx.beginPath();
-        ctx.moveTo(cx+px*off-ux*20,cy+py*off-uy*20);
-        ctx.lineTo(cx+px*off-ux*(20+len),cy+py*off-uy*(20+len));
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
   drawFighter(p1);
   if(mode==='online'&&online.role==='host'&&p2.alive&&(roundState==='fight'||roundState==='count')){
     // ホスト画面の相手は入力が片道遅れて届くぶん過去の姿。速度で現在へ
@@ -8636,24 +8528,10 @@ function draw(){
       ctx.beginPath();ctx.moveTo(b.x-b.vx*(0.045+0.025*bRatio),b.y-b.vy*(0.045+0.025*bRatio));
       ctx.lineTo(b.x,b.y);ctx.stroke();
     }
-    const bulletCol=b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color);
     drawTrailShape(ctx,b.x-b.vx*(0.045+0.02*bRatio),b.y-b.vy*(0.045+0.02*bRatio),
       b.x,b.y,b.owner.skinTrail||'standard',(b.id||0)+timeMs/700,
-      bulletCol,5+2.5*bRatio);
-    // 発光ハロー＋リング＋白熱コア（見た目だけ、判定は不変）
-    ctx.save();
-    const haloR=13+7*bRatio;
-    const halo=ctx.createRadialGradient(b.x,b.y,1,b.x,b.y,haloR);
-    halo.addColorStop(0,'rgba(255,255,255,'+fxVal(0.95,0.8)+')');
-    halo.addColorStop(0.35,bulletCol);
-    halo.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.globalAlpha=fxVal(0.85,0.62);ctx.fillStyle=halo;
-    ctx.beginPath();ctx.arc(b.x,b.y,haloR,0,7);ctx.fill();
-    ctx.globalAlpha=fxVal(0.9,0.65);ctx.strokeStyle=bulletCol;ctx.lineWidth=1.8;
-    ctx.beginPath();ctx.arc(b.x,b.y,7+2.4*bRatio+Math.sin(timeMs/55+(b.id||0))*0.9,0,7);ctx.stroke();
-    ctx.globalAlpha=1;ctx.fillStyle='#fff';
-    ctx.beginPath();ctx.arc(b.x,b.y,4.2+1.3*bRatio,0,7);ctx.fill();
-    ctx.restore();
+      b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color),5+2.5*bRatio);
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,4.2+1.3*bRatio,0,7);ctx.fill();
   }
   for(const pt of particles){
     ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(pt.rot);
@@ -8676,17 +8554,6 @@ function draw(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
-  ctx.restore();
-  // 画面の締め: 周辺減光＋上からの光（目に優しい濃さ）
-  ctx.save();
-  const vig=ctx.createRadialGradient(W/2,H/2,H*0.42,W/2,H/2,H*0.92);
-  vig.addColorStop(0,'rgba(2,4,18,0)');
-  vig.addColorStop(1,'rgba(2,4,18,'+fxVal(0.42,0.30)+')');
-  ctx.fillStyle=vig;ctx.fillRect(0,0,W,H);
-  const topLight=ctx.createLinearGradient(0,0,0,H*0.4);
-  topLight.addColorStop(0,'rgba(141,245,255,'+fxVal(0.10,0.07)+')');
-  topLight.addColorStop(1,'rgba(141,245,255,0)');
-  ctx.fillStyle=topLight;ctx.fillRect(0,0,W,H*0.4);
   ctx.restore();
   drawDopaScreen();
   drawHUD();
