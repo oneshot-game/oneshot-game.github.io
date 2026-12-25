@@ -163,7 +163,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-motion-foot</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-kill-motion</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -291,6 +291,7 @@
         <button class="smallBtn lockerTab" data-cat="aura">オーラ</button>
         <button class="smallBtn lockerTab" data-cat="motion">軌跡</button>
         <button class="smallBtn lockerTab" data-cat="foot">足元</button>
+        <button class="smallBtn lockerTab" data-cat="kill">キルモーション</button>
       </div>
       <div id="lockerMain">
         <div id="lockerPreviewBox">
@@ -348,7 +349,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-motion-foot';
+const BUILD_VERSION='v2026.12.25-kill-motion';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1112,7 +1113,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none',foot:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none'],foot:['none']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none',foot:'none',kill:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1213,7 +1214,19 @@ const FOOT_SKINS=[
  {id:'void',label:'深淵の魔法陣',price:650},
  {id:'divine',label:'神聖な魔法陣',price:null,reward:'大会報酬'},
 ];
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS,motion:MOTION_SKINS,foot:FOOT_SKINS};
+const KILL_SKINS=[
+ {id:'none',label:'スタンダード',price:0},
+ {id:'explosion',label:'爆発フィニッシュ',price:300},
+ {id:'confetti',label:'紙吹雪フィニッシュ',price:350},
+ {id:'heart',label:'ハートバースト',price:300},
+ {id:'sakura',label:'桜吹雪フィニッシュ',price:350},
+ {id:'lightning',label:'雷落とし',price:450},
+ {id:'rainbow',label:'虹の柱',price:500},
+ {id:'galaxy',label:'銀河爆発',price:600},
+ {id:'void',label:'深淵に吸い込まれる',price:650},
+ {id:'divine',label:'神罰',price:null,reward:'大会報酬'},
+];
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS,motion:MOTION_SKINS,foot:FOOT_SKINS,kill:KILL_SKINS};
 function skinRarity(item){
   if(!item)return '';
   if(item.reward)return 'LEGEND';
@@ -1239,7 +1252,7 @@ sanitizeSkins();
 // 戻す時は false にするだけで、価格・所有の仕組みはそのまま残る。
 const COINS_INFINITE=true;
 function coinsLabel(){ return COINS_INFINITE?'コイン ∞':'コイン '+settings.coins; }
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura,motion:settings.skins.motion,foot:settings.skins.foot}; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura,motion:settings.skins.motion,foot:settings.skins.foot,kill:settings.skins.kill}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
@@ -1249,6 +1262,7 @@ function applySkinsToFighter(f,skins){
   f.skinAura=skinItem('aura',sk.aura).id;
   f.skinMotion=skinItem('motion',sk.motion).id;
   f.skinFoot=skinItem('foot',sk.foot).id;
+  f.skinKill=skinItem('kill',sk.kill).id;
   f._grad=null;f._gradKey='';
 }
 function skinIdxArr(f){
@@ -1257,7 +1271,8 @@ function skinIdxArr(f){
           TRAIL_SKINS.findIndex(v=>v.id===f.skinTrail),
           AURA_SKINS.findIndex(v=>v.id===f.skinAura),
           MOTION_SKINS.findIndex(v=>v.id===f.skinMotion),
-          FOOT_SKINS.findIndex(v=>v.id===f.skinFoot)].map(v=>v<0?0:v);
+          FOOT_SKINS.findIndex(v=>v.id===f.skinFoot),
+          KILL_SKINS.findIndex(v=>v.id===f.skinKill)].map(v=>v<0?0:v);
 }
 function applySkinIdxArr(f,a){
   if(!Array.isArray(a))return;
@@ -1266,7 +1281,8 @@ function applySkinIdxArr(f,a){
     trail:(TRAIL_SKINS[a[2]]||TRAIL_SKINS[0]).id,
     aura:(AURA_SKINS[a[3]]||AURA_SKINS[0]).id,
     motion:(MOTION_SKINS[a[4]]||MOTION_SKINS[0]).id,
-    foot:(FOOT_SKINS[a[5]]||FOOT_SKINS[0]).id}); // 旧版はa[3]以降なし＝オーラ・軌跡・足元なし
+    foot:(FOOT_SKINS[a[5]]||FOOT_SKINS[0]).id,
+    kill:(KILL_SKINS[a[6]]||KILL_SKINS[0]).id}); // 旧版はa[3]以降なし＝オーラ・軌跡・足元・キルなし
 }
 // 試合開始時のスキン割り当て。自キャラだけ保存済みスキン、相手・CPUは
 // スタンダードから始めて、オンラインでは相手の申告（hello/ready/スナップ
@@ -2342,7 +2358,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 // ---------- entities ----------
-let bullets=[],particles=[],floaters=[];
+let bullets=[],particles=[],floaters=[],killFx=[];
 let simShotStats=null; // 自己対戦中の発射弾速・決着理由の記録（検証用）
 let simRoundStats=null; // 自己対戦のラウンド別記録（検証用）
 let bulletSeq=0,grazeCd=0;
@@ -2411,7 +2427,7 @@ let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
 function makeFighter(x,color,dark,name,isCPU){
-  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',motionHist:[],
+  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',skinKill:'none',motionHist:[],
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
     dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
@@ -2431,7 +2447,7 @@ function resetPositions(){
   const sp1=currentMap.spawn[0],sp2=currentMap.spawn[1];
   Object.assign(p1,{x:sp1.x,y:sp1.y,prevX:sp1.x,prevY:sp1.y,vx:0,vy:0,face:1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false,motionHist:[]});
   Object.assign(p2,{x:sp2.x,y:sp2.y,prevX:sp2.x,prevY:sp2.y,vx:0,vy:0,face:-1,alive:true,jumps:0,dashCd:0,shootCd:1.2,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,dashBuf:0,shootBuf:0,strafeBufT:0,slideT:0,dashStock:2,dashRegenT:0,dropT:0,crouch:false,fastFall:false,momentumT:0,strafeT:0,strafeCd:0,strafeChain:0,strafeArmed:true,lastStrongMoveSign:0,prevMoveX:0,dashReverseWindowT:0,dashReversed:false,motionHist:[]});
-  bullets=[];particles=[];fightAge=0;touch.shootQueued=false;touch.counterQueued=false;
+  bullets=[];particles=[];killFx=[];fightAge=0;touch.shootQueued=false;touch.counterQueued=false;
 }
 function startMatch(){
   applyMatchSkins(p1);
@@ -3110,6 +3126,7 @@ function onlineApplySnapshot(snap){
     const victim=scores[0]>online.prevScores[0]?p2:p1;
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,42,420);
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',16,260);
+    spawnKillFx(victim===p2?p1:p2,victim);
     shake=Math.max(shake,14);
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:'ワンパン！',t:0,color:'#ffe259'});
     playSfx('hit');
@@ -4134,12 +4151,242 @@ function burst(x,y,color,n,speed){
     particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:0.5+Math.random()*0.5,t:0,color,size:3+Math.random()*6,rot:Math.random()*6,vr:(Math.random()-0.5)*14});
   }
 }
+// ---------- キルモーション（倒した時の演出スキン） ----------
+// 倒した側の装備で決まる。見た目だけが変わり、判定・性能・
+// ラウンド時間は変えない（スローモーションの長さも従来通り）。
+function killFxRand(seed,n){ const v=Math.sin(seed*127.1+n*311.7)*43758.5453; return v-Math.floor(v); }
+function spawnKillFx(scorer,victim){
+  if(simMode||!scorer||!victim)return;
+  const id=scorer.skinKill||'none';
+  if(id==='none')return;
+  killFx.push({x:victim.x+victim.w/2,y:victim.y+victim.h/2,id,t:0,
+    life:id==='confetti'||id==='sakura'?1.35:1.15,
+    color:skinItem('char',scorer.skinChar).color||scorer.color,
+    seed:Math.random()*1000});
+  if(killFx.length>4)killFx.splice(0,killFx.length-4);
+}
+function drawHeartOn(c,x,y,r,rot){
+  c.save();c.translate(x,y);c.rotate(rot);c.scale(r/10,r/10);
+  c.beginPath();c.moveTo(0,7);
+  c.bezierCurveTo(-11,-2,-6,-11,0,-5);
+  c.bezierCurveTo(6,-11,11,-2,0,7);c.closePath();c.fill();c.restore();
+}
+function drawKillFxShape(c,id,x,y,p,seed,baseColor,scale){
+  // p: 0→1 の進行度。原点は倒された位置。プレビューでも使う。
+  if(!id||id==='none')return;
+  const sc=scale||1, fade=Math.min(1,(1-p)*2.2), ease=1-Math.pow(1-p,3);
+  c.save();c.translate(x,y);c.scale(sc,sc);c.lineCap='round';c.lineJoin='round';
+  const R=(n)=>killFxRand(seed,n);
+  if(id==='explosion'){
+    // 白い閃光→火球→衝撃波リング＋放射スパイク＋火の粉
+    if(p<0.22){ c.globalAlpha=(1-p/0.22)*0.95;c.fillStyle='#ffffff';
+      c.beginPath();c.arc(0,0,26+p*150,0,7);c.fill(); }
+    const fr=18+ease*72;
+    const fg=c.createRadialGradient(0,0,2,0,0,fr);
+    fg.addColorStop(0,'rgba(255,255,255,'+(0.95*fade)+')');
+    fg.addColorStop(0.35,'rgba(255,210,61,'+(0.9*fade)+')');
+    fg.addColorStop(0.7,'rgba(255,90,31,'+(0.75*fade)+')');
+    fg.addColorStop(1,'rgba(198,47,31,0)');
+    c.globalAlpha=1;c.fillStyle=fg;c.beginPath();c.arc(0,0,fr,0,7);c.fill();
+    c.globalAlpha=fade*0.9;c.strokeStyle='#ffd23d';c.lineWidth=5*(1-p)+1.5;
+    c.shadowColor='#ff8a2a';c.shadowBlur=16;
+    c.beginPath();c.arc(0,0,20+ease*118,0,7);c.stroke();c.shadowBlur=0;
+    for(let i=0;i<14;i++){
+      const a=i/14*Math.PI*2+R(i)*0.3, len=(46+R(i+20)*66)*ease;
+      c.globalAlpha=fade;c.strokeStyle=i%2?'#ffb03d':'#ffe259';c.lineWidth=4.5*(1-p)+1;
+      c.beginPath();c.moveTo(Math.cos(a)*len*0.35,Math.sin(a)*len*0.35);
+      c.lineTo(Math.cos(a)*len,Math.sin(a)*len);c.stroke();
+      c.fillStyle='#ff5a1f';c.beginPath();
+      c.arc(Math.cos(a)*(len+14*p),Math.sin(a)*(len+14*p)-30*p*p,3.4*(1-p)+1,0,7);c.fill();
+    }
+  }else if(id==='confetti'){
+    const cols=['#ff4f6d','#ffd23d','#54d8ff','#8dffb0','#b06bff','#ff8fc7'];
+    if(p<0.3){ c.globalAlpha=(1-p/0.3)*0.8;c.strokeStyle='#ffffff';c.lineWidth=3;
+      c.beginPath();c.arc(0,0,16+ease*70,0,7);c.stroke(); }
+    for(let i=0;i<64;i++){
+      const a=R(i)*Math.PI*2, sp=60+R(i+70)*210;
+      const px=Math.cos(a)*sp*ease+Math.sin(p*9+i)*10*p;
+      const py=Math.sin(a)*sp*0.72*ease-90*p+190*p*p;
+      c.save();c.translate(px,py);c.rotate(R(i+140)*6+p*(4+R(i+210)*7));
+      c.globalAlpha=fade;c.fillStyle=cols[i%cols.length];
+      c.fillRect(-5,-2.6,10,5.2);c.restore();
+    }
+    for(let i=0;i<10;i++){ const a=i/10*Math.PI*2+p*2;
+      c.globalAlpha=fade;c.fillStyle='#ffe259';
+      drawStarOn(c,Math.cos(a)*(40+ease*80),Math.sin(a)*(30+ease*58)-40*p,5.5); }
+  }else if(id==='heart'){
+    if(p<0.3){ c.globalAlpha=(1-p/0.3)*0.85;c.fillStyle='#ffd6e8';
+      c.beginPath();c.arc(0,0,20+ease*64,0,7);c.fill(); }
+    c.globalAlpha=fade;c.fillStyle='#ff4f8f';
+    c.shadowColor='#ff7ac8';c.shadowBlur=18;
+    drawHeartOn(c,0,-6-26*p,30*(0.5+ease*0.7),Math.sin(p*6)*0.12);
+    c.shadowBlur=0;
+    const cols=['#ff4f8f','#ff8fc7','#ffb3d1','#ff2f6d'];
+    for(let i=0;i<26;i++){
+      const a=R(i)*Math.PI*2, sp=50+R(i+40)*170;
+      const px=Math.cos(a)*sp*ease+Math.sin(p*7+i*1.7)*12*p;
+      const py=Math.sin(a)*sp*0.7*ease-120*p+60*p*p;
+      c.globalAlpha=fade;c.fillStyle=cols[i%4];
+      drawHeartOn(c,px,py,6+R(i+80)*9,R(i+120)*1.2-0.6+p*2);
+    }
+  }else if(id==='sakura'){
+    c.globalAlpha=fade*0.75;c.strokeStyle='#ffb3c9';c.lineWidth=3.5;
+    c.shadowColor='#ff8fb5';c.shadowBlur=12;
+    c.beginPath();c.arc(0,0,18+ease*96,0,7);c.stroke();c.shadowBlur=0;
+    const cols=['#ffd6e2','#ffb3c9','#ff8fb5','#fff0f4'];
+    for(let i=0;i<52;i++){
+      const a=R(i)*Math.PI*2+p*(1.2+R(i+60)*1.6), sp=36+R(i+90)*185;
+      const px=Math.cos(a)*sp*ease+Math.sin(p*8+i)*16*p;
+      const py=Math.sin(a)*sp*0.66*ease-70*p+150*p*p;
+      c.save();c.translate(px,py);c.rotate(R(i+150)*6+p*9);
+      c.globalAlpha=fade;c.fillStyle=cols[i%4];
+      c.beginPath();c.ellipse(0,0,7.5,4.4,0,0,7);c.fill();
+      c.fillStyle='rgba(255,79,143,.55)';
+      c.beginPath();c.ellipse(2.6,0,3.4,2,0,0,7);c.fill();c.restore();
+    }
+  }else if(id==='lightning'){
+    // 空から稲妻が落ちる。序盤が一番強く、残光と火花が残る
+    const power=p<0.14?1:Math.max(0.16,1-p*1.15);
+    if(p<0.2){ c.globalAlpha=(1-p/0.2)*0.9;c.fillStyle='#fffbe0';
+      c.beginPath();c.arc(0,0,30+p*170,0,7);c.fill(); }
+    for(const [w,col,al] of [[13,'rgba(255,176,61,.55)',0.8],[6,'#ffe259',1],[2.6,'#ffffff',1]]){
+      c.globalAlpha=al*power;c.strokeStyle=col;c.lineWidth=w;
+      c.shadowColor='#ffd23d';c.shadowBlur=18;
+      c.beginPath();
+      const segs=9;
+      for(let i=0;i<=segs;i++){
+        const yy=-340+340*i/segs;
+        const xx=i===segs?0:(R(i*3+Math.floor(p*22))-0.5)*64*(1-i/segs*0.55);
+        if(i===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);
+      }
+      c.stroke();
+    }
+    c.shadowBlur=0;
+    // 枝分かれ
+    c.globalAlpha=power*0.85;c.strokeStyle='#ffe259';c.lineWidth=2.4;
+    for(let b=0;b<4;b++){
+      const by=-250+b*62, dir=b%2?1:-1;
+      c.beginPath();c.moveTo((R(b+9)-0.5)*40,by);
+      c.lineTo(dir*(44+R(b+20)*40),by+34);c.lineTo(dir*(70+R(b+30)*46),by+58);c.stroke();
+    }
+    c.globalAlpha=fade;c.strokeStyle='#ffd23d';c.lineWidth=4;
+    c.beginPath();c.ellipse(0,16,26+ease*104,(26+ease*104)*0.3,0,0,7);c.stroke();
+    for(let i=0;i<22;i++){
+      const a=R(i)*Math.PI*2, sp=70+R(i+40)*230;
+      c.globalAlpha=fade;c.fillStyle=i%2?'#ffe259':'#ffffff';
+      c.beginPath();c.arc(Math.cos(a)*sp*ease,Math.sin(a)*sp*0.5*ease-40*p+90*p*p,2.6,0,7);c.fill();
+    }
+  }else if(id==='rainbow'){
+    const cols=['#ff4f6d','#ff9a3d','#ffe259','#8dffb0','#54d8ff','#b06bff'];
+    const hgt=300*ease, wid=17;
+    for(let i=0;i<cols.length;i++){
+      const bx=(i-(cols.length-1)/2)*wid;
+      const gr=c.createLinearGradient(0,20,0,20-hgt);
+      gr.addColorStop(0,cols[i]);gr.addColorStop(1,cols[i]+'00');
+      c.globalAlpha=fade*0.82;c.fillStyle=gr;
+      c.fillRect(bx-wid/2,20-hgt,wid,hgt);
+    }
+    c.globalAlpha=fade;c.strokeStyle='#ffffff';c.lineWidth=4;
+    c.beginPath();c.ellipse(0,18,24+ease*110,(24+ease*110)*0.3,0,0,7);c.stroke();
+    for(let i=0;i<16;i++){
+      const a=R(i)*Math.PI*2, sp=50+R(i+30)*180;
+      c.globalAlpha=fade;c.fillStyle=cols[i%cols.length];
+      drawStarOn(c,Math.cos(a)*sp*ease,Math.sin(a)*sp*0.6*ease-90*p,5);
+    }
+  }else if(id==='galaxy'){
+    const vg=c.createRadialGradient(0,0,2,0,0,60+ease*80);
+    vg.addColorStop(0,'rgba(255,255,255,'+(0.9*fade)+')');
+    vg.addColorStop(0.4,'rgba(176,107,255,'+(0.75*fade)+')');
+    vg.addColorStop(1,'rgba(91,46,166,0)');
+    c.fillStyle=vg;c.beginPath();c.arc(0,0,60+ease*80,0,7);c.fill();
+    for(let ring=0;ring<2;ring++){
+      c.save();c.rotate((ring?-1:1)*(0.5+p*2.4)+ring*0.7);c.scale(1,0.42);
+      c.globalAlpha=fade*(ring?0.65:0.95);
+      c.strokeStyle=ring?'#ff7ac8':'#b06bff';c.lineWidth=ring?3:4.5;
+      c.shadowColor='#b06bff';c.shadowBlur=14;
+      c.beginPath();c.arc(0,0,44+ease*(86+ring*34),0,7);c.stroke();c.restore();
+    }
+    c.shadowBlur=0;
+    for(let i=0;i<44;i++){
+      const a=R(i)*Math.PI*2+p*(2+R(i+50)*3), sp=26+R(i+80)*185;
+      const px=Math.cos(a)*sp*ease, py=Math.sin(a)*sp*0.72*ease-30*p;
+      c.globalAlpha=fade;c.fillStyle=['#ffffff','#ffd6ff','#8df5ff','#ff7ac8'][i%4];
+      if(i%3===0)drawStarOn(c,px,py,4.6);
+      else{c.beginPath();c.arc(px,py,2.3,0,7);c.fill();}
+    }
+  }else if(id==='void'){
+    // 闇の渦に吸い込まれる
+    const vr=88-ease*34;
+    const vg=c.createRadialGradient(0,0,2,0,0,vr);
+    vg.addColorStop(0,'rgba(5,2,16,'+(0.96*fade)+')');
+    vg.addColorStop(0.62,'rgba(42,10,74,'+(0.88*fade)+')');
+    vg.addColorStop(0.86,'rgba(123,47,255,'+(0.75*fade)+')');
+    vg.addColorStop(1,'rgba(123,47,255,0)');
+    c.fillStyle=vg;c.beginPath();c.arc(0,0,vr,0,7);c.fill();
+    for(let ring=0;ring<3;ring++){
+      c.save();c.rotate(p*(3.4-ring)+ring*1.1);c.scale(1,0.55);
+      c.globalAlpha=fade*(0.95-ring*0.22);
+      c.strokeStyle=['#c77dff','#7b2fff','#ff7ac8'][ring];c.lineWidth=4-ring*0.7;
+      c.shadowColor='#7b2fff';c.shadowBlur=15;
+      c.setLineDash([26,15]);
+      c.beginPath();c.arc(0,0,vr+14+ring*22-ease*16,0,7);c.stroke();c.restore();
+    }
+    c.setLineDash([]);c.shadowBlur=0;
+    for(let i=0;i<36;i++){
+      const a0=R(i)*Math.PI*2, dist=(150+R(i+40)*90)*(1-ease*0.92);
+      const a=a0+p*5.2;
+      c.globalAlpha=fade;c.fillStyle=i%3?'#c77dff':'#ffffff';
+      c.beginPath();c.arc(Math.cos(a)*dist,Math.sin(a)*dist*0.72,2.8*(1-p)+0.8,0,7);c.fill();
+    }
+  }else if(id==='divine'){
+    // 神罰: 金の光柱＋後光＋降りる天使の輪
+    const hgt=340*ease;
+    const gr=c.createLinearGradient(0,24,0,24-hgt);
+    gr.addColorStop(0,'rgba(255,226,89,'+(0.9*fade)+')');
+    gr.addColorStop(0.55,'rgba(255,210,61,'+(0.5*fade)+')');
+    gr.addColorStop(1,'rgba(255,210,61,0)');
+    c.fillStyle=gr;
+    c.beginPath();c.moveTo(-26,24);c.lineTo(-52,24-hgt);c.lineTo(52,24-hgt);c.lineTo(26,24);
+    c.closePath();c.fill();
+    c.globalAlpha=fade*0.95;c.fillStyle='rgba(255,255,255,.85)';
+    c.fillRect(-7,24-hgt,14,hgt);
+    // 放射する後光
+    c.globalAlpha=fade*0.8;c.strokeStyle='#ffe259';c.lineWidth=3.4;
+    c.shadowColor='#ffd23d';c.shadowBlur=14;
+    for(let i=0;i<12;i++){
+      const a=i/12*Math.PI*2+p*0.8, len=54+ease*78;
+      c.beginPath();c.moveTo(Math.cos(a)*30,Math.sin(a)*30-8);
+      c.lineTo(Math.cos(a)*len,Math.sin(a)*len-8);c.stroke();
+    }
+    // 天使の輪が降りてくる
+    const hy=-150+ease*104;
+    c.globalAlpha=fade;c.strokeStyle='#fff3b0';c.lineWidth=6;
+    c.beginPath();c.ellipse(0,hy,44,13,0,0,7);c.stroke();
+    c.strokeStyle='#ffd23d';c.lineWidth=2.4;
+    c.beginPath();c.ellipse(0,hy,52,16,0,0,7);c.stroke();
+    c.shadowBlur=0;
+    c.globalAlpha=fade;c.strokeStyle='#ffe259';c.lineWidth=4.5;
+    c.beginPath();c.ellipse(0,20,26+ease*118,(26+ease*118)*0.3,0,0,7);c.stroke();
+    for(let i=0;i<24;i++){
+      const a=R(i)*Math.PI*2, sp=40+R(i+30)*170;
+      c.globalAlpha=fade;c.fillStyle=i%2?'#ffffff':'#ffe259';
+      drawStarOn(c,Math.cos(a)*sp*ease,Math.sin(a)*sp*0.62*ease-70*p,4.8);
+    }
+  }
+  c.globalAlpha=1;c.restore();
+}
+function drawKillFx(){
+  for(const fx of killFx)
+    drawKillFxShape(ctx,fx.id,fx.x,fx.y,Math.min(1,fx.t/fx.life),fx.seed,fx.color,1);
+}
+
 function kill(victim,scorer,cause){
   if(!victim.alive||roundState!=='fight')return;
   if(mode==='practice'){
     if((victim.practiceInvulnT||0)>0)return; // 復帰直後の連続判定を防ぐ
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,30,360);
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',12,220);
+    spawnKillFx(scorer,victim);
     shake=Math.max(shake,8);slowmo=Math.max(slowmo,victim===p2?0.25:0.35);
     const label=victim===p2?'命中！'
       :(cause==='fall'?'場外→復帰':(cause==='top'?'上画面外→復帰':'被弾→復帰'));
@@ -4163,6 +4410,7 @@ function kill(victim,scorer,cause){
   if(!simMode){
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,42,420);
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',16,260);
+    spawnKillFx(scorer,victim);
     shake=14; slowmo=0.55;
     const label=cause==='fall'?'場外！':(cause==='top'?'上画面外！':(cause==='counter'?'カウンター！':'ワンパン！'));
     playSfx(cause==='fall'||cause==='top'?'fallout':'hit');
@@ -6745,6 +6993,7 @@ function draw(){
     ctx.restore();
   }
   ctx.globalAlpha=1;
+  drawKillFx();
   for(const fl of floaters){
     ctx.font='bold '+(fl.size||26)+'px sans-serif';ctx.textAlign='center';
     ctx.globalAlpha=Math.max(0,1-fl.t/1.1);
@@ -7326,6 +7575,18 @@ function drawLockerPreview(){
       skinItem('char',combo.char).color||'#22c8f5',1.7);
   }
   drawPreviewChar(c,charX,charY,charScale,combo);
+  // キルモーションのプレビュー: 右側の的にループ再生で見せる
+  if(combo.kill&&combo.kill!=='none'){
+    const kx=392,ky=H2-118;
+    c.save();c.globalAlpha=0.9;
+    c.fillStyle='#ff4fa3';roundRectOn(c,kx-13,ky-20,26,34,12);c.fill();
+    c.fillStyle='#96204f';roundRectOn(c,kx-13,ky-20,26,12,6);c.fill();
+    c.fillStyle='#fff';c.beginPath();c.arc(kx-4,ky-8,3,0,7);c.arc(kx+5,ky-8,3,0,7);c.fill();
+    c.restore();
+    const kp=(performance.now()/1500)%1;
+    drawKillFxShape(c,combo.kill,kx,ky,kp,42,
+      skinItem('char',combo.char).color||'#22c8f5',0.92);
+  }
   // 弾道サンプル: 銃口から右へ
   const trailY=H2-(skinItem('char',combo.char).anime?112:105);
   drawTrailShape(c,255,trailY,430,trailY-30,combo.trail,3,
@@ -7360,6 +7621,18 @@ function drawSkinCard(cv2,cat,item){
     drawPreviewChar(c,cv2.width/2-8,cv2.height/2+6,1.05,combo);
   }else if(cat==='foot'){
     drawPreviewChar(c,cv2.width/2-8,cv2.height/2-2,1.05,combo);
+  }else if(cat==='kill'){
+    // 的キャラ＋キル演出の決定的な一瞬（進行度0.42）
+    const kx=cv2.width/2,ky=cv2.height/2+2;
+    if(item.id!=='none'){
+      c.save();c.globalAlpha=0.9;
+      c.fillStyle='#ff4fa3';roundRectOn(c,kx-11,ky-17,22,29,10);c.fill();
+      c.fillStyle='#fff';c.beginPath();c.arc(kx-3.5,ky-7,2.6,0,7);c.arc(kx+4.5,ky-7,2.6,0,7);c.fill();
+      c.restore();
+      drawKillFxShape(c,item.id,kx,ky,0.42,42,'#22c8f5',0.52);
+    }else{
+      drawPreviewChar(c,kx-6,ky,0.95,combo);
+    }
   }else if(cat==='motion'){
     const mpts=[],footY=cv2.height/2+27; // キャラ(中心h/2+4・倍率1)の足元
     for(let i=0;i<12;i++){const t=i/12;
@@ -7480,6 +7753,8 @@ window.OneHitArena={
   layout:()=>JSON.parse(JSON.stringify(settings.layout)),
   layoutEditing:()=>layoutEditing,
   openLayoutEditor,closeLayoutEditor,toggleLayoutVisible,isControlVisible,
+  killFxState:()=>killFx.map(fx=>({id:fx.id,t:+fx.t.toFixed(2),life:fx.life})),
+  spawnKillFxTest:(id)=>{ const keep=p1.skinKill;p1.skinKill=id;spawnKillFx(p1,p2);p1.skinKill=keep;return killFx.length; },
   audioState:()=>audioCtx?audioCtx.state:'none',
   bgmState:()=>({on:settings.bgmOn,track:settings.bgmTrack,
     tracks:['synth',...BGM_TRACKS.map(t=>t.id),'off'],
@@ -7489,7 +7764,7 @@ window.OneHitArena={
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,openLocker,closeLocker,grantSkin,
-    skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot}}),
+    skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
@@ -7670,6 +7945,7 @@ function simStep(rawDt,now){
     if(pt.t>=pt.life)particles.splice(i,1);
   }
   for(let i=floaters.length-1;i>=0;i--){ floaters[i].t+=dt; if(floaters[i].t>1.1)floaters.splice(i,1); }
+  for(let i=killFx.length-1;i>=0;i--){ killFx[i].t+=rawDt; if(killFx[i].t>=killFx[i].life)killFx.splice(i,1); }
 }
 scheduleFrame();
 // rAFが止まった環境向けの保険: 0.5秒以上フレームが来なければ手動で1フレーム進める。
