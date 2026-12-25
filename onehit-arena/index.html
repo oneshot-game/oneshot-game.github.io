@@ -163,7 +163,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-anime-face</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-aura</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -288,6 +288,7 @@
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
+        <button class="smallBtn lockerTab" data-cat="aura">オーラ</button>
       </div>
       <div id="lockerMain">
         <div id="lockerPreviewBox">
@@ -345,7 +346,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-anime-face';
+const BUILD_VERSION='v2026.12.25-aura';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1109,7 +1110,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1176,40 +1177,61 @@ const TRAIL_SKINS=[
  {id:'note',label:'音符',price:250},
  {id:'ribbon',label:'リボンスター',price:350},
 ];
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS};
+const AURA_SKINS=[
+ {id:'none',label:'なし',price:0},
+ {id:'sakura',label:'桜吹雪オーラ',price:300},
+ {id:'flame',label:'業火オーラ',price:400},
+ {id:'ice',label:'絶対零度オーラ',price:400},
+ {id:'lightning',label:'雷霆オーラ',price:500},
+ {id:'rainbow',label:'虹彩オーラ',price:550},
+ {id:'galaxy',label:'銀河オーラ',price:650},
+ {id:'void',label:'深淵オーラ',price:700},
+ {id:'divine',label:'神々しいオーラ',price:null,reward:'大会報酬'},
+];
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS};
+function skinRarity(item){
+  if(!item)return '';
+  if(item.reward)return 'LEGEND';
+  const pr=item.price||0;
+  return pr>=600?'SSR':pr>=400?'SR':pr>=200?'R':pr>0?'N':'';
+}
 function skinItem(cat,id){ return (SKIN_CATS[cat]||[]).find(v=>v.id===id)||SKIN_CATS[cat][0]; }
 function sanitizeSkins(){
   if(!settings.skins||typeof settings.skins!=='object')settings.skins={};
   if(!settings.ownedSkins||typeof settings.ownedSkins!=='object')settings.ownedSkins={};
   for(const cat of Object.keys(SKIN_CATS)){
-    if(!Array.isArray(settings.ownedSkins[cat]))settings.ownedSkins[cat]=['standard'];
+    const defId=SKIN_CATS[cat][0].id;
+    if(!Array.isArray(settings.ownedSkins[cat]))settings.ownedSkins[cat]=[defId];
     settings.ownedSkins[cat]=[...new Set(settings.ownedSkins[cat]
       .filter(id=>SKIN_CATS[cat].some(v=>v.id===id)))];
-    if(!settings.ownedSkins[cat].includes('standard'))settings.ownedSkins[cat].push('standard');
-    if(!settings.ownedSkins[cat].includes(settings.skins[cat]))settings.skins[cat]='standard';
+    if(!settings.ownedSkins[cat].includes(defId))settings.ownedSkins[cat].push(defId);
+    if(!settings.ownedSkins[cat].includes(settings.skins[cat]))settings.skins[cat]=defId;
   }
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail}; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
   f.skinChar=skinItem('char',sk.char).id;
   f.skinWeapon=skinItem('weapon',sk.weapon).id;
   f.skinTrail=skinItem('trail',sk.trail).id;
+  f.skinAura=skinItem('aura',sk.aura).id;
   f._grad=null;f._gradKey='';
 }
 function skinIdxArr(f){
   return [CHAR_SKINS.findIndex(v=>v.id===f.skinChar),
           WEAPON_SKINS.findIndex(v=>v.id===f.skinWeapon),
-          TRAIL_SKINS.findIndex(v=>v.id===f.skinTrail)].map(v=>v<0?0:v);
+          TRAIL_SKINS.findIndex(v=>v.id===f.skinTrail),
+          AURA_SKINS.findIndex(v=>v.id===f.skinAura)].map(v=>v<0?0:v);
 }
 function applySkinIdxArr(f,a){
   if(!Array.isArray(a))return;
   applySkinsToFighter(f,{char:(CHAR_SKINS[a[0]]||CHAR_SKINS[0]).id,
     weapon:(WEAPON_SKINS[a[1]]||WEAPON_SKINS[0]).id,
-    trail:(TRAIL_SKINS[a[2]]||TRAIL_SKINS[0]).id});
+    trail:(TRAIL_SKINS[a[2]]||TRAIL_SKINS[0]).id,
+    aura:(AURA_SKINS[a[3]]||AURA_SKINS[0]).id}); // 旧版はa[3]なし＝オーラなし
 }
 // 試合開始時のスキン割り当て。自キャラだけ保存済みスキン、相手・CPUは
 // スタンダードから始めて、オンラインでは相手の申告（hello/ready/スナップ
@@ -2354,7 +2376,7 @@ let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
 function makeFighter(x,color,dark,name,isCPU){
-  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',
+  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
     dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
@@ -5295,6 +5317,198 @@ function drawSolid(s){
   ctx.restore();
   ctx.fillStyle='rgba(255,255,255,.30)';ctx.fillRect(s.x+3,s.y+15,4,s.h-20);
 }
+
+// ---------- オーラ（別カテゴリのスキン。見た目だけ、判定・性能は不変）----------
+// キャラ中心を原点とするローカル座標（半径およそ横30・縦42）で描く。
+// アニメーションは時刻 t（秒）で駆動し、対戦中もロッカーでも同じ見た目。
+function drawAura(c,auraId,t){
+  const id=auraId||'none';
+  if(id==='none')return;
+  const T=t||0;
+  c.save();c.lineCap='round';c.lineJoin='round';
+  const pulse=1+Math.sin(T*5)*0.05;
+  function glow(color,r,alpha){
+    const g=c.createRadialGradient(0,0,4,0,0,r);
+    g.addColorStop(0,color.replace('A',String(alpha)));
+    g.addColorStop(0.55,color.replace('A',String(alpha*0.45)));
+    g.addColorStop(1,color.replace('A','0'));
+    c.fillStyle=g;c.beginPath();c.ellipse(0,0,r*0.78,r,0,0,7);c.fill();
+  }
+  if(id==='flame'){
+    glow('rgba(255,110,20,A)',52*pulse,0.55);
+    // 炎の舌（外側・内側の2層、ゆらめく）
+    for(const [n,base,col,amp] of [[11,30,'rgba(255,90,20,.75)',7],[9,22,'rgba(255,190,40,.85)',5]]){
+      c.fillStyle=col;c.beginPath();
+      for(let i=0;i<=n;i++){
+        const a=(i/n)*Math.PI*2;
+        const flick=Math.sin(T*11+i*2.4)*amp+Math.sin(T*17+i*4.1)*amp*0.4;
+        const up=Math.max(0,-Math.sin(a))*14; // 上へ伸びる
+        const r=base+flick+up;
+        const x=Math.cos(a)*r*0.8, y=Math.sin(a)*r*1.05-4;
+        if(i===0)c.moveTo(x,y);
+        else{
+          const pa=((i-0.5)/n)*Math.PI*2;
+          const pr=base*0.72+Math.sin(T*13+i*3)*3;
+          c.quadraticCurveTo(Math.cos(pa)*pr*0.8,Math.sin(pa)*pr*1.05-4,x,y);
+        }
+      }
+      c.closePath();c.fill();
+    }
+    // 火の粉
+    for(let i=0;i<12;i++){
+      const ph=(T*0.55+i/12)%1;
+      const x=Math.sin(i*7.3+T*2)*22*(1-ph*0.4), y=26-ph*78;
+      c.globalAlpha=(1-ph)*0.95;
+      c.fillStyle=i%3?'#ffb03d':'#ffe259';
+      c.beginPath();c.arc(x,y,2.4*(1-ph)+0.8,0,7);c.fill();
+    }
+    c.globalAlpha=1;
+  }else if(id==='lightning'){
+    glow('rgba(80,200,255,A)',50*pulse,0.45);
+    // 電撃アーク（毎フレーム形が変わるギザギザ）
+    for(let k=0;k<5;k++){
+      const a0=T*2.2+k*(Math.PI*2/5);
+      c.strokeStyle=k%2?'rgba(141,245,255,.95)':'rgba(255,226,89,.95)';
+      c.lineWidth=2.6;c.shadowColor=c.strokeStyle;c.shadowBlur=7;
+      c.beginPath();
+      const segs=5;
+      for(let i=0;i<=segs;i++){
+        const a=a0+(i/segs)*1.5;
+        const r=(i===0||i===segs)?26:34+Math.sin(T*31+k*9+i*5.7)*7;
+        const x=Math.cos(a)*r*0.82,y=Math.sin(a)*r*1.08;
+        i?c.lineTo(x,y):c.moveTo(x,y);
+      }
+      c.stroke();
+    }
+    c.shadowBlur=0;
+    for(let i=0;i<8;i++){
+      const a=T*3.4+i*(Math.PI/4);
+      c.fillStyle='#fff7ae';
+      c.beginPath();c.arc(Math.cos(a)*30,Math.sin(a)*40,1.9,0,7);c.fill();
+    }
+  }else if(id==='galaxy'){
+    glow('rgba(150,80,255,A)',54*pulse,0.55);
+    glow('rgba(80,160,255,A)',38,0.35);
+    // 回る星屑リング（傾いた軌道2本）
+    for(const [tilt,spd,col] of [[0.42,1.6,'#ffd6ff'],[-0.35,-1.15,'#8df5ff']]){
+      c.save();c.rotate(tilt);
+      c.strokeStyle='rgba(199,125,255,.35)';c.lineWidth=2;
+      c.beginPath();c.ellipse(0,0,36,13,0,0,7);c.stroke();
+      for(let i=0;i<7;i++){
+        const a=T*spd+i*(Math.PI*2/7);
+        const x=Math.cos(a)*36,y=Math.sin(a)*13;
+        const s=2.2+Math.sin(a)*1.1;
+        c.fillStyle=col;drawStarOn(c,x,y,Math.max(1.2,s));
+      }
+      c.restore();
+    }
+    for(let i=0;i<10;i++){
+      const a=i*2.4+T*0.7, r=20+((i*13)%16);
+      c.globalAlpha=0.5+0.5*Math.sin(T*4+i*2);
+      c.fillStyle='#ffffff';drawStarOn(c,Math.cos(a)*r*0.85,Math.sin(a)*r*1.1,2.4);
+    }
+    c.globalAlpha=1;
+  }else if(id==='rainbow'){
+    glow('rgba(255,180,240,A)',50*pulse,0.35);
+    // 回転する虹の帯（弧を色相でずらす）
+    for(let i=0;i<12;i++){
+      const a0=T*1.8+i*(Math.PI/6);
+      c.strokeStyle='hsl('+Math.floor((i*30+T*90)%360)+',95%,65%)';
+      c.lineWidth=5;c.globalAlpha=0.85;
+      c.beginPath();c.ellipse(0,0,30,41,0,a0,a0+0.42);c.stroke();
+    }
+    c.globalAlpha=1;
+    for(let i=0;i<8;i++){
+      const a=-T*2.6+i*(Math.PI/4);
+      c.fillStyle='hsl('+Math.floor((i*45+T*120)%360)+',95%,72%)';
+      drawStarOn(c,Math.cos(a)*24,Math.sin(a)*34,3);
+    }
+  }else if(id==='void'){
+    glow('rgba(90,20,160,A)',54*pulse,0.7);
+    // 闇の渦（反対向きに回る2本の腕）
+    for(const dir of [1,-1]){
+      for(let i=0;i<16;i++){
+        const ph=i/16;
+        const a=dir*(T*2.4+ph*4.2);
+        const r=10+ph*26;
+        c.globalAlpha=0.75*(1-ph)+0.15;
+        c.fillStyle=ph<0.5?'#2a0a4a':'#7b2fff';
+        c.beginPath();c.ellipse(Math.cos(a)*r*0.82,Math.sin(a)*r*1.08,7*(1-ph)+2.5,5*(1-ph)+2,a,0,7);c.fill();
+      }
+    }
+    c.globalAlpha=1;
+    c.strokeStyle='rgba(255,79,180,.8)';c.lineWidth=2.4;
+    c.beginPath();c.ellipse(0,0,29*pulse,40*pulse,0,T*1.4,T*1.4+4.2);c.stroke();
+    for(let i=0;i<7;i++){ // 吸い込まれる粒子
+      const ph=(T*0.8+i/7)%1, a=i*2.7+T*3, r=42*(1-ph)+8;
+      c.globalAlpha=ph;c.fillStyle='#ff9ae0';
+      c.beginPath();c.arc(Math.cos(a)*r*0.82,Math.sin(a)*r*1.08,2,0,7);c.fill();
+    }
+    c.globalAlpha=1;
+  }else if(id==='ice'){
+    glow('rgba(120,220,255,A)',50*pulse,0.45);
+    // 氷の結晶が回る
+    for(let i=0;i<8;i++){
+      const a=T*1.3+i*(Math.PI/4);
+      const x=Math.cos(a)*29,y=Math.sin(a)*40;
+      c.save();c.translate(x,y);c.rotate(a+T*2);
+      c.fillStyle='rgba(200,245,255,.95)';
+      c.beginPath();c.moveTo(0,-8);c.lineTo(3,0);c.lineTo(0,8);c.lineTo(-3,0);c.closePath();c.fill();
+      c.fillStyle='rgba(84,216,255,.8)';
+      c.beginPath();c.moveTo(-6,0);c.lineTo(0,-2.4);c.lineTo(6,0);c.lineTo(0,2.4);c.closePath();c.fill();
+      c.restore();
+    }
+    for(let i=0;i<12;i++){ // 雪
+      const ph=(T*0.35+i/12)%1;
+      const x=Math.sin(i*5.1+T*1.5)*28, y=-44+ph*88;
+      c.globalAlpha=(1-Math.abs(ph-0.5)*1.4)*0.95;c.fillStyle='#ffffff';
+      c.beginPath();c.arc(x,y,2,0,7);c.fill();
+    }
+    c.globalAlpha=1;
+  }else if(id==='sakura'){
+    glow('rgba(255,150,190,A)',48*pulse,0.4);
+    for(let i=0;i<14;i++){ // 桜の花びらが舞う
+      const ph=(T*0.4+i/14)%1;
+      const x=Math.sin(i*4.3+T*2.2)*30+Math.sin(ph*9+i)*6;
+      const y=-46+ph*92;
+      c.save();c.translate(x,y);c.rotate(T*3+i*1.7);
+      c.globalAlpha=Math.sin(ph*Math.PI)*0.95;
+      c.fillStyle=i%3?'#ffb7c9':'#ff8fb5';
+      c.beginPath();c.moveTo(0,-5);
+      c.quadraticCurveTo(4.5,-2,3.5,3);c.quadraticCurveTo(1,5.5,0,3.4);
+      c.quadraticCurveTo(-1,5.5,-3.5,3);c.quadraticCurveTo(-4.5,-2,0,-5);
+      c.fill();c.restore();
+    }
+    c.globalAlpha=1;
+  }else if(id==='divine'){
+    glow('rgba(255,210,80,A)',56*pulse,0.6);
+    // 後光の放射（回る光の筋）
+    c.save();c.globalAlpha=0.5;c.fillStyle='#ffe259';
+    for(let i=0;i<12;i++){
+      const a=T*0.9+i*(Math.PI/6);
+      const len=44+Math.sin(T*4+i*2)*7;
+      c.beginPath();
+      c.moveTo(Math.cos(a-0.07)*18,Math.sin(a-0.07)*24);
+      c.lineTo(Math.cos(a)*len*0.82,Math.sin(a)*len*1.1);
+      c.lineTo(Math.cos(a+0.07)*18,Math.sin(a+0.07)*24);
+      c.closePath();c.fill();
+    }
+    c.restore();
+    // 天使の輪（頭上）
+    c.strokeStyle='#fff3b0';c.lineWidth=3.4;c.shadowColor='#ffe259';c.shadowBlur=9;
+    c.beginPath();c.ellipse(0,-40+Math.sin(T*3)*2.4,15,5,0,0,7);c.stroke();
+    c.shadowBlur=0;
+    for(let i=0;i<9;i++){
+      const ph=(T*0.5+i/9)%1;
+      const x=Math.sin(i*6.1)*26, y=34-ph*76;
+      c.globalAlpha=(1-ph)*0.95;c.fillStyle='#fff3b0';
+      drawStarOn(c,x,y,3*(1-ph)+1.2);
+    }
+    c.globalAlpha=1;
+  }
+  c.restore();
+}
+
 // スキン描画（プレビューと本編で共有する形）
 // roundRect は本編側のヘルパーを使う。プレビュー用コンテキストでも同じ形になる。
 function drawCharPattern(c,skin){
@@ -5302,17 +5516,35 @@ function drawCharPattern(c,skin){
   c.save();roundRectOn(c,-14,-20,28,36,13);c.clip();
   c.globalAlpha=0.55;c.fillStyle=skin.accent;
   if(skin.pattern==='dots'){
-    for(const [x,y] of [[-8,-12],[4,-6],[-4,4],[9,10],[-10,12]]){c.beginPath();c.arc(x,y,2.6,0,7);c.fill();}
+    for(const [x,y,r] of [[-8,-12,3],[4,-6,2.2],[-4,4,3.4],[9,10,2.4],[-10,12,2],[-1,-16,1.8],[11,-13,1.7]]){
+      c.beginPath();c.arc(x,y,r,0,7);c.fill();
+      c.globalAlpha=0.35;c.fillStyle='#ffffff';
+      c.beginPath();c.arc(x-r*0.35,y-r*0.35,r*0.38,0,7);c.fill();
+      c.globalAlpha=0.55;c.fillStyle=skin.accent;
+    }
   }else if(skin.pattern==='stripes'){
-    c.save();c.rotate(-0.5);for(let x=-24;x<24;x+=9)c.fillRect(x,-28,4,60);c.restore();
+    c.save();c.rotate(-0.5);
+    for(let x=-26;x<26;x+=9){c.fillRect(x,-30,4.4,64);
+      c.globalAlpha=0.3;c.fillStyle='#ffffff';c.fillRect(x,-30,1.4,64);
+      c.globalAlpha=0.55;c.fillStyle=skin.accent;}
+    c.restore();
   }else if(skin.pattern==='stars'){
-    for(const [x,y] of [[-8,-10],[6,-2],[-3,9],[10,13]])drawStarOn(c,x,y,3.4);
+    for(const [x,y,r] of [[-8,-10,3.6],[6,-2,2.8],[-3,9,3.2],[10,13,2.6],[0,-17,2.2],[-11,2,2]])drawStarOn(c,x,y,r);
   }else if(skin.pattern==='shine'){
-    c.globalAlpha=0.35;c.fillStyle='#ffffff';
-    c.beginPath();c.moveTo(-14,16);c.lineTo(2,-20);c.lineTo(10,-20);c.lineTo(-6,16);c.closePath();c.fill();
+    const sg=c.createLinearGradient(-14,-20,14,16);
+    sg.addColorStop(0,'rgba(255,255,255,.75)');sg.addColorStop(0.45,'rgba(255,255,255,.08)');
+    sg.addColorStop(0.7,'rgba(255,255,255,.5)');sg.addColorStop(1,'rgba(255,255,255,.05)');
+    c.globalAlpha=1;c.fillStyle=sg;c.fillRect(-14,-20,28,36);
+    c.fillStyle='#ffffff';drawStarOn(c,-7,-13,2.6);drawStarOn(c,8,7,2);
   }else if(skin.pattern==='flame'){
-    c.globalAlpha=0.8;c.fillStyle='#ff4f6d';
-    for(const x of [-10,-2,6]){c.beginPath();c.moveTo(x,16);c.quadraticCurveTo(x+3,2,x+6,16);c.closePath();c.fill();}
+    for(const [col,dy,al] of [['#ff4f6d',0,0.85],['#ff8a2a',3,0.8],['#ffd23d',6,0.85]]){
+      c.globalAlpha=al;c.fillStyle=col;
+      for(const x of [-13,-6,1,8]){
+        c.beginPath();c.moveTo(x,16);
+        c.quadraticCurveTo(x+1,4+dy,x+3.5,-2+dy*1.6);
+        c.quadraticCurveTo(x+5,5+dy,x+7,16);c.closePath();c.fill();
+      }
+    }
   }
   c.restore();c.globalAlpha=1;
 }
@@ -5690,6 +5922,20 @@ function drawAnimeCharacter(c,skin,anim,legSwing){
     c.fillStyle='#ffffff';c.beginPath();c.arc(12,-19,1,0,7);c.fill();
   }
 
+  // ---- きらめき（衣装の格上げ）----
+  if(outfit==='dress'||outfit==='idol'||outfit==='witch'){
+    for(let i=0;i<4;i++){
+      const ph=((anim||0)*0.9+i/4)%1;
+      c.globalAlpha=Math.sin(ph*Math.PI)*0.9;c.fillStyle='#ffffff';
+      drawStarOn(c,Math.sin(i*5.3+(anim||0)*3)*15,12-ph*34,2.2);
+    }
+    c.globalAlpha=1;
+  }
+  // 髪の艶帯
+  c.strokeStyle=hl;c.lineWidth=2.6;c.globalAlpha=.5;
+  c.beginPath();c.arc(0,-14.5,12.2,Math.PI*1.22,Math.PI*1.55);c.stroke();
+  c.globalAlpha=1;
+
   // ---- 前腕（武器のグリップへ）----
   limb(8,1,13,5,skin.color,6.4);
   ellipse(13.5,5.5,3.3,3.3,'#ffe2cf');
@@ -5704,10 +5950,24 @@ function drawWeaponShape(c,skin,gripColor){
   if(w.shape==='void'){c.shadowColor='#c77dff';c.shadowBlur=10;}
   if(w.shape==='beam'){c.shadowColor='#8df5ff';c.shadowBlur=12;}
   if(w.shape==='wand'){c.shadowColor='#ff7ac8';c.shadowBlur=8;}
-  c.fillStyle=w.body;roundRectOn(c,0,-4,len,8,3);c.fill();
+  const wg=c.createLinearGradient(0,-5,0,5);
+  wg.addColorStop(0,'#ffffff');wg.addColorStop(0.28,w.body);wg.addColorStop(1,'rgba(0,0,0,.55)');
+  c.fillStyle=w.body;roundRectOn(c,0,-4.6,len,9.2,3.6);c.fill();
+  c.globalAlpha=0.55;c.fillStyle=wg;roundRectOn(c,0,-4.6,len,9.2,3.6);c.fill();c.globalAlpha=1;
   c.shadowBlur=0;
-  c.fillStyle=w.tip;c.fillRect(len-4,-2.5,6,5);
-  c.fillStyle=w.grip||gripColor||'#2b3550';roundRectOn(c,2,3,7,9,2);c.fill();
+  c.strokeStyle='rgba(8,12,32,.6)';c.lineWidth=1.5;roundRectOn(c,0,-4.6,len,9.2,3.6);c.stroke();
+  c.fillStyle='rgba(255,255,255,.65)';roundRectOn(c,2,-3.8,len-6,2,1);c.fill();
+  // 銃口の発光（高レアほど強く脈打つ）
+  const muzzleGlow=(w.price||0)>=300||w.reward;
+  if(muzzleGlow){
+    c.save();c.shadowColor=w.tip;c.shadowBlur=9+Math.sin(timeMs/160)*3;
+    c.fillStyle=w.tip;c.beginPath();c.arc(len+1,0,3,0,7);c.fill();c.restore();
+  }
+  c.fillStyle=w.tip;roundRectOn(c,len-5,-3,len*0+8,6,2);c.fill();
+  c.fillStyle='rgba(255,255,255,.8)';c.fillRect(len-4,-2.4,6,1.8);
+  c.fillStyle=w.grip||gripColor||'#2b3550';roundRectOn(c,2,3,7,9.5,2);c.fill();
+  c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=1.2;
+  for(const gy of [5.4,8,10.6]){c.beginPath();c.moveTo(2.6,gy);c.lineTo(8.4,gy);c.stroke();}
   if(w.shape==='round'){
     c.fillStyle='#ffffff';for(const x of [5,12,19]){c.beginPath();c.arc(x,0,2.2,0,7);c.fill();}
   }else if(w.shape==='neon'){
@@ -5783,18 +6043,33 @@ function drawTrailShape(c,x1,y1,x2,y2,skinId,seed,baseColor,width){
       c.lineTo(x1+dx*t-uy*off,y1+dy*t+ux*off);}
     c.lineTo(x2,y2);c.stroke();
   }else{
-    const n=7;
+    const n=9;
+    // 外側の発光
+    c.globalAlpha=0.32;c.lineWidth=width*2.1;
     for(let i=0;i<n;i++){
       const t0=i/n,t1=(i+1)/n;
       c.strokeStyle=trailColorAt(id,t0)||baseColor;
-      c.lineWidth=width*(id==='flame'?(1.25-t0*0.55):1);
+      c.beginPath();c.moveTo(x1+dx*t0,y1+dy*t0);c.lineTo(x1+dx*t1,y1+dy*t1);c.stroke();
+    }
+    c.globalAlpha=1;
+    for(let i=0;i<n;i++){
+      const t0=i/n,t1=(i+1)/n;
+      c.strokeStyle=trailColorAt(id,t0)||baseColor;
+      c.lineWidth=width*(id==='flame'?(1.35-t0*0.65):1.08)*(1-t0*0.35);
       if(id==='flame'||id==='galaxy'){c.shadowColor=c.strokeStyle;c.shadowBlur=9;}
       c.beginPath();c.moveTo(x1+dx*t0,y1+dy*t0);c.lineTo(x1+dx*t1,y1+dy*t1);c.stroke();
     }
     c.shadowBlur=0;
+    // 白い芯（弾に近いほど太く）
+    c.strokeStyle='rgba(255,255,255,.9)';
+    for(let i=0;i<n;i++){
+      const t0=i/n,t1=(i+1)/n;
+      c.lineWidth=Math.max(1,width*0.34*(1-t0*0.5));
+      c.beginPath();c.moveTo(x1+dx*t0,y1+dy*t0);c.lineTo(x1+dx*t1,y1+dy*t1);c.stroke();
+    }
     // 飾り: 星・結晶・花びら・紙吹雪を軌跡に散らす
-    for(let i=1;i<=4;i++){
-      const t=i/5,px=x1+dx*t,py=y1+dy*t+Math.sin(seed*3+i*2.1)*5;
+    for(let i=1;i<=6;i++){
+      const t=i/7,px=x1+dx*t,py=y1+dy*t+Math.sin(seed*3+i*2.1)*6;
       c.fillStyle=trailColorAt(id,t)||baseColor;
       if(id==='sparkle'||id==='galaxy')drawStarOn(c,px,py,4.5);
       else if(id==='ice'){c.save();c.translate(px,py);c.rotate(seed+i);
@@ -5843,6 +6118,12 @@ function drawFighter(f){
     ctx.fillText('!',cx,wy+8);
     ctx.restore();
   }
+  // オーラ（体の後ろ。判定・性能は不変）
+  if(f.skinAura&&f.skinAura!=='none'){
+    ctx.save();ctx.translate(cx,cy);
+    drawAura(ctx,f.skinAura,timeMs/1000+(f.isCPU?2.7:0));
+    ctx.restore();
+  }
   ctx.save();ctx.translate(cx,cy);
   const sliding=f.slideT>0;
   const squash=f.ground?1+Math.sin(f.anim*6)*0.03:1+Math.max(-0.12,Math.min(0.16,-f.vy/4200));
@@ -5854,10 +6135,15 @@ function drawFighter(f){
   if(charSkin.anime){
     drawAnimeCharacter(ctx,charSkin,f.anim,lp);
   }else{
-  // legs
+  // legs + shoes
   ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(-5,12);ctx.lineTo(-5+lp,21);ctx.stroke();
   ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(6-lp,21);ctx.stroke();
+  ctx.fillStyle=charSkin.accent||'#ffe259';
+  ctx.beginPath();ctx.ellipse(-3+lp,22,5,2.8,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(8-lp,22,5,2.8,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.75)';
+  ctx.fillRect(-7+lp,23.4,9,1.5);ctx.fillRect(4-lp,23.4,9,1.5);
   // body（スキンで色・模様が変わる。判定・大きさは不変）
   const gradKey=charSkin.id+bodyColor+bodyDark;
   if(!f._grad||f._gradKey!==gradKey){ const gr=ctx.createLinearGradient(0,-21,0,16);
@@ -5865,18 +6151,56 @@ function drawFighter(f){
   const bg=f._grad;
   ctx.fillStyle=bg;roundRect(-14,-20,28,36,13);ctx.fill();
   drawCharPattern(ctx,charSkin);
-  ctx.strokeStyle='rgba(0,0,0,.28)';ctx.lineWidth=2;roundRect(-14,-20,28,36,13);ctx.stroke();
-  // belly
-  ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.ellipse(2,6,8,10,0,0,7);ctx.fill();
-  // scarf
+  // 陰影とリムライト（立体感）
+  ctx.save();roundRect(-14,-20,28,36,13);ctx.clip();
+  const shg=ctx.createLinearGradient(-14,0,14,0);
+  shg.addColorStop(0,'rgba(0,0,0,.30)');shg.addColorStop(0.35,'rgba(0,0,0,0)');
+  shg.addColorStop(0.78,'rgba(255,255,255,.10)');shg.addColorStop(1,'rgba(255,255,255,.38)');
+  ctx.fillStyle=shg;ctx.fillRect(-14,-20,28,36);
+  ctx.fillStyle='rgba(255,255,255,.5)';
+  ctx.beginPath();ctx.ellipse(-6,-15,6,3.4,-0.5,0,7);ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle='rgba(8,12,32,.55)';ctx.lineWidth=2.2;roundRect(-14,-20,28,36,13);ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.arc(0,-2,13.4,Math.PI*1.15,Math.PI*1.75);ctx.stroke();
+  // belly（グラデーション＋影）
+  const bel=ctx.createRadialGradient(0,2,1,2,7,11);
+  bel.addColorStop(0,'rgba(255,255,255,.97)');bel.addColorStop(1,'rgba(210,225,245,.8)');
+  ctx.fillStyle=bel;ctx.beginPath();ctx.ellipse(2,6,8,10,0,0,7);ctx.fill();
+  // scarf（2層＋結び目）
+  const scarfWave=Math.sin(f.anim*8)*3;
+  ctx.fillStyle=charSkin.dark||f.dark;
+  ctx.beginPath();ctx.moveTo(-12,-6);ctx.quadraticCurveTo(-27,-2+scarfWave,-31,7+scarfWave);
+  ctx.quadraticCurveTo(-20,6,-11,1);ctx.closePath();ctx.fill();
   ctx.fillStyle=charSkin.accent||'#ffe259';
-  ctx.beginPath();ctx.moveTo(-12,-9);ctx.quadraticCurveTo(-26,-6+Math.sin(f.anim*8)*3,-30,2+Math.sin(f.anim*8+1)*4);
+  ctx.beginPath();ctx.moveTo(-12,-9);ctx.quadraticCurveTo(-26,-6+scarfWave,-30,2+Math.sin(f.anim*8+1)*4);
   ctx.quadraticCurveTo(-20,2,-11,-1);ctx.closePath();ctx.fill();
-  // visor eye
-  ctx.fillStyle='#10203f';roundRect(-2,-17,15,11,6);ctx.fill();
+  ctx.beginPath();ctx.arc(-11,-5,3.6,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(-12.2,-6.2,1.4,0,7);ctx.fill();
+  // visor eye（ガラスの反射）
+  const vg=ctx.createLinearGradient(-2,-17,13,-6);
+  vg.addColorStop(0,'#2b4a7a');vg.addColorStop(0.5,'#10203f');vg.addColorStop(1,'#1b3560');
+  ctx.fillStyle=vg;roundRect(-2,-17,15,11,6);ctx.fill();
+  ctx.strokeStyle='rgba(141,245,255,.65)';ctx.lineWidth=1.4;roundRect(-2,-17,15,11,6);ctx.stroke();
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(8,-11.5,3.4,0,7);ctx.fill();
-  ctx.fillStyle='#10203f';ctx.beginPath();ctx.arc(9.2,-11.5,1.8,0,7);ctx.fill();
+  ctx.fillStyle=charSkin.accent||'#10203f';ctx.beginPath();ctx.arc(9.2,-11.5,1.9,0,7);ctx.fill();
+  ctx.fillStyle='#10203f';ctx.beginPath();ctx.arc(9.6,-11.5,1,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(9.9,-12.6,0.65,0,7);ctx.fill();
+  ctx.save();roundRect(-2,-17,15,11,6);ctx.clip();
+  ctx.fillStyle='rgba(255,255,255,.28)';
+  ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(6,-17);ctx.lineTo(1,-6);ctx.lineTo(-3,-6);ctx.closePath();ctx.fill();
+  ctx.restore();
   drawCharHat(ctx,charSkin,f.anim);
+  // 高レアはきらめきが舞う
+  if((charSkin.price||0)>=400||charSkin.reward){
+    for(let i=0;i<5;i++){
+      const ph=(timeMs/1400+i/5)%1;
+      ctx.globalAlpha=Math.sin(ph*Math.PI)*0.95;
+      ctx.fillStyle=charSkin.reward?'#fff3b0':'#ffffff';
+      drawStarOn(ctx,Math.sin(i*4.7+timeMs/600)*17,14-ph*40,2.6);
+    }
+    ctx.globalAlpha=1;
+  }
   }
   // gun（武器スキン）
   ctx.save();ctx.translate(charSkin.anime?11:10,charSkin.anime?3:0);
@@ -6677,6 +7001,7 @@ let lockerOpen=false,lockerTab='char',lockerPreview=null;
 function drawPreviewChar(c,x,y,scale,combo){
   const cs=skinItem('char',combo.char),ws=skinItem('weapon',combo.weapon);
   c.save();c.translate(x,y);c.scale(scale,scale);
+  drawAura(c,combo.aura||'none',performance.now()/1000);
   if(cs.anime){
     drawAnimeCharacter(c,cs,1,3);
   }else{
@@ -6687,8 +7012,18 @@ function drawPreviewChar(c,x,y,scale,combo){
   gr.addColorStop(0,cs.color||'#22c8f5');gr.addColorStop(1,cs.dark||'#0d6e96');
   c.fillStyle=gr;roundRectOn(c,-14,-20,28,36,13);c.fill();
   drawCharPattern(c,cs);
-  c.strokeStyle='rgba(0,0,0,.28)';c.lineWidth=2;roundRectOn(c,-14,-20,28,36,13);c.stroke();
-  c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.ellipse(2,6,8,10,0,0,7);c.fill();
+  c.save();roundRectOn(c,-14,-20,28,36,13);c.clip();
+  const psh=c.createLinearGradient(-14,0,14,0);
+  psh.addColorStop(0,'rgba(0,0,0,.30)');psh.addColorStop(0.4,'rgba(0,0,0,0)');
+  psh.addColorStop(1,'rgba(255,255,255,.38)');
+  c.fillStyle=psh;c.fillRect(-14,-20,28,36);
+  c.fillStyle='rgba(255,255,255,.5)';
+  c.beginPath();c.ellipse(-6,-15,6,3.4,-0.5,0,7);c.fill();
+  c.restore();
+  c.strokeStyle='rgba(8,12,32,.55)';c.lineWidth=2.2;roundRectOn(c,-14,-20,28,36,13);c.stroke();
+  const pbel=c.createRadialGradient(0,2,1,2,7,11);
+  pbel.addColorStop(0,'rgba(255,255,255,.97)');pbel.addColorStop(1,'rgba(210,225,245,.8)');
+  c.fillStyle=pbel;c.beginPath();c.ellipse(2,6,8,10,0,0,7);c.fill();
   c.fillStyle=cs.accent||'#ffe259';
   c.beginPath();c.moveTo(-12,-9);c.quadraticCurveTo(-26,-6,-30,2);
   c.quadraticCurveTo(-20,2,-11,-1);c.closePath();c.fill();
@@ -6711,10 +7046,18 @@ function drawLockerPreview(){
   for(let i=0;i<26;i++){c.globalAlpha=0.25+((i*37)%10)/18;
     c.beginPath();c.arc((i*83)%W2,(i*47)%150,1.8,0,7);c.fill();}
   c.globalAlpha=1;
+  const stageGlow=c.createRadialGradient(150,H2-95,8,150,H2-95,150);
+  stageGlow.addColorStop(0,'rgba(255,226,89,.34)');stageGlow.addColorStop(1,'rgba(255,226,89,0)');
+  c.fillStyle=stageGlow;c.fillRect(0,0,W2,H2);
+  c.fillStyle='rgba(141,245,255,.20)';
+  c.beginPath();c.ellipse(150,H2-48,105,15,0,0,7);c.fill();
   c.fillStyle='#3f7d4e';roundRectOn(c,40,H2-52,W2-80,18,8);c.fill();
   c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
   const combo=lockerPreview||settings.skins;
-  drawPreviewChar(c,skinItem('char',combo.char).anime?118:150,H2-(skinItem('char',combo.char).anime?122:105),skinItem('char',combo.char).anime?3.45:2.5,combo);
+  const hasAura=combo.aura&&combo.aura!=='none';
+  drawPreviewChar(c,hasAura?165:(skinItem('char',combo.char).anime?118:150),
+    H2-(hasAura?118:(skinItem('char',combo.char).anime?122:105)),
+    (skinItem('char',combo.char).anime?3.45:2.5)*(hasAura?0.86:1),combo);
   // 弾道サンプル: 銃口から右へ
   const trailY=H2-(skinItem('char',combo.char).anime?112:105);
   drawTrailShape(c,255,trailY,430,trailY-30,combo.trail,3,
@@ -6722,7 +7065,7 @@ function drawLockerPreview(){
   c.fillStyle='#fff';c.beginPath();c.arc(436,trailY-31,8,0,7);c.fill();
   const item=skinItem(lockerTab,combo[lockerTab]);
   const nameEl=document.getElementById('lockerPreviewName');
-  if(nameEl)nameEl.textContent=item.label+
+  if(nameEl)nameEl.textContent=(skinRarity(item)?'【'+skinRarity(item)+'】':'')+item.label+
     (item.reward?'（'+item.reward+'）':item.price?'　'+item.price+'コイン':'');
   const btn=document.getElementById('lockerActionBtn');
   if(btn){
@@ -6744,6 +7087,8 @@ function drawSkinCard(cv2,cat,item){
     drawPreviewChar(c,42,cv2.height/2+4,0.85,combo);
     c.save();c.translate(78,cv2.height/2);c.scale(1.7,1.7);
     drawWeaponShape(c,item,'#2b3550');c.restore();
+  }else if(cat==='aura'){
+    drawPreviewChar(c,cv2.width/2-8,cv2.height/2+6,1.05,combo);
   }else{
     drawTrailShape(c,18,cv2.height/2+16,cv2.width-24,cv2.height/2-16,item.id,2,'#22c8f5',8);
     c.fillStyle='#fff';c.beginPath();c.arc(cv2.width-18,cv2.height/2-18,6,0,7);c.fill();
@@ -6765,8 +7110,8 @@ function renderLocker(){
     const label=document.createElement('div');label.textContent=item.label;btn.appendChild(label);
     const sub=document.createElement('div');
     sub.className=owned?'owned':'price';
-    sub.textContent=equipped?'装備中':owned?'所有済み':
-      item.reward?item.reward:item.price+'コイン';
+    sub.textContent=(skinRarity(item)?skinRarity(item)+'・':'')+(equipped?'装備中':owned?'所有済み':
+      item.reward?item.reward:item.price+'コイン');
     btn.appendChild(sub);
     btn.addEventListener('pointerdown',e=>{
       e.preventDefault();
@@ -6778,14 +7123,17 @@ function renderLocker(){
   }
   drawLockerPreview();
 }
+let lockerAnimTimer=null;
 function openLocker(){
   lockerOpen=true;lockerPreview=Object.assign({},settings.skins);
+  if(!lockerAnimTimer)lockerAnimTimer=setInterval(()=>{ if(lockerOpen)drawLockerPreview(); },50);
   document.getElementById('lockerPanel').classList.remove('hidden');
   const st=document.getElementById('lockerStatus');if(st)st.textContent='';
   renderLocker();playSfx('ui');
 }
 function closeLocker(){
   lockerOpen=false;
+  if(lockerAnimTimer){clearInterval(lockerAnimTimer);lockerAnimTimer=null;}
   document.getElementById('lockerPanel').classList.add('hidden');
   playSfx('ui');
 }
@@ -6863,7 +7211,7 @@ window.OneHitArena={
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,openLocker,closeLocker,grantSkin,
-    skinState:()=>({coins:settings.coins,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail}}),
+    skinState:()=>({coins:settings.coins,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
