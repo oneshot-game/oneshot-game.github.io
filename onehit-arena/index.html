@@ -357,7 +357,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-dopa-mode';
+const BUILD_VERSION='v2026.12.25-sfx-fix';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1793,29 +1793,48 @@ function habitProfile(){
 let audioCtx=null,audioMaster=null,sfxCount=0;
 let lastSfx={name:'',weapon:null,kill:null};
 let audioUnlocked=false;
+let audioResumeAt=0;   // resume試行の間引き（performance.now）
+let audioDuckUntil=0;  // ダッキングでマスターを下げている間は復旧しない
 const sfxLastAt={};
-function resumeAudio(){
-  if(!audioCtx)return;
-  if(audioCtx.state!=='running'){
-    // ユーザー操作の中で呼ぶことで自動再生制限を解除する。
-    // 無音バッファを1回鳴らすと、WebView系でも解錠されやすい。
-    try{
-      if(!audioUnlocked){
-        const buf=audioCtx.createBuffer(1,1,audioCtx.sampleRate);
-        const src=audioCtx.createBufferSource();src.buffer=buf;
-        src.connect(audioCtx.destination);src.start(0);
-        audioUnlocked=true;
-      }
-    }catch(e){}
-    const pr=audioCtx.resume();
-    if(pr&&pr.then)pr.then(()=>{ updateBgm(); syncBgmStatus(); }).catch(()=>syncBgmStatus());
+// マスターゲインが0付近に張り付いたら本来の音量へ戻す（無音化の保険）。
+// ダッキング中（ヒット直前の一瞬の無音）は触らない。
+function restoreSfxGain(){
+  if(!audioCtx||!audioMaster)return;
+  const base=sfxBaseGain();
+  if(base<=0||performance.now()<audioDuckUntil)return;
+  if(audioMaster.gain.value<base*0.35){
+    audioMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+    audioMaster.gain.setTargetAtTime(base,audioCtx.currentTime,0.02);
   }
 }
-function initAudio(){
+function resumeAudio(force){
+  if(!audioCtx)return;
+  if(audioCtx.state==='running'){ audioUnlocked=true;restoreSfxGain();return; }
+  // suspended / interrupted のまま放置しない。試行は間引くが、
+  // ユーザー操作（force）では必ず即試す。
+  const now=performance.now();
+  if(!force&&now-audioResumeAt<400)return;
+  audioResumeAt=now;
+  // 無音バッファを鳴らすと、WebView系でも解錠されやすい。
+  // 解錠できたかはstateで判定し、鳴るまで毎回試す。
+  try{
+    const buf=audioCtx.createBuffer(1,1,audioCtx.sampleRate);
+    const src=audioCtx.createBufferSource();src.buffer=buf;
+    src.connect(audioCtx.destination);src.start(0);
+  }catch(e){}
+  try{
+    const pr=audioCtx.resume();
+    if(pr&&pr.then)pr.then(()=>{
+      if(audioCtx.state==='running'){ audioUnlocked=true;restoreSfxGain(); }
+      updateBgm(); syncBgmStatus();
+    }).catch(()=>syncBgmStatus());
+  }catch(e){}
+}
+function initAudio(force){
   try{
     if(audioCtx){
-      if(audioCtx.state!=='running'){ resumeAudio(); updateBgm(); }
-      else if(!bgmIsPlaying())updateBgm(); // 鳴っている最中にタップのたび再初期化しない
+      if(audioCtx.state!=='running'){ resumeAudio(force); updateBgm(); }
+      else { restoreSfxGain(); if(!bgmIsPlaying())updateBgm(); } // 鳴っている最中にタップのたび再初期化しない
       syncBgmStatus();
       return;
     }
@@ -1840,7 +1859,9 @@ function initAudio(){
     ceil.type='lowpass';ceil.frequency.value=6800;ceil.Q.value=0.5;
     audioMaster.connect(crush);crush.connect(ceil);ceil.connect(comp);
     comp.connect(audioCtx.destination);
-    resumeAudio();
+    // 出力先の切替やタブ復帰で止まったら、その場で再開を試す
+    audioCtx.onstatechange=()=>{ if(audioCtx.state!=='running')resumeAudio(); else restoreSfxGain(); };
+    resumeAudio(force);
     updateBgm();
     syncBgmStatus();
   }catch(e){ /* 音が出なくてもゲームは続行 */ }
@@ -1848,7 +1869,18 @@ function initAudio(){
 // 自動再生制限の解除はユーザー操作が要る。押した瞬間だけでなく
 // 離した瞬間・クリック・キーでも試し、鳴るまで毎回再試行する。
 for(const evName of ['pointerdown','pointerup','touchend','click','keydown'])
-  addEventListener(evName,initAudio,true);
+  addEventListener(evName,()=>initAudio(true),true);
+addEventListener('focus',()=>initAudio());
+addEventListener('pageshow',()=>initAudio());
+// OBSのブラウザソース等、操作なしで開かれる環境でも音が出るよう、
+// 読み込み直後からAudioContextを作って再開を試し、止まっていたら
+// 定期的に再試行する（通常ブラウザでは最初の操作で解錠される）。
+initAudio();
+setInterval(()=>{
+  if(document.hidden)return;
+  if(!audioCtx||audioCtx.state!=='running')initAudio();
+  else restoreSfxGain();
+},1000);
 function sfxTone(type,f0,f1,dur,vol,delay){
   const t0=audioCtx.currentTime+(delay||0);
   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
@@ -1911,6 +1943,7 @@ function sfxSub(f0,f1,dur,vol,delay){
 // ヒット直前の一瞬の無音（ダッキング）。直後の衝撃が大きく聞こえる。
 function sfxDuck(depth,hold){
   if(!audioMaster)return;
+  audioDuckUntil=performance.now()+(hold+0.16)*1000;
   const t=audioCtx.currentTime,g=audioMaster.gain;
   g.cancelScheduledValues(t);
   g.setValueAtTime(Math.max(0.02,g.value),t);
@@ -1995,7 +2028,9 @@ const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
   count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220,killMotion:200,streak:300,matchPoint:300};
 function playSfx(name,opt){
-  if(simMode||!settings.soundOn||settings.muted||!audioCtx||audioCtx.state!=='running')return;
+  if(simMode||!settings.soundOn||settings.muted)return;
+  if(!audioCtx||audioCtx.state!=='running'){ initAudio(); return; } // 解錠を試して次から鳴らす
+  restoreSfxGain();
   const now=performance.now();
   if(now-(sfxLastAt[name]||0)<(SFX_GAP[name]||60))return;
   sfxLastAt[name]=now;sfxCount++;
@@ -2533,7 +2568,7 @@ function updateBgm(){
 
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopBgm();
-  else if(settings.bgmOn&&!simMode&&!training){ initAudio(); updateBgm(); }
+  else { initAudio(true); if(settings.bgmOn&&!simMode&&!training)updateBgm(); }
 });
 
 // ---------- entities ----------
@@ -8710,7 +8745,7 @@ window.OneHitArena={
         '1':+shapedStickMagnitude(1).toFixed(3)}}),
     volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
-  sfxState:()=>Object.assign({},lastSfx,{count:sfxCount}),
+  sfxState:()=>Object.assign({},lastSfx,{count:sfxCount,audioState:audioCtx?audioCtx.state:'none',masterGain:audioMaster?+audioMaster.gain.value.toFixed(3):null,baseGain:+sfxBaseGain().toFixed(3),soundOn:settings.soundOn,muted:settings.muted,sfxVolume:settings.sfxVolume}),
   weaponSoundId:(id)=>weaponSoundId(id),
   playSfxTest:(name,opt)=>{ playSfx(name,opt||{});return Object.assign({},lastSfx,{count:sfxCount}); },
   bulletSpeed:()=>currentBulletSpeed(),
