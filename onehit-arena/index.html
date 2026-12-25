@@ -76,7 +76,7 @@
   #trainProgressWrap { width:min(520px,86%); height:12px; margin-top:8px; background:rgba(255,255,255,.14); border-radius:999px; overflow:hidden; }
   #trainProgressBar { height:100%; width:0%; background:linear-gradient(90deg,#22c8f5,#ff4fa3); transition:width .15s; }
   #trainStatus { min-height:18px; margin-top:4px; font-size:12px; color:#cfdcff; }
-  #bgmSelect, #mapSelect { max-width:78%; padding:5px 8px; font-size:11px; font-weight:bold; color:#eaf1ff; background:rgba(20,30,70,.92); border:2px solid rgba(255,255,255,.35); border-radius:999px; }
+  #bgmSelect, #mapSelect, #practiceDelaySelect { max-width:78%; padding:5px 8px; font-size:11px; font-weight:bold; color:#eaf1ff; background:rgba(20,30,70,.92); border:2px solid rgba(255,255,255,.35); border-radius:999px; }
   #bgmCredit { margin-top:3px; font-size:9px; line-height:1.3; color:#9fb4e8; max-width:94%; word-break:break-all; }
   /* タイトル画面: 全操作をスクロールなしの最初の画面に収める（説明文は折りたたみ） */
   #overlay { padding:4px 14px; }
@@ -109,6 +109,7 @@
   #rematchBtn { color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; }
   #backTitleBtn { color:#fff; background:rgba(10,16,44,.85); border:2px solid rgba(255,255,255,.6); }
   #practiceTurretBtn { position:absolute; z-index:8; right:12px; top:94px; padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
+  #practiceDelayBtn { position:absolute; z-index:8; right:12px; top:136px; padding:8px 14px; font-size:13px; font-weight:bold; color:#ffe9a8; background:rgba(10,16,44,.72); border:2px solid rgba(255,226,89,.55); border-radius:999px; cursor:pointer; }
   #onlinePanel { width:min(620px,96%); margin-top:6px; padding:10px 12px; background:rgba(10,16,44,.92); border:2px solid rgba(141,245,255,.55); border-radius:16px; }
   #onlinePanel h2 { font-size:clamp(15px,2.4cqw,20px); margin-bottom:4px; }
   #onlineCode { font-size:clamp(22px,4cqw,32px); font-weight:bold; letter-spacing:.18em; color:#ffe259; min-height:1.2em; }
@@ -143,7 +144,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-direct-first</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-practice-delay</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -226,6 +227,14 @@
       <div class="btnRow">
         <button class="smallBtn" id="muteToggle">ミュート：オフ</button>
         <button class="smallBtn" id="soundToggle">効果音：オン</button>
+        <label for="practiceDelaySelect" style="font-size:11px;color:#ffe9a8;font-weight:bold">訓練場の人工遅延</label>
+        <select id="practiceDelaySelect" aria-label="訓練場の人工遅延">
+          <option value="0">0ms（なし）</option>
+          <option value="20">20ms</option>
+          <option value="40">40ms</option>
+          <option value="60">60ms</option>
+          <option value="100">100ms</option>
+        </select>
       </div>
       <h3>BGM・マップ</h3>
       <div class="btnRow" id="titleSettingsRow">
@@ -266,6 +275,7 @@
       <button id="backTitleBtn">タイトルへ戻る</button>
     </div>
     <button id="practiceTurretBtn" class="hidden">練習装置：オン</button>
+    <button id="practiceDelayBtn" class="hidden">人工遅延：0ms</button>
     <div id="layoutOverlay" class="hidden">
       <div id="layoutPanel">
         <h2>ボタン配置</h2>
@@ -291,7 +301,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-direct-first';
+const BUILD_VERSION='v2026.12.25-practice-delay';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -332,6 +342,8 @@ function syncFullscreenBtn(){
   if(sb)sb.style.top=fs?'10px':'52px';
   const pb=document.getElementById('practiceTurretBtn');
   if(pb)pb.style.top=fs?'52px':'94px';
+  const db=document.getElementById('practiceDelayBtn');
+  if(db)db.style.top=fs?'94px':'136px';
 }
 document.getElementById('iosGuideClose').addEventListener('click',()=>iosGuide.classList.add('hidden'));
 syncFullscreenBtn();
@@ -731,7 +743,11 @@ function queuePlayerCounter(){
     else if(p1.counterCd<=COUNTER_INPUT_BUFFER)p1.counterBufT=COUNTER_INPUT_BUFFER;
     return;
   }
-  if((mode!=='player'&&mode!=='practice')||!p1.alive)return; // 訓練場も押した瞬間に発動（短いタップが消えない）
+  if((mode!=='player'&&mode!=='practice')||!p1.alive)return;
+  if(mode==='practice'&&settings.practiceDelayMs>0){
+    // 人工遅延中はカウンターも入力キューを通す（短いタップは1フレーム分ラッチ）
+    touch.counterQueued=true;return;
+  }
   if(p1.counterCd<=0){
     if(activateCounter(p1,p2))p1.prev.counter=true;
   }else if(p1.counterCd<=COUNTER_INPUT_BUFFER){
@@ -1049,7 +1065,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1061,6 +1077,9 @@ settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):
 if(typeof settings.muted!=='boolean')settings.muted=false;
 settings.stickSensitivity=isFinite(settings.stickSensitivity)?clamp(Math.round(settings.stickSensitivity/10)*10,60,220):130;
 stickSensitivity=settings.stickSensitivity;
+const PRACTICE_DELAY_OPTIONS=[0,20,40,60,100];
+if(!PRACTICE_DELAY_OPTIONS.includes(Number(settings.practiceDelayMs)))settings.practiceDelayMs=0;
+else settings.practiceDelayMs=Number(settings.practiceDelayMs);
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
 settings.keyBinds=sanitizeKeyBinds(settings.keyBinds);
 keyBinds=settings.keyBinds;
@@ -1228,10 +1247,23 @@ function setStickSensitivity(val){
   storageSet(SETTINGS_KEY,settings);
   applyStickSensitivitySetting();
 }
+function applyPracticeDelaySetting(){
+  const sel=document.getElementById('practiceDelaySelect');
+  if(sel)sel.value=String(settings.practiceDelayMs);
+  const btn=document.getElementById('practiceDelayBtn');
+  if(btn)btn.textContent='人工遅延：'+settings.practiceDelayMs+'ms';
+}
+function setPracticeDelay(val){
+  const v=Number(val);
+  settings.practiceDelayMs=PRACTICE_DELAY_OPTIONS.includes(v)?v:0;
+  storageSet(SETTINGS_KEY,settings);
+  applyPracticeDelaySetting();
+  if(typeof resetPracticeDelayQueue==='function')resetPracticeDelayQueue();
+}
 let settingsOpen=false;
 function openSettings(){
   settingsOpen=true;
-  applyVolumeSetting();applyStickSensitivitySetting();applySoundSetting();applyAttackModeSetting();
+  applyVolumeSetting();applyStickSensitivitySetting();applyPracticeDelaySetting();applySoundSetting();applyAttackModeSetting();
   applyJumpButtonSetting();applyBgmLoopSetting();syncMapSelect();syncBgmSelect();
   document.getElementById('settingsPanel').classList.remove('hidden');
   playSfx('ui');
@@ -2237,6 +2269,29 @@ let practiceLastTech=null;   // {name,how,t} 直近に出した技
 let practicePrev=null;       // 技検出用の前フレーム状態
 let practiceClearBullets=false;
 let practiceTurretOn=true; // 練習装置のオン／オフ（キャラコンだけ練習したい時用）
+// 訓練場の人工遅延: 入力スナップショットを設定msだけ遅らせて適用する。
+// オンライン対人の入力遅延体感を、オフラインでも練習できるようにする。
+// 移動・ジャンプ・ダッシュ・射撃・狙い・カウンター全部が同じキューを通る。
+let practiceDelayClock=0;
+let practiceDelayQueue=[];
+let practiceDelayedInput={x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false,aimActive:false,aimX:0,aimY:0};
+function resetPracticeDelayQueue(){
+  practiceDelayClock=0;practiceDelayQueue=[];
+  practiceDelayedInput={x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false,aimActive:false,aimX:0,aimY:0};
+  touch.counterQueued=false;
+}
+function practiceInput(rawDt){
+  const raw=playerInput();
+  if(touch.counterQueued){ touch.counterQueued=false;raw.counter=true; }
+  const delayMs=settings.practiceDelayMs||0;
+  if(delayMs<=0){ practiceDelayedInput=raw;return raw; }
+  practiceDelayClock+=Math.max(0,rawDt||0);
+  practiceDelayQueue.push({at:practiceDelayClock+delayMs/1000,input:Object.assign({},raw)});
+  while(practiceDelayQueue.length&&practiceDelayQueue[0].at<=practiceDelayClock+1e-9){
+    practiceDelayedInput=practiceDelayQueue.shift().input;
+  }
+  return Object.assign({},practiceDelayedInput);
+}
 const PRACTICE_TURRET={x:1160,y:248,interval:2.6,speed:440};
 function practiceSnapshot(){
   return {jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,
@@ -2299,6 +2354,7 @@ function startPractice(){
   roundState='fight';roundTimer=0;
   practiceStats={dummyHits:0,deaths:0,turretShots:0,techniques:{}};
   practiceTurretT=1.6;practiceClearBullets=false;
+  resetPracticeDelayQueue();applyPracticeDelaySetting();
   practiceLastTech={name:'訓練場',how:'自由に動いて技を出そう。右の装置の弾はジャストカウンターで返せる',t:0};
   practicePrev=practiceSnapshot();
   document.getElementById('overlay').classList.add('hidden');
@@ -2308,6 +2364,7 @@ function startPractice(){
   const turretBtn=document.getElementById('practiceTurretBtn');
   turretBtn.textContent='練習装置：'+(practiceTurretOn?'オン':'オフ');
   turretBtn.classList.remove('hidden');
+  document.getElementById('practiceDelayBtn').classList.remove('hidden');
   updateBgm();
 }
 function updatePracticeTurret(dt){
@@ -2333,6 +2390,7 @@ function stopToTitle(){
   p1.score=0;p2.score=0;resetPositions();
   document.getElementById('stopBtn').classList.add('hidden');
   document.getElementById('practiceTurretBtn').classList.add('hidden');
+  document.getElementById('practiceDelayBtn').classList.add('hidden');
   document.getElementById('overlay').classList.remove('hidden');
   document.getElementById('endPanel').classList.add('hidden');
   updateLearnInfo();
@@ -2530,6 +2588,7 @@ function startOnlineMatch(role){
   roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
   document.getElementById('practiceTurretBtn').classList.add('hidden');
+  document.getElementById('practiceDelayBtn').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
   stopBtn.textContent='タイトルへ';
   stopBtn.classList.remove('hidden');
@@ -5223,7 +5282,7 @@ function drawHUD(){
     ctx.font='bold 13px sans-serif';ctx.fillStyle='#fff';
     const st=practiceStats||{dummyHits:0,deaths:0,turretShots:0};
     ctx.fillText('的への命中 '+st.dummyHits+'　カウンター成功 '+p1.counterCount+
-      '　復帰 '+st.deaths+'　時間制限なし',W/2,62);
+      '　復帰 '+st.deaths+'　人工遅延 '+settings.practiceDelayMs+'ms　時間制限なし',W/2,62);
     // 技リスト（やり方つき）を左上に常時表示
     ctx.textAlign='left';ctx.font='bold 11px sans-serif';
     const lines=[
@@ -5882,6 +5941,15 @@ document.getElementById('practiceTurretBtn').addEventListener('pointerdown',e=>{
   if(practiceTurretOn)practiceTurretT=Math.max(practiceTurretT,0.8);
   playSfx('ui');
 });
+document.getElementById('practiceDelaySelect').addEventListener('change',e=>{
+  setPracticeDelay(Number(e.target.value));playSfx('ui');
+});
+document.getElementById('practiceDelayBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  const i=PRACTICE_DELAY_OPTIONS.indexOf(settings.practiceDelayMs);
+  setPracticeDelay(PRACTICE_DELAY_OPTIONS[(i+1)%PRACTICE_DELAY_OPTIONS.length]);
+  playSfx('ui');
+});
 addEventListener('keydown',e=>{
   if(keyBindListening)return; // キー設定のキャンセルが優先
   if(!document.getElementById('keyBindPanel').classList.contains('hidden')){
@@ -5901,6 +5969,7 @@ applySoundSetting();
 applyAttackModeSetting();
 applyVolumeSetting();
 applyStickSensitivitySetting();
+applyPracticeDelaySetting();
 updateLearnInfo();
 
 // テスト・確認用API（通常プレイでは使わない）
@@ -5929,6 +5998,8 @@ window.OneHitArena={
     stats:practiceStats?JSON.parse(JSON.stringify(practiceStats)):null,
     turretT:+practiceTurretT.toFixed(2),turretOn:practiceTurretOn,
     lastTech:practiceLastTech?{name:practiceLastTech.name,how:practiceLastTech.how}:null,
+    delayMs:settings.practiceDelayMs,delayQueue:practiceDelayQueue.length,
+    delayedInput:Object.assign({},practiceDelayedInput),
     p1Alive:p1.alive,p2Alive:p2.alive,p1Score:p1.score,p2Score:p2.score}),
   settings:()=>JSON.parse(JSON.stringify(settings)),
   keyBinds:()=>Object.assign({},keyBinds),
@@ -5945,7 +6016,8 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
-  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,
+  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,
+    practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
       shaped:{'0.1':+shapedStickMagnitude(0.1).toFixed(3),'0.25':+shapedStickMagnitude(0.25).toFixed(3),
@@ -6070,7 +6142,7 @@ function simStep(rawDt,now){
         updateBullets(dt); // 観戦でも弾を動かす（CPU側で例外が出ても弾だけ止めない）
       }
     }else if(mode==='practice'){
-      const pin=playerInput();
+      const pin=practiceInput(rawDt);
       updateFighter(p1,p2,pin,dt);
       // 的は動かない（重力と着地だけ）。撃つのは練習装置だけ
       updateFighter(p2,p1,{x:0,y:0,jump:false,dash:false,shoot:false,counter:false},dt);
