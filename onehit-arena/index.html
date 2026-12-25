@@ -143,7 +143,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-pc-light</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-direct-first</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -174,7 +174,7 @@
           <button class="smallBtn" id="onlineCancelBtn">タイトルへ戻る</button>
         </div>
         <div id="onlineCode"></div>
-        <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。サーバー経由が本命で、ダメならP2P方式に自動で切り替わる。</div>
+        <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。まず直接接続を試して、ダメならサーバー経由に自動で切り替わる。</div>
         <div class="btnRow">
           <button class="smallBtn" id="onlineManualToggle">つながらない場合：手動コード交換</button>
         </div>
@@ -291,7 +291,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-pc-light';
+const BUILD_VERSION='v2026.12.25-direct-first';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1370,7 +1370,7 @@ bindOnlineTap('onlineBtn',()=>{
   panel.classList.toggle('hidden');
   if(!panel.classList.contains('hidden')){
     if(typeof updateRankInfo==='function')updateRankInfo();
-    onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。サーバー経由が本命で、ダメならP2P方式に自動で切り替わる。','');
+    onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。まず直接接続を試して、ダメならサーバー経由に自動で切り替わる。','');
     try{ panel.scrollIntoView({block:'nearest'}); }catch(err){}
   }
 });
@@ -2420,7 +2420,8 @@ const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null
   pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,peerLegacy:false,rttMin:9999,
   jitter:0,prevRttSample:0,lastSnapAt:0,snapGapCount:0,snapBurstCount:0,snapCount:0,hostOppOff:{x:0,y:0},
   joinTimer:0,iceTimer:0,joinAttempt:0,reconnects:0,manualRole:null,manualConnected:false,
-  inputQueue:[],ackSeq:0,ackState:null,inputHistory:[],oppManeuver:0,oppPrevVel:null,epoch:0,selfOff:{x:0,y:0}};
+  inputQueue:[],ackSeq:0,ackState:null,inputHistory:[],oppManeuver:0,oppPrevVel:null,epoch:0,selfOff:{x:0,y:0},
+  rtcState:null,rtcTimer:0,rtcCapTimer:0,peerCap:false,rtcIceQueue:[],rtcStartedAt:0,connectMs:0};
 function onlineEl(id){ return document.getElementById(id); }
 function onlineSetStatus(msg,code){
   const st=onlineEl('onlineStatus'); if(st)st.textContent=msg;
@@ -2449,15 +2450,28 @@ function onlineNoteRtt(r){
 function onlineEffRtt(){ return Math.min(online.rtt,online.rttMin+24); }
 function onlineSend(obj){
   try{
+    // 直接接続（WebRTC）が開いていればそちらを本命にする。サーバー経由は
+    // 合図交換と、直接接続が切れた時のフォールバックとして残す。
+    if((online.transport==='direct'||online.transport==='manual')&&
+       online.dc&&online.dc.readyState==='open'){ online.dc.send(JSON.stringify(obj)); online.sentCount++; return true; }
     if(online.ws&&online.ws.readyState===1){ online.ws.send(JSON.stringify(obj)); online.sentCount++; return true; }
     if(online.conn&&online.conn.open){ online.conn.send(obj); online.sentCount++; return true; }
     if(online.dc&&online.dc.readyState==='open'){ online.dc.send(JSON.stringify(obj)); online.sentCount++; return true; }
   }catch(e){}
   return false;
 }
+// 合図交換（SDP/ICE）は必ずサーバー経由の部屋を通す
+function onlineRelaySend(obj){
+  try{
+    if(online.ws&&online.ws.readyState===1){ online.ws.send(JSON.stringify(obj)); return true; }
+  }catch(e){}
+  return false;
+}
 function onlineCleanup(){
   online.gen++;
   clearTimeout(online.joinTimer);clearInterval(online.iceTimer);online.iceTimer=0;
+  clearTimeout(online.rtcTimer);clearTimeout(online.rtcCapTimer);
+  online.rtcState=null;online.peerCap=false;online.rtcIceQueue=[];
   try{ if(online.ws)online.ws.close(); }catch(e){}
   try{ if(online.queueWs)online.queueWs.close(); }catch(e){}
   online.ws=null;online.queueWs=null;online.transport=null;online.matchmaking=false;
@@ -2589,7 +2603,7 @@ function onlineSnapshot(){
   if(online.peerLegacy){
     return {t:'snap',seq:++online.seq,ackT:online.ackT,ackSeq:online.ackSeq,epoch:online.epoch,mapId:currentMap.id,
       roundState,roundTimer:+roundTimer.toFixed(2),countFull,fightAge:+fightAge.toFixed(2),
-      winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),
+      winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),slowmo:+slowmo.toFixed(2),
       p1:onlineFighterState(p1),p2:onlineFighterState(p2),
       bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),
         vx:Math.round(b.vx),vy:Math.round(b.vy),owner:b.owner===p1?0:1,
@@ -2599,7 +2613,8 @@ function onlineSnapshot(){
   // コンパクト形式: キー名を削って約615B→約260B。TCPリレーの詰まりを減らす
   return {t:'s',q:++online.seq,a:Math.round(online.ackT),k:online.ackSeq,e:online.epoch,m:currentMap.id,
     r:[Math.max(0,ONLINE_RS.indexOf(roundState)),Math.round(roundTimer*100),countFull?1:0,
-       Math.round(fightAge*100),winner?(winner===p1?0:1):-1,Math.round(shake)],
+       Math.round(fightAge*100),winner?(winner===p1?0:1):-1,Math.round(shake),
+       Math.round(slowmo*100)],
     p:[onlineFighterArr(p1),onlineSnapshotP2Arr()],
     b:bullets.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),
       b.owner===p1?0:1,Math.round(b.speed||Math.hypot(b.vx,b.vy)),Math.round(b.age*100),
@@ -2609,7 +2624,7 @@ function onlineExpandSnapshot(msg){
   if(msg.t!=='s')return msg;
   return {t:'snap',seq:msg.q,ackT:msg.a,ackSeq:msg.k||0,epoch:msg.e||0,mapId:msg.m,
     roundState:ONLINE_RS[msg.r[0]]||'fight',roundTimer:msg.r[1]/100,countFull:!!msg.r[2],
-    fightAge:msg.r[3]/100,winner:msg.r[4],shake:msg.r[5],
+    fightAge:msg.r[3]/100,winner:msg.r[4],shake:msg.r[5],slowmo:(msg.r[6]||0)/100,
     p1:onlineFighterFromArr(msg.p[0]),p2:onlineFighterFromArr(msg.p[1]),
     bullets:(msg.b||[]).map(a=>({id:a[0],x:a[1],y:a[2],vx:a[3],vy:a[4],owner:a[5],
       speed:a[6],age:a[7]/100,countered:!!a[8]}))};
@@ -2733,6 +2748,10 @@ function onlineApplySnapshot(snap){
   roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;fightAge=snap.fightAge;
   winner=snap.winner===0?p1:(snap.winner===1?p2:null);
   shake=Math.max(shake,snap.shake||0);
+  // スロー（カウンター／ギリギリ回避／決着）はホストの時間の進み方そのもの。
+  // 同期しないとゲストの弾だけ等速で進んで、補正で後ろへ跳ぶ
+  // （計測: 600px/sの弾で最大65pxの後ろ跳び）。残り時間を同期して合わせる。
+  if(snap.slowmo>0)slowmo=Math.max(slowmo,Math.min(0.6,snap.slowmo));
   // ラウンド開始（count入り／countを飛ばしてfight入り）では初期位置へ戻す。
   // 以前はゲスト側でリセットしておらず、自キャラは前ラウンドの位置から
   // 予測を続け、スナップショットの自キャラもackState（前ラウンドの姿）
@@ -2775,7 +2794,7 @@ function onlineApplySnapshot(snap){
     // 反映すると、弾が進行方向へ前後に揺れて「ぶれる」。
     const bAgeRaw=Math.min(0.12,onlineEffRtt()/2000);
     online.bulletAge=(online.bulletAge===undefined)?bAgeRaw
-      :online.bulletAge+(bAgeRaw-online.bulletAge)*0.04;
+      :online.bulletAge+(bAgeRaw-online.bulletAge)*0.10;
     const bAge=online.bulletAge;
     if(!b){
       b={id:bs.id,x:bs.x+bs.vx*bAge,y:bs.y+bs.vy*bAge,px:bs.x,py:bs.y,life:2.6,threat:false,
@@ -2809,7 +2828,10 @@ function onlineApplySnapshot(snap){
   for(const b of bullets){
     if(b.id<0&&b.age<0.4&&!next.some(n=>n.owner===p2&&Math.hypot(n.x-b.x,n.y-b.y)<110))next.push(b);
   }
-  bullets=next;
+  // 足場・遮蔽物・壁の中にいる弾は描かない（外挿でめり込んだ分）
+  bullets=next.filter(b=>b.x>=WALL_L&&b.x<=WALL_R&&
+    !platforms.some(pf=>b.x>pf.x&&b.x<pf.x+pf.w&&b.y>pf.y&&b.y<pf.y+pf.h)&&
+    !solids.some(pf=>b.x>pf.x&&b.x<pf.x+pf.w&&b.y>pf.y&&b.y<pf.y+pf.h));
   // 得点が動いたら被弾音と破片で知らせる（ホストの判定結果の表示）
   const scores=[p1.score,p2.score];
   if(scores[0]!==online.prevScores[0]||scores[1]!==online.prevScores[1]){
@@ -2828,7 +2850,22 @@ function onlineOnData(data){
   if(typeof data==='string'){ try{ msg=JSON.parse(data); }catch(e){ return; } }
   if(!msg||typeof msg!=='object')return;
   online.lastRemoteAt=performance.now();online.recvCount++;
-  if(msg.t==='hello'&&online.role==='guest'){
+  if(msg.t==='rtc-cap'&&online.role==='host'){
+    online.peerCap=true;
+    if(online.rtcState==='cap-wait')onlineStartDirectOffer();
+    return;
+  }else if(msg.t==='rtc-offer'&&online.role==='guest'){
+    onlineAnswerDirect(msg);return;
+  }else if(msg.t==='rtc-answer'&&online.role==='host'){
+    onlineAcceptDirectAnswer(msg);return;
+  }else if(msg.t==='rtc-ice'){
+    onlineAddDirectIce(msg);return;
+  }else if(msg.t==='rtc-fallback'&&online.role==='guest'){
+    onlineAbortDirect(); // サーバー経由のまま続ける
+    return;
+  }else if(msg.t==='hello'&&online.role==='guest'){
+    // サーバー経由で始まる合図。直接接続の交渉は並行して続ける
+    if(online.transport!=='direct')online.transport=online.ws?'relay':online.transport;
     online.peerLegacy=!msg.v;
     if(msg.epoch&&msg.epoch!==online.epoch)onlineGuestEpochReset(msg.epoch);
     if(isFinite(msg.rating))online.oppRating=msg.rating;
@@ -2895,7 +2932,7 @@ function onlineOnData(data){
   }
 }
 function onlineWireConn(conn,role){
-  online.conn=conn;online.role=role;
+  online.conn=conn;online.role=role;online.transport='p2p';
   conn.on('data',onlineOnData);
   onlineWatchIce(conn,role);
   conn.on('open',()=>{
@@ -2930,7 +2967,163 @@ function onlineWireConn(conn,role){
   });
 }
 
-// --- サーバー経由リレー（本命） ---
+// --- 直接接続（WebRTC P2P）本命＋サーバー経由フォールバック ---
+// 対人戦ping約60ms（サーバー経由）の遅延を減らすため、まず直接接続を試す。
+// 合図交換（SDP/ICE）はサーバー経由の部屋を通す。対戦自体はサーバー経由で
+// すぐ開始し、直接接続が開いたら途中でそちらへ切り替える（開始待ちゼロ）。
+// 開かなければサーバー経由のまま最後まで行くので、繋がらない組み合わせでも
+// 対戦自体は必ず始まる（成功率を落とさない）。直接接続が途中で切れても
+// サーバー経由の部屋が残っているので、そのまま戻れる。
+// TURN中継は使わない（海外中継は東京経由より遅くなるため）。STUNのみで、
+// 直接届く組み合わせだけを拾う。クイック／ランク／プライベート全部同じ経路。
+// 交渉の上限は8秒（対戦は進んでいるので待ち時間にはならない）。
+const ONLINE_DIRECT_CAP_WAIT_MS=3000;
+const ONLINE_DIRECT_WAIT_MS=8000;
+const ONLINE_DIRECT_STUN=[{urls:['stun:stun.l.google.com:19302',
+  'stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+function onlineAbortDirect(){
+  clearTimeout(online.rtcTimer);clearTimeout(online.rtcCapTimer);
+  if(online.rtcState!=='direct')online.rtcState=null;
+  online.rtcIceQueue=[];
+  try{ if(online.dc)online.dc.close(); }catch(e){}
+  try{ if(online.pc)online.pc.close(); }catch(e){}
+  if(online.transport!=='direct'){ online.dc=null;online.pc=null; }
+}
+function onlineStartRelayMatch(){
+  // サーバー経由で試合開始（ホスト側）
+  clearTimeout(online.rtcTimer);clearTimeout(online.rtcCapTimer);
+  online.rtcState=null;online.transport='relay';
+  onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
+  startOnlineMatch('host');
+  onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+  onlineSend(onlineSnapshot());
+}
+function onlineHostPeerArrived(){
+  // 相手が部屋に入った。対戦はサーバー経由ですぐ開始し、直接接続は
+  // 並行して交渉する（開いたら途中で切り替える。開始待ちゼロ）。
+  if(mode!=='online')onlineStartRelayMatch();
+  if(online.rtcState==='negotiating'||online.rtcState==='direct')return;
+  if(online.peerCap){ onlineStartDirectOffer();return; }
+  online.rtcState='cap-wait';
+  const gen=online.gen;
+  online.rtcCapTimer=setTimeout(()=>{
+    if(online.gen!==gen)return;
+    if(online.rtcState==='cap-wait')online.rtcState=null; // 旧版相手など。そのままサーバー経由
+  },ONLINE_DIRECT_CAP_WAIT_MS);
+}
+function onlineWireDirectChannel(dc,role){
+  online.dc=dc;
+  dc.onopen=()=>{
+    clearTimeout(online.rtcTimer);clearTimeout(online.rtcCapTimer);
+    online.rtcState='direct';online.transport='direct';
+    online.connectMs=Math.round(performance.now()-(online.rtcStartedAt||performance.now()));
+    online.connected=true;online.connecting=false;online.lastRemoteAt=performance.now();
+    if(mode==='online'){
+      // 対戦中に直接接続が開いた: 送信経路だけ切り替える（試合はそのまま）
+      onlineSetStatus('直接接続に切り替えたよ。','');
+      if(role==='host')onlineSend(onlineSnapshot());
+      else onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+    }else if(role==='host'){
+      onlineSetStatus('直接接続できた！対戦を始めるよ。',online.code);
+      startOnlineMatch('host');
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+      onlineSend(onlineSnapshot());
+    }else{
+      onlineSetStatus('直接接続できた！ホストの開始を待ってるよ。','');
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
+    }
+  };
+  dc.onmessage=e=>onlineOnData(e.data);
+  dc.onclose=()=>{
+    if(online.dc!==dc)return;
+    online.dc=null;
+    if(online.transport==='direct'&&online.ws&&online.ws.readyState===1&&mode==='online'){
+      // 直接接続が切れてもサーバー経由の部屋が残っているので、そのまま続ける
+      online.transport='relay';online.rtcState=null;
+      onlineSetStatus('直接接続が切れたので、サーバー経由に切り替えたよ。','');
+      return;
+    }
+    if(online.connected||mode==='online')
+      onlineFail('接続が切れたよ。もう一度部屋を作るか、コードで参加してね。',true);
+  };
+  dc.onerror=()=>{};
+}
+function onlineNewDirectPc(role){
+  const pc=new RTCPeerConnection({iceServers:ONLINE_DIRECT_STUN});
+  online.pc=pc;online.rtcIceQueue=[];
+  pc.onicecandidate=e=>{
+    if(e.candidate)onlineRelaySend({t:'rtc-ice',candidate:e.candidate.toJSON()});
+  };
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='failed'&&online.rtcState==='negotiating'){
+      if(role==='host')onlineDirectFallback();
+      else onlineAbortDirect(); // ゲストはホストのhello（サーバー経由）を待つ
+    }
+  };
+  if(role==='guest')pc.ondatachannel=e=>onlineWireDirectChannel(e.channel,'guest');
+  return pc;
+}
+function onlineDirectFallback(){
+  // ホスト: 直接接続を諦める。対戦はサーバー経由で既に進んでいる
+  onlineRelaySend({t:'rtc-fallback'});
+  onlineAbortDirect();
+  if(mode!=='online')onlineStartRelayMatch();
+}
+async function onlineStartDirectOffer(){
+  if(online.rtcState==='negotiating'||online.rtcState==='direct')return;
+  clearTimeout(online.rtcCapTimer);
+  online.rtcState='negotiating';online.rtcStartedAt=performance.now();
+  const gen=online.gen;
+  online.rtcTimer=setTimeout(()=>{
+    if(online.gen===gen&&online.rtcState==='negotiating')onlineDirectFallback();
+  },ONLINE_DIRECT_WAIT_MS);
+  try{
+    const pc=onlineNewDirectPc('host');
+    const dc=pc.createDataChannel('onehit',{ordered:false,maxRetransmits:2});
+    onlineWireDirectChannel(dc,'host');
+    await pc.setLocalDescription(await pc.createOffer());
+    if(online.gen!==gen||online.rtcState!=='negotiating')return;
+    onlineRelaySend({t:'rtc-offer',sdp:pc.localDescription});
+  }catch(e){
+    if(online.gen===gen&&online.rtcState==='negotiating')onlineDirectFallback();
+  }
+}
+async function onlineAnswerDirect(msg){
+  if(online.rtcState==='direct')return;
+  online.rtcState='negotiating';online.rtcStartedAt=performance.now();
+  const gen=online.gen;
+  clearTimeout(online.rtcTimer);
+  online.rtcTimer=setTimeout(()=>{
+    if(online.gen!==gen||online.rtcState!=='negotiating')return;
+    onlineAbortDirect(); // サーバー経由のまま続ける
+  },ONLINE_DIRECT_WAIT_MS+1000);
+  try{
+    const pc=onlineNewDirectPc('guest');
+    await pc.setRemoteDescription(msg.sdp);
+    for(const c of online.rtcIceQueue){ try{ await pc.addIceCandidate(c); }catch(e){} }
+    online.rtcIceQueue=[];
+    await pc.setLocalDescription(await pc.createAnswer());
+    if(online.gen!==gen||online.rtcState!=='negotiating')return;
+    onlineRelaySend({t:'rtc-answer',sdp:pc.localDescription});
+  }catch(e){
+    if(online.gen===gen)onlineAbortDirect();
+  }
+}
+async function onlineAcceptDirectAnswer(msg){
+  if(!online.pc||online.rtcState!=='negotiating')return;
+  try{
+    await online.pc.setRemoteDescription(msg.sdp);
+    for(const c of online.rtcIceQueue){ try{ await online.pc.addIceCandidate(c); }catch(e){} }
+    online.rtcIceQueue=[];
+  }catch(e){ onlineDirectFallback(); }
+}
+async function onlineAddDirectIce(msg){
+  if(!msg.candidate)return;
+  if(!online.pc||!online.pc.remoteDescription){ online.rtcIceQueue.push(msg.candidate);return; }
+  try{ await online.pc.addIceCandidate(msg.candidate); }catch(e){}
+}
+
+// --- サーバー経由リレー（合図交換＋フォールバック） ---
 // Cloudflare Worker + Durable Objects の部屋へWebSocketでつなぎ、
 // 入力とスナップショットをサーバー経由で中継する。NATの壁に当たらない。
 // サーバーが未デプロイ／落ちている場合は自動でP2P（PeerJS）へ落ちる。
@@ -2962,10 +3155,12 @@ function onlineTryRelay(role,code){
         clearTimeout(timer);
         online.transport='relay';
         if(role==='host'){
-          onlineSetStatus('サーバー経由の部屋だよ。このコードを相手に伝えてね。相手が参加したら自動で始まるよ。',code);
+          onlineSetStatus('部屋を作ったよ。このコードを相手に伝えてね。相手が参加したら、まず直接接続を試すよ。',code);
           done(true);
         }else if(msg.peers>=1){
           onlineSetStatus('サーバー経由でつながった！ホストの開始を待ってるよ。','');
+          // 直接接続対応を伝える（対戦はサーバー経由で開始し、開けば切り替える）
+          onlineRelaySend({t:'rtc-cap',v:4});
           onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked});
           done(true);
         }else{
@@ -2979,15 +3174,11 @@ function onlineTryRelay(role,code){
         done(false);return;
       }
       if(msg.t==='relay-peer-joined'){
-        if(role==='host'&&mode!=='online'){
-          onlineSetStatus('相手が来た！対戦を始めるよ。',code);
-          startOnlineMatch('host');
-          onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked});
-          onlineSend(onlineSnapshot());
-        }
+        if(role==='host')onlineHostPeerArrived();
         return;
       }
       if(msg.t==='relay-peer-left'){
+        if(online.transport==='direct')return; // 直接接続中はそちらの切断で判断する
         if(online.connected||mode==='online')
           onlineFail('相手が退出したよ。もう一度部屋を作るか、コードで参加してね。');
         return;
@@ -3000,11 +3191,14 @@ function onlineTryRelay(role,code){
       if(!settled){ if(online.ws===ws)online.ws=null; done(false); return; }
       if(online.ws!==ws)return; // 自分で閉じた／置き換え済み
       online.ws=null;
+      if(online.transport==='direct'&&online.dc&&online.dc.readyState==='open'){
+        return; // 直接接続で対戦中。サーバー経由は合図交換用だったので問題ない
+      }
       if(online.connected||mode==='online'){
         onlineFail('サーバーとの接続が切れたよ。もう一度部屋を作るか、コードで参加してね。',true);
       }else if(role==='host'){
         // 相手待ちの間にリレーが切れたら、同じコードでP2P部屋へ自動で切り替え
-        onlineSetStatus('サーバー経由が切れたので、P2P方式の部屋に切り替えてるよ…',code);
+        onlineSetStatus('サーバーが切れたので、P2P方式の部屋に切り替えてるよ…',code);
         onlineCreateRoom(0,code,true);
       }
     };
@@ -3179,14 +3373,14 @@ async function onlineCreateRoom(retry,keepCode,skipRelay){
   const gen=online.gen;
   if(!skipRelay){
     const code0=keepCode||onlineMakeCode();online.code=code0;
-    onlineSetStatus('サーバー経由で部屋を作ってるよ…','');
+    onlineSetStatus('部屋を作ってるよ…','');
     if(await onlineTryRelay('host',code0)){
       if(online.gen!==gen&&online.transport!=='relay')return;
       online.connecting=false;return;
     }
     if(online.gen!==gen)return; // キャンセルされた
     online.connecting=true;online.role='host';
-    onlineSetStatus('サーバー経由が使えなかったので、P2P方式で部屋を作ってるよ…','');
+    onlineSetStatus('サーバーが使えなかったので、P2P方式で部屋を作ってるよ…','');
     keepCode=code0;
   }else{
     onlineSetStatus('部屋を作ってるよ…（接続の準備中）','');
@@ -3245,13 +3439,13 @@ async function onlineJoinRoom(attempt,skipRelay){
   online.code=raw;online.joinAttempt=attempt;online.reconnects=0;
   const gen=online.gen;
   if(!skipRelay&&attempt===0){
-    onlineSetStatus('サーバー経由でコード '+raw+' の部屋を探してるよ…','');
+    onlineSetStatus('コード '+raw+' の部屋を探してるよ…','');
     if(await onlineTryRelay('guest',raw)){
       online.connecting=false;return;
     }
     if(online.gen!==gen)return;
     online.connecting=true;online.role='guest';online.code=raw;
-    onlineSetStatus('サーバー経由の部屋がなかったので、P2P方式で探してるよ…','');
+    onlineSetStatus('部屋がなかったので、P2P方式で探してるよ…','');
   }else{
     onlineSetStatus('コード '+raw+' の部屋につないでるよ…'+(attempt?'（'+(attempt+1)+'回目）':''),'');
   }
@@ -3329,7 +3523,7 @@ function onlineWaitIce(pc){
   });
 }
 function onlineWireDataChannel(dc,role){
-  online.dc=dc;online.role=role;
+  online.dc=dc;online.role=role;online.transport='manual';
   dc.onopen=()=>{
     online.connected=true;online.connecting=false;online.lastRemoteAt=performance.now();
     if(role==='host'){
@@ -3503,7 +3697,8 @@ function onlineGuestInterpolate(dt){
     }
     p1.anim+=dt*(Math.abs(p1.vx)>30?1.6:0.6);
   }
-  for(const b of bullets){
+  for(let bi=bullets.length-1;bi>=0;bi--){
+    const b=bullets[bi];
     b.px=b.x;b.py=b.y;
     b.x+=b.vx*dt;b.y+=b.vy*dt; // 弾は等速直進をローカルで進める
     if(b.tx!==undefined&&b.id>=0){
@@ -3526,14 +3721,28 @@ function onlineGuestInterpolate(dt){
           if(cm>cap){ cx*=cap/cm;cy*=cap/cm; }
           b.x+=cx;b.y+=cy;
         }
-        if(Math.abs(along)>70){ b.x+=along*ux;b.y+=along*uy; }
-        else if(Math.abs(along)>3){
-          const step=Math.max(-36*dt,Math.min(36*dt,along*dt*1.2));
+        if(Math.abs(along)>3){
+          // 通常の到着揺れ（誤差が小さい）は最大36px/sでゆっくり寄せて
+          // 弾速の脈打ちを防ぐ。誤差が大きい時（スロー同期のずれ等）だけ
+          // 上限を上げて滑らかに追いつく。瞬間移動（旧: 70px超で即合わせ）
+          // は後ろへ跳んで見えるので使わない。
+          const cap=Math.abs(along)>25?Math.min(320,36+(Math.abs(along)-25)*4):36;
+          const step=Math.max(-cap*dt,Math.min(cap*dt,along*dt*1.2));
           b.x+=step*ux;b.y+=step*uy;
         }
       }
     }
     b.age+=dt;
+    // ゲスト画面でも弾は壁・足場・遮蔽物で止まる。ホストの削除が届くまで
+    // 進め続けると、足場へめり込んでから消える（弾の挙動がおかしく見える）。
+    // ホスト側でカウンターされて生き残っていたら、次のスナップショットで戻る。
+    let hitWall=(b.x<WALL_L||b.x>WALL_R||b.y<CEILING_Y-24||b.y>H+24);
+    if(!hitWall)for(const pf of platforms)if(segRectHit(b.px,b.py,b.x,b.y,pf)){ hitWall=true;break; }
+    if(!hitWall)for(const pf of solids)if(segRectHit(b.px,b.py,b.x,b.y,pf)){ hitWall=true;break; }
+    if(hitWall){
+      burst(clamp(b.x,WALL_L,WALL_R),b.y,'#cfe0ff',5,130);
+      bullets.splice(bi,1);
+    }
   }
 }
 // ゲスト自キャラの誤差補正。受信時ではなく描画フレームで1回だけ、
@@ -3691,6 +3900,7 @@ function kill(victim,scorer,cause){
     }
   }
   roundState='roundEnd'; roundTimer=1.5;
+  if(mode==='online'&&online.role==='host'&&!simMode)onlineTick(performance.now(),true);
 }
 
 // ---------- player habit observation ----------
@@ -4619,7 +4829,10 @@ function tryCounterBullet(b,f,foe){
   b.owner=f; b.countered=true; b.counterSplit=true; b.grazed=false; b.harmlessTo=null; b.life=1.8; b.speed=returnSpeed;
   b.vx=Math.cos(ang-spread)*returnSpeed; b.vy=Math.sin(ang-spread)*returnSpeed;
   if(split){
-    bullets.push({id:++bulletSeq,x:b.x,y:b.y,px:b.x,py:b.y,
+    // ゲストの予測カウンターで分かれた弾は負IDにする。正IDだとホストの弾と
+    // 番号がぶつかって、スナップショット対応付けで別の弾と混ざる。
+    const splitId=(mode==='online'&&online.role==='guest')?-(++bulletSeq):++bulletSeq;
+    bullets.push({id:splitId,x:b.x,y:b.y,px:b.x,py:b.y,
       vx:Math.cos(ang+spread)*returnSpeed,vy:Math.sin(ang+spread)*returnSpeed,
       owner:f,life:1.8,speed:returnSpeed,age:0,threat:false,evadeCounted:false,
       grazed:false,harmlessTo:null,countered:true,counterSplit:true});
@@ -4627,7 +4840,10 @@ function tryCounterBullet(b,f,foe){
   f.counterT=0; f.counterFxT=Math.max(f.counterFxT||0,0.5); f.counterCount++; f.shootCd=0; // すぐ反撃できる
   if(simMode&&simShotStats)simShotStats.counterHit++;
   if(!simMode){
-    slowmo=Math.max(slowmo,0.55); shake=Math.max(shake,12);
+    // 日本サーバーボットはスローをしないので、ゲスト予測だけスローにすると
+    // 弾と自キャラだけ遅れてずれる。対人戦はホストのスロー残りを同期する。
+    if(!(mode==='online'&&online.transport==='bot'))slowmo=Math.max(slowmo,0.55);
+    shake=Math.max(shake,12);
     burst(b.x,b.y,'#ffe259',38,460);
     burst(b.x,b.y,'#8dffb0',24,320);
     burst(b.x,b.y,'#ffffff',16,260);
@@ -4635,6 +4851,9 @@ function tryCounterBullet(b,f,foe){
     floaters.push({x:cx,y:f.y-38,text:'カウンター！',t:0,color:'#8dffb0',size:42});
     playSfx('counter');
     if(mode==='player'&&f===p1)learn.evade.counter++;
+    // ホストはカウンター成功を即スナップショットで知らせる（ゲスト側で
+    // 弾の向きが変わるのが最大16ms早くなる）
+    if(mode==='online'&&online.role==='host')onlineTick(performance.now(),true);
   }
   return true;
 }
@@ -5055,7 +5274,9 @@ function drawHUD(){
   ctx.font='bold 12px sans-serif';ctx.fillStyle='#ffe9a8';
   if(mode==='online'){
     const stale=performance.now()-online.lastRemoteAt>2500;
-    ctx.fillText('オンライン対戦　'+(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）')+
+    const via=online.transport==='direct'?'直接接続':online.transport==='bot'?'日本サーバー':
+      online.transport==='manual'?'直接接続':online.transport==='p2p'?'P2P':'サーバー経由';
+    ctx.fillText('オンライン対戦　'+(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）')+'　'+via+
       (stale?'　相手の通信待ち…':'　ping '+Math.round(online.rtt)+'ms ±'+Math.round(online.jitter||0)),W/2,66);
   }else if(mode==='spectate'){
     ctx.fillText('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION,W/2,66);
@@ -5692,7 +5913,7 @@ window.OneHitArena={
   stopTraining,trainingState:()=>({training,trainCancelRequested,trainMatches:settings.trainMatches}),
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
   startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,
-  onlineState:()=>({mode,role:online.role,connected:online.connected,
+  onlineState:()=>({mode,role:online.role,transport:online.transport,connectMs:online.connectMs||0,connected:online.connected,
     connecting:online.connecting,code:online.code,rtt:Math.round(online.rtt),jitter:Math.round(online.jitter||0),
     snapCount:online.snapCount||0,snapBurst:online.snapBurstCount||0,snapGap:online.snapGapCount||0,
     sent:online.sentCount,recv:online.recvCount,
