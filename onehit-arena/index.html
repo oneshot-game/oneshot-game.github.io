@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-witch-head-coins';
+const BUILD_VERSION='v2026.12.25-bigger-char';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1293,10 +1293,11 @@ const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA
 // ×16体のアトラスを埋め込み。銃は武器スキンだけを手元に表示する。判定・性能は不変。
 const ANIME_ORDER=['img_mahou','img_seifuku','img_hero','img_miko','img_witch','img_idol','img_maid','img_gakuran','img_ice','img_fire','img_sakura','img_space','img_cyber','img_cat','img_princess','img_elf'];
 const ANIME_FRAME=192,ANIME_COLS=13;
-// 対戦中は、イラストの見える範囲（髪・服・脚を含む）が通常キャラの外枠28x42pxに
-// 収まる大きさで描く。弾の当たり判定20x37pxはその内側なので、見た目と判定が合う。
-// 192pxコマ内のキャラは約101x155pxなので、52pxで描くと約27x42pxになる。
-const ANIME_HITBOX_RECT={x:-26,y:-27.2,size:52};
+// 対戦中の表示サイズ（2026-12-25 21:04「やっぱりちっちゃくみえるね」で拡大）。
+// 当たり判定（外枠28x42px・弾判定20x37px）は変えず、見た目だけ1.5倍にする。
+// 192pxコマ内のキャラは約101x155pxなので、78pxで描くと約41x63pxになる。
+// 足元の位置は判定の下端に合わせたまま（yは足元がずれないよう計算）。
+const ANIME_HITBOX_RECT={x:-39,y:-51.8,size:78};
 const ANIME_PREVIEW_RECT={x:-53,y:-72,size:110}; // ロッカーでは大きく見せる
 const ANIME_DRAW_SCALE=ANIME_HITBOX_RECT.size/ANIME_PREVIEW_RECT.size;
 const ANIME_ATLAS=new Image();
@@ -7868,7 +7869,7 @@ function drawFighter(f){
   if(charSkin.img){
     ctx.scale(f.face,1);
     // 姿勢の移動量も小さい表示に合わせて縮める（武器の揺れは通常キャラと同じまま）。
-    const charPose={...pose,anchorY:pose.anchorY*ANIME_DRAW_SCALE+6.84,
+    const charPose={...pose,anchorY:pose.anchorY*ANIME_DRAW_SCALE+6.84*ANIME_HITBOX_RECT.size/52,
       bob:pose.bob*ANIME_DRAW_SCALE,kickX:pose.kickX*ANIME_DRAW_SCALE,
       hairLag:pose.hairLag*ANIME_DRAW_SCALE,airTrail:pose.airTrail*ANIME_DRAW_SCALE,
       ghostX:pose.ghostX*ANIME_DRAW_SCALE,ghostY:pose.ghostY*ANIME_DRAW_SCALE};
@@ -7879,9 +7880,9 @@ function drawFighter(f){
     // イラストの銃は消してあるので、武器スキンの銃だけを手元に表示する
     const hand=animeHandPos(charSkin);
     ctx.save();ctx.translate(hand.x,hand.y);ctx.scale(1/pose.sx,1/pose.sy);ctx.translate(-hand.x,-hand.y);
-    drawAnimatedWeapon(ctx,skinItem('weapon',f.skinWeapon),bodyDark,pose,hand.x-4,hand.y,1);
+    drawAnimatedWeapon(ctx,skinItem('weapon',f.skinWeapon),bodyDark,pose,hand.x-5,hand.y,1.3);
     // 握った手（指）を銃のグリップの上に重ねて、持っているように見せる
-    ctx.fillStyle='#f2d7c4';ctx.beginPath();ctx.ellipse(hand.x+pose.wx,hand.y+pose.wy,2.6,2.3,0,0,7);ctx.fill();
+    ctx.fillStyle='#f2d7c4';ctx.beginPath();ctx.ellipse(hand.x+pose.wx,hand.y+pose.wy,3.6,3.2,0,0,7);ctx.fill();
     ctx.restore();
     ctx.restore();
   }else if(charSkin.anime){
@@ -7969,7 +7970,7 @@ function drawFighter(f){
     roundRect(hb.x-r,hb.y-r,hb.w+r*2,hb.h+r*2,13);ctx.stroke();
   }
   // name + dash cooldown pip
-  const hudLift=charSkin.anime?10:0;
+  const hudLift=charSkin.img?24:(charSkin.anime?10:0);
   ctx.font='bold 12px sans-serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(f.name,cx+1,f.y-11-hudLift);
   ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-12-hudLift);
