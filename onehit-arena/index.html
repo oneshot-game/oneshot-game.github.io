@@ -349,7 +349,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-oneshot-randomcpu';
+const BUILD_VERSION='v2026.12.25-dopa-icon';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2490,6 +2490,9 @@ let simShotStats=null; // 自己対戦中の発射弾速・決着理由の記録
 let simRoundStats=null; // 自己対戦のラウンド別記録（検証用）
 let bulletSeq=0,grazeCd=0;
 let shake=0,slowmo=0,roundState='title',roundTimer=0,winner=null;
+// ドパ演出（見た目だけ。判定・物理・通信には一切触らない）
+let dopa={flash:0,flashColor:'255,255,255',zoom:0,rings:[],banner:null,
+  streak:0,lastScorer:-1,confettiT:0,heartT:0};
 let countFull=false,goFlashT=0,lastCountNum=0; // スマブラ風3・2・1カウントダウン（試合開始時）
 // 弾速は試合の進行度で上がる（弾1発が飛ぶにつれて加速するのではない。
 // 撃った瞬間の進行度でその弾の速さが決まり、飛行中は一定）。
@@ -3233,6 +3236,7 @@ function onlineApplySnapshot(snap){
       newOwner.counterFxT=Math.max(newOwner.counterFxT||0,0.5);
       floaters.push({x:newOwner.x+newOwner.w/2,y:newOwner.y-38,text:'カウンター！',t:0,color:'#8dffb0',size:42});
       burst(bs.x,bs.y,'#ffe259',30,420);burst(bs.x,bs.y,'#8dffb0',20,300);
+      dopaCounter(bs.x,bs.y);shake=Math.max(shake,12);
       playSfx('counter');
     }
     b.tx=bs.x+bs.vx*bAge;b.ty=bs.y+bs.vy*bAge;b.vx=bs.vx;b.vy=bs.vy;b.tAt=performance.now();
@@ -3258,7 +3262,8 @@ function onlineApplySnapshot(snap){
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',16,260);
     const scorer=victim===p2?p1:p2;
     spawnKillFx(scorer,victim); // 相手のキルモーション音もここで鳴る
-    shake=Math.max(shake,14);
+    shake=Math.max(shake,22);
+    dopaKill(scorer,victim,'ワンパン！');
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:'ワンパン！',t:0,color:'#ffe259'});
     if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit');
     online.prevScores=scores;
@@ -4283,6 +4288,135 @@ function burst(x,y,color,n,speed){
     particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,life:0.5+Math.random()*0.5,t:0,color,size:3+Math.random()*6,rot:Math.random()*6,vr:(Math.random()-0.5)*14});
   }
 }
+// ---------- ドパ演出ヘルパー（全部見た目だけ） ----------
+function dopaRing(x,y,color,maxR,life,width){
+  if(simMode)return;
+  dopa.rings.push({x,y,color,maxR:maxR||120,life:life||0.45,t:0,width:width||6});
+  if(dopa.rings.length>10)dopa.rings.splice(0,dopa.rings.length-10);
+}
+function dopaFlash(color,amount){
+  if(simMode)return;
+  dopa.flashColor=color;dopa.flash=Math.max(dopa.flash,amount||0.35);
+}
+function dopaBanner(text,sub,color,x,y){
+  if(simMode)return;
+  dopa.banner={text,sub:sub||'',color:color||'#ffe259',x:x||WORLD_CX,y:y||240,t:0,life:1.05};
+}
+function dopaSparks(x,y,color,n,speed,ang,spread){
+  if(simMode)return;
+  if(particles.length>240)particles.splice(0,particles.length-240);
+  for(let i=0;i<n;i++){
+    const a=ang+(Math.random()-0.5)*(spread||0.9), sp=speed*(0.45+Math.random()*0.9);
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.22+Math.random()*0.3,t:0,
+      color,size:2.5+Math.random()*4.5,rot:Math.random()*6,vr:(Math.random()-0.5)*18});
+  }
+}
+function dopaKill(scorer,victim,label){
+  if(simMode||!scorer||!victim)return;
+  const vx=victim.x+victim.w/2, vy=victim.y+victim.h/2;
+  const who=scorer===p1?0:1;
+  // 連勝カウント（試合が変わって得点が戻ったら数え直す）
+  if(p1.score+p2.score<=1||dopa.lastScorer!==who){ dopa.streak=1; }
+  else dopa.streak++;
+  dopa.lastScorer=who;
+  dopaFlash('255,255,255',0.55);
+  dopa.zoom=1;
+  dopaRing(vx,vy,'#ffffff',190,0.55,9);
+  dopaRing(vx,vy,scorer.color,300,0.7,6);
+  dopaRing(vx,vy,'#ffe259',430,0.85,4);
+  dopaSparks(vx,vy,'#ffffff',26,640,Math.random()*6.28,6.28);
+  dopaSparks(vx,vy,scorer.color,22,520,Math.random()*6.28,6.28);
+  const matchPoint=scorer.score>=WIN_SCORE-1&&scorer.score<WIN_SCORE;
+  const sub=dopa.streak>=2?(dopa.streak+'連勝！'):(matchPoint?'MATCH POINT':'');
+  dopaBanner(label==='ワンパン！'?'ONE SHOT!':label,sub,scorer.color,vx,vy);
+}
+function dopaCounter(x,y){
+  if(simMode)return;
+  dopaFlash('141,255,176',0.30);dopa.zoom=Math.max(dopa.zoom,0.65);
+  dopaRing(x,y,'#8dffb0',170,0.5,8);
+  dopaRing(x,y,'#ffe259',260,0.65,5);
+  dopaSparks(x,y,'#8dffb0',18,560,Math.random()*6.28,6.28);
+}
+function dopaGraze(x,y){
+  if(simMode)return;
+  dopaFlash('141,245,255',0.22);dopa.zoom=Math.max(dopa.zoom,0.45);
+  dopaRing(x,y,'#8df5ff',130,0.42,6);
+  dopaSparks(x,y,'#8df5ff',14,430,Math.random()*6.28,6.28);
+}
+function drawDopaWorld(){
+  // 衝撃波リング（ワールド座標）
+  for(const r of dopa.rings){
+    const p=r.t/r.life, ease=1-Math.pow(1-p,3);
+    ctx.save();
+    ctx.globalAlpha=Math.max(0,(1-p))*0.95;
+    ctx.strokeStyle=r.color;ctx.lineWidth=Math.max(1,r.width*(1-p)+1);
+    ctx.shadowColor=r.color;ctx.shadowBlur=14;
+    ctx.beginPath();ctx.arc(r.x,r.y,14+ease*r.maxR,0,7);ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+}
+function drawDopaScreen(){
+  // 画面フラッシュ＋決着バナーの集中線（スクリーン座標）
+  const matchPoint=(roundState==='fight'||roundState==='count')&&mode!=='practice'&&
+    (p1.score>=WIN_SCORE-1||p2.score>=WIN_SCORE-1)&&p1.score<WIN_SCORE&&p2.score<WIN_SCORE;
+  if(matchPoint){
+    const pulse=0.10+0.07*Math.sin(timeMs/160);
+    const vg=ctx.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,H*0.78);
+    vg.addColorStop(0,'rgba(255,47,109,0)');
+    vg.addColorStop(1,'rgba(255,47,109,'+pulse.toFixed(3)+')');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+    ctx.save();ctx.textAlign='center';
+    const pop=1+0.06*Math.sin(timeMs/160);
+    ctx.translate(W/2,92);ctx.scale(pop,pop);
+    ctx.font='italic bold 25px sans-serif';
+    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=6;
+    ctx.strokeText('MATCH POINT',0,0);
+    ctx.fillStyle='#ff2f6d';ctx.fillText('MATCH POINT',0,0);
+    ctx.restore();
+  }
+  if(dopa.flash>0.01){
+    ctx.fillStyle='rgba('+dopa.flashColor+','+Math.min(0.85,dopa.flash).toFixed(3)+')';
+    ctx.fillRect(0,0,W,H);
+  }
+  const b=dopa.banner;
+  if(b){
+    const p=b.t/b.life;
+    const inP=Math.min(1,b.t/0.16), ease=1-Math.pow(1-inP,3);
+    const scale=0.55+ease*0.75-(p>0.75?(p-0.75)*0.5:0);
+    const alpha=p>0.72?Math.max(0,1-(p-0.72)/0.28):1;
+    // 決着点から放射する集中線
+    const sx=W/2+(b.x-WORLD_CX)*camScale;
+    const sy=H/2+(b.y-(camTop+(camBottom-camTop)/2))*camScale;
+    ctx.save();ctx.globalAlpha=alpha*0.55;ctx.strokeStyle='#ffffff';ctx.lineCap='round';
+    for(let i=0;i<28;i++){
+      const a=i/28*Math.PI*2+0.13;
+      const r0=90+ease*150+((i*37)%50), r1=r0+90+((i*53)%130);
+      ctx.lineWidth=i%3?2.5:4.5;
+      ctx.beginPath();
+      ctx.moveTo(sx+Math.cos(a)*r0,sy+Math.sin(a)*r0*0.72);
+      ctx.lineTo(sx+Math.cos(a)*r1,sy+Math.sin(a)*r1*0.72);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.save();ctx.translate(W/2,H/2-66);ctx.rotate(-0.035);
+    ctx.scale(scale,scale);ctx.globalAlpha=alpha;ctx.textAlign='center';
+    ctx.font='italic bold 92px sans-serif';
+    ctx.shadowColor=b.color;ctx.shadowBlur=34;
+    ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=16;
+    ctx.strokeText(b.text,0,0);
+    ctx.fillStyle='#ffffff';ctx.fillText(b.text,0,0);
+    ctx.shadowBlur=0;
+    ctx.fillStyle=b.color;ctx.fillRect(-190,18,380,7);
+    if(b.sub){
+      ctx.font='italic bold 40px sans-serif';
+      ctx.strokeStyle='rgba(0,0,0,.72)';ctx.lineWidth=9;
+      ctx.strokeText(b.sub,0,72);
+      ctx.fillStyle='#ffe259';ctx.fillText(b.sub,0,72);
+    }
+    ctx.restore();ctx.globalAlpha=1;
+  }
+}
 // ---------- キルモーション（倒した時の演出スキン） ----------
 // 倒した側の装備で決まる。見た目だけが変わり、判定・性能・
 // ラウンド時間は変えない（スローモーションの長さも従来通り）。
@@ -4520,7 +4654,10 @@ function kill(victim,scorer,cause){
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,30,360);
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',12,220);
     spawnKillFx(scorer,victim);
-    shake=Math.max(shake,8);slowmo=Math.max(slowmo,victim===p2?0.25:0.35);
+    dopaFlash('255,255,255',0.35);dopa.zoom=Math.max(dopa.zoom,0.7);
+    dopaRing(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',170,0.5,8);
+    dopaRing(victim.x+victim.w/2,victim.y+victim.h/2,scorer.color,260,0.65,5);
+    shake=Math.max(shake,10);slowmo=Math.max(slowmo,victim===p2?0.25:0.35);
     const label=victim===p2?'命中！'
       :(cause==='fall'?'場外→復帰':(cause==='top'?'上画面外→復帰':'被弾→復帰'));
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
@@ -4545,8 +4682,9 @@ function kill(victim,scorer,cause){
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,42,420);
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',16,260);
     spawnKillFx(scorer,victim);
-    shake=14; slowmo=0.55;
+    shake=22; slowmo=0.55;
     const label=cause==='fall'?'場外！':(cause==='top'?'上画面外！':(cause==='counter'?'カウンター！':'ワンパン！'));
+    dopaKill(scorer,victim,label);
     if(cause==='fall'||cause==='top')playSfx('fallout');
     else if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit'); // キル音はspawnKillFx側
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
@@ -5252,14 +5390,17 @@ function updateFighter(f,foe,inp,dt){
       f.dashT=0.17;f.fastFall=false;
       f.dashReverseWindowT=0.38;f.dashReversed=false; // ダッシュ切り返し受付
       f.momentumT=0.75;f.strafeChain=0; // タップストレイフ受付
-      burst(f.x+f.w/2,f.y+f.h/2,f.color,12,190);
+      burst(f.x+f.w/2,f.y+f.h/2,f.color,16,230);
+      dopaSparks(f.x+f.w/2,f.y+f.h/2,f.color,12,520,Math.atan2(-dy,-dx),0.5);
+      dopaRing(f.x+f.w/2,f.y+f.h/2,f.color,74,0.30,5);
       playSfx('dash',{speed:clamp(Math.hypot(f.vx,f.vy)/700,0,1)});
     }else{
       const dir=dx!==0?dx:f.face;
       f.vx=dir*695*speedMul;f.dashT=0.16;f.face=dir;
       f.dashReverseWindowT=0.38;f.dashReversed=false; // ダッシュ切り返し受付
       f.momentumT=Math.max(f.momentumT,0.40);f.strafeChain=0;
-      burst(f.x+f.w/2,f.y+f.h/2,f.color,10,180);
+      burst(f.x+f.w/2,f.y+f.h/2,f.color,14,220);
+      dopaSparks(f.x+f.w/2,f.y+f.h,f.color,12,480,dir>0?Math.PI:0,0.45);
       playSfx('dash',{speed:clamp(Math.hypot(f.vx,f.vy)/700,0,1)});
     }
   }
@@ -5367,7 +5508,10 @@ function updateFighter(f,foe,inp,dt){
   if(f.ground){
     f.jumps=0; f.coyote=0.13;f.fastFall=false;f.strafeChain=0;
     if(!wasGround&&f.dashStock<2)f.dashStock++; // 着地でダッシュ1つ回復
-    if(!wasGround&&preLandVy>240)playSfx('land',{speed:clamp(preLandVy/1000,0,1)});
+    if(!wasGround&&preLandVy>240){ playSfx('land',{speed:clamp(preLandVy/1000,0,1)});
+      if(preLandVy>560&&!simMode){ dopaRing(f.x+f.w/2,f.y+f.h,'#cfe0ff',86,0.34,5);
+        dopaSparks(f.x+f.w/2,f.y+f.h,'#ffffff',10,330,-Math.PI/2,1.5);
+        shake=Math.max(shake,4); } }
   }
   else if(wasGround&&f.vy>0){ /* coyote already set */ }
 
@@ -5431,7 +5575,10 @@ function updateFighter(f,foe,inp,dt){
     // 射撃反動: 空中では強めに跳ねる（下撃ちで少し浮く）
     if(f.ground){ f.vx-=Math.cos(ang)*46; }
     else{ f.vx-=Math.cos(ang)*96;f.vy-=Math.sin(ang)*82;if(Math.sin(ang)>0.4)f.recoilT=0.28; }
-    burst(gx,gy,'#ffe259',4,120);
+    burst(gx,gy,'#ffe259',7,170);
+    if(!simMode){ dopaSparks(gx,gy,'#ffe259',7,420,ang,0.55);
+      dopaRing(gx,gy,'#ffe259',42,0.20,4);
+      if(!f.isCPU)shake=Math.max(shake,2.5); }
   }
 
   // 場外判定: 下へ落ちても、上へ飛びすぎても1本取られる。
@@ -5506,7 +5653,8 @@ function tryCounterBullet(b,f,foe){
     // 日本サーバーボットはスローをしないので、ゲスト予測だけスローにすると
     // 弾と自キャラだけ遅れてずれる。対人戦はホストのスロー残りを同期する。
     if(!(mode==='online'&&online.transport==='bot'))slowmo=Math.max(slowmo,0.55);
-    shake=Math.max(shake,12);
+    shake=Math.max(shake,16);
+    dopaCounter(b.x,b.y);
     burst(b.x,b.y,'#ffe259',38,460);
     burst(b.x,b.y,'#8dffb0',24,320);
     burst(b.x,b.y,'#ffffff',16,260);
@@ -5626,9 +5774,10 @@ function updateBullets(dt){
               grazeCd=1.1;
               slowmo=Math.max(slowmo,dashing?0.5:0.32);
               if(!simMode){
-                floaters.push({x:target.x+target.w/2,y:target.y-26,text:'ギリギリ回避！',t:0,color:'#8df5ff'});
+                floaters.push({x:target.x+target.w/2,y:target.y-26,text:'ギリギリ回避！',t:0,color:'#8df5ff',size:34});
                 playSfx('graze');
-                burst(target.x+target.w/2,target.y+target.h/2,'#8df5ff',10,170);
+                dopaGraze(target.x+target.w/2,target.y+target.h/2);
+                burst(target.x+target.w/2,target.y+target.h/2,'#8df5ff',16,230);
               }
             }
           }
@@ -7195,12 +7344,18 @@ function drawHUD(){
       ?(mode==='spectate'?(p1.alive?'CPU-Aの勝ち！':'CPU-Bの勝ち！')
         :(localWin?'あなたの勝ち！':(mode==='online'?'相手の勝ち':'CPUの勝ち')))
       :'引き分け';
-    ctx.strokeText(t,W/2,H/2-70);ctx.fillText(t,W/2,H/2-70);
+    ctx.strokeText(t,W/2,H/2+128);ctx.fillText(t,W/2,H/2+128); // ドパバナーと重ねない
   }
   if(winner){
     ctx.fillStyle='rgba(5,8,25,.55)';ctx.fillRect(0,0,W,H);
-    ctx.font='bold 58px sans-serif';ctx.fillStyle='#ffe259';
-    ctx.fillText(mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN')),W/2,H/2-30);
+    const winPop=1+0.05*Math.sin(timeMs/130);
+    ctx.save();ctx.translate(W/2,H/2-30);ctx.rotate(-0.03);ctx.scale(winPop,winPop);
+    ctx.font='italic bold 76px sans-serif';ctx.fillStyle='#ffe259';
+    ctx.shadowColor='#ffd23d';ctx.shadowBlur=32;
+    ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=13;
+    const winText=mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
+    ctx.strokeText(winText,0,0);ctx.fillText(winText,0,0);
+    ctx.restore();ctx.shadowBlur=0;
     ctx.font='bold 20px sans-serif';ctx.fillStyle='#fff';
     ctx.fillText(p1.score+' - '+p2.score,W/2,H/2+18);
   }
@@ -7222,7 +7377,9 @@ function draw(){
   camLeft=WORLD_CX-(W/2)/camScale;camRight=WORLD_CX+(W/2)/camScale;
   ctx.save();
   if(shake>0)ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);
-  ctx.translate(W/2,H/2);ctx.scale(camScale,camScale);
+  ctx.translate(W/2,H/2);
+  const zoomPunch=1+0.05*dopa.zoom*dopa.zoom; // 決着・カウンターのズームパンチ（見た目だけ）
+  ctx.scale(camScale*zoomPunch,camScale*zoomPunch);
   ctx.translate(-WORLD_CX,-(camTop+viewH/2));
   drawBG();
   for(const p of platforms)drawPlatform(p);
@@ -7295,15 +7452,21 @@ function draw(){
   }
   ctx.globalAlpha=1;
   drawKillFx();
+  drawDopaWorld();
   for(const fl of floaters){
-    ctx.font='bold '+(fl.size||26)+'px sans-serif';ctx.textAlign='center';
+    const pop=fl.t<0.16?0.6+(fl.t/0.16)*0.75:1.35-Math.min(0.35,(fl.t-0.16)*0.9);
+    ctx.save();ctx.translate(fl.x,fl.y-fl.t*52);ctx.rotate(-0.03);ctx.scale(pop,pop);
+    ctx.font='italic bold '+(fl.size||30)+'px sans-serif';ctx.textAlign='center';
     ctx.globalAlpha=Math.max(0,1-fl.t/1.1);
-    ctx.strokeStyle='rgba(0,0,0,.55)';ctx.lineWidth=5;
-    ctx.strokeText(fl.text,fl.x,fl.y-fl.t*46);
-    ctx.fillStyle=fl.color;ctx.fillText(fl.text,fl.x,fl.y-fl.t*46);
+    ctx.shadowColor=fl.color;ctx.shadowBlur=16;
+    ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
+    ctx.strokeText(fl.text,0,0);
+    ctx.fillStyle=fl.color;ctx.fillText(fl.text,0,0);
+    ctx.restore();
   }
   ctx.globalAlpha=1;
   ctx.restore();
+  drawDopaScreen();
   drawHUD();
 }
 
@@ -8060,6 +8223,7 @@ window.OneHitArena={
   layoutEditing:()=>layoutEditing,
   openLayoutEditor,closeLayoutEditor,toggleLayoutVisible,isControlVisible,
   killFxState:()=>killFx.map(fx=>({id:fx.id,t:+fx.t.toFixed(2),life:fx.life})),
+  dopaState:()=>({flash:+dopa.flash.toFixed(3),zoom:+dopa.zoom.toFixed(3),rings:dopa.rings.length,banner:dopa.banner?dopa.banner.text:null,streak:dopa.streak}),
   spawnKillFxTest:(id)=>{ const keep=p1.skinKill;p1.skinKill=id;spawnKillFx(p1,p2);p1.skinKill=keep;return killFx.length; },
   audioState:()=>audioCtx?audioCtx.state:'none',
   bgmState:()=>({on:settings.bgmOn,track:settings.bgmTrack,
@@ -8257,6 +8421,25 @@ function simStep(rawDt,now){
   }
   for(let i=floaters.length-1;i>=0;i--){ floaters[i].t+=dt; if(floaters[i].t>1.1)floaters.splice(i,1); }
   for(let i=killFx.length-1;i>=0;i--){ killFx[i].t+=rawDt; if(killFx[i].t>=killFx[i].life)killFx.splice(i,1); }
+  // ドパ演出の時間は実時間で進める（スローの影響を受けない）
+  dopa.flash=Math.max(0,dopa.flash-rawDt*2.6);
+  dopa.zoom=Math.max(0,dopa.zoom-rawDt*2.2);
+  for(let i=dopa.rings.length-1;i>=0;i--){ dopa.rings[i].t+=rawDt;
+    if(dopa.rings[i].t>=dopa.rings[i].life)dopa.rings.splice(i,1); }
+  if(dopa.banner){ dopa.banner.t+=rawDt;
+    if(dopa.banner.t>=dopa.banner.life)dopa.banner=null; }
+  if(winner&&!simMode){ // 優勝紙吹雪
+    dopa.confettiT-=rawDt;
+    if(dopa.confettiT<=0){ dopa.confettiT=0.14;
+      const cols=['#ff4f6d','#ffd23d','#54d8ff','#8dffb0','#b06bff','#ffffff'];
+      for(let i=0;i<7;i++)particles.push({
+        x:80+Math.random()*(WORLD_W-160),y:-150-Math.random()*60,
+        vx:(Math.random()-0.5)*130,vy:60+Math.random()*130,
+        life:1.6+Math.random(),t:0,color:cols[(Math.random()*cols.length)|0],
+        size:5+Math.random()*7,rot:Math.random()*6,vr:(Math.random()-0.5)*16});
+      if(particles.length>260)particles.splice(0,particles.length-260);
+    }
+  }
 }
 scheduleFrame();
 // rAFが止まった環境向けの保険: 0.5秒以上フレームが来なければ手動で1フレーム進める。
