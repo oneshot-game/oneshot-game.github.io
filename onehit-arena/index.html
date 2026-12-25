@@ -349,7 +349,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-kill-motion';
+const BUILD_VERSION='v2026.12.25-fantasy-sfx';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1157,14 +1157,14 @@ const WEAPON_SKINS=[
  {id:'candy',label:'キャンディ',price:100,body:'#ff7ac8',tip:'#ffffff',grip:'#ff4fa3',shape:'round'},
  {id:'neon',label:'ネオンブラスター',price:200,body:'#123a4d',tip:'#8df5ff',grip:'#0d6e96',shape:'neon'},
  {id:'gold',label:'ゴールドガン',price:350,body:'#d9a51f',tip:'#fff3b0',grip:'#8a5d08',shape:'long'},
- {id:'void',label:'ヴォイドキャノン',price:500,body:'#241536',tip:'#c77dff',grip:'#3c1d5e',shape:'void'},
- {id:'dragon',label:'ドラゴンブラスター',price:450,body:'#c62f3b',tip:'#ffb03d',grip:'#5e1220',shape:'dragon'},
+ {id:'void',label:'ヴォイドキャノン',price:650,body:'#241536',tip:'#c77dff',grip:'#3c1d5e',shape:'void'},
+ {id:'dragon',label:'ドラゴンブラスター',price:600,body:'#c62f3b',tip:'#ffb03d',grip:'#5e1220',shape:'dragon'},
  {id:'ice',label:'アイスブラスター',price:300,body:'#bfefff',tip:'#ffffff',grip:'#3d8fc2',shape:'ice'},
  {id:'trophy',label:'トロフィーキャノン',price:null,reward:'大会報酬',body:'#ffd23d',tip:'#ffffff',grip:'#a8740a',shape:'trophy'},
  {id:'wand',label:'魔法のステッキ',price:300,body:'#ff7ac8',tip:'#ffe259',grip:'#c94f8f',shape:'wand'},
  {id:'katana',label:'刀ブラスター',price:400,body:'#dfe8f5',tip:'#ffffff',grip:'#2b2118',shape:'katana'},
  {id:'mic',label:'アイドルマイク',price:300,body:'#54d8ff',tip:'#ff7ac8',grip:'#1b7fb8',shape:'mic'},
- {id:'beam',label:'ヒーロービーム',price:450,body:'#8df5ff',tip:'#ffffff',grip:'#173a8a',shape:'beam'},
+ {id:'beam',label:'ヒーロービーム',price:600,body:'#8df5ff',tip:'#ffffff',grip:'#173a8a',shape:'beam'},
 ];
 const TRAIL_SKINS=[
  {id:'standard',label:'スタンダード',price:0},
@@ -1234,6 +1234,11 @@ function skinRarity(item){
   return pr>=600?'SSR':pr>=400?'SR':pr>=200?'R':pr>0?'N':'';
 }
 function skinItem(cat,id){ return (SKIN_CATS[cat]||[]).find(v=>v.id===id)||SKIN_CATS[cat][0]; }
+// 専用銃声はSSR以上（SSR／LEGEND）の武器だけ。それ以外は通常の銃声。
+function weaponSoundId(id){
+  const item=skinItem('weapon',id),r=skinRarity(item);
+  return (r==='SSR'||r==='LEGEND')?item.id:null;
+}
 function sanitizeSkins(){
   if(!settings.skins||typeof settings.skins!=='object')settings.skins={};
   if(!settings.ownedSkins||typeof settings.ownedSkins!=='object')settings.ownedSkins={};
@@ -1717,6 +1722,7 @@ function habitProfile(){
 // 最初のタップ／クリック／キーでAudioContextを作って再開する。
 // 開始処理とは切り離し、失敗してもゲームは止まらない。
 let audioCtx=null,audioMaster=null,bgmMaster=null,bgmEcho=null,sfxCount=0;
+let lastSfx={name:'',weapon:null,kill:null};
 let audioUnlocked=false;
 const sfxLastAt={};
 function resumeAudio(){
@@ -1872,12 +1878,13 @@ function sfxComboPitch(name,now){
 }
 const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
-  count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220};
+  count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220,killMotion:200};
 function playSfx(name,opt){
   if(simMode||!settings.soundOn||settings.muted||!audioCtx||audioCtx.state!=='running')return;
   const now=performance.now();
   if(now-(sfxLastAt[name]||0)<(SFX_GAP[name]||60))return;
   sfxLastAt[name]=now;sfxCount++;
+  lastSfx={name,weapon:weaponSoundId(opt&&opt.weapon),kill:(opt&&opt.kill)||null};
   const sp=clamp((opt&&opt.speed)||0,0,1); // 勢い 0〜1 で音程・音量が上がる
   const cp=sfxComboPitch(name,now); // 連続行動で少しずつ音程が上がる
   try{
@@ -1887,6 +1894,41 @@ function playSfx(name,opt){
       case 'shoot':{ // 銃声: 鋭い破裂＋低音の圧＋残響っぽい減衰
         const k=opt&&opt.cpu?0.85:1; // CPU側は少し遠く／低く
         const pk=k*(1+sp*0.22); // 弾速が上がるほど発砲音も少し鋭く（sp=弾速の進行度）
+        const wid=weaponSoundId(opt&&opt.weapon); // SSR以上だけ武器ごとの専用銃声
+        if(wid==='void'){ // ヴォイドキャノン: 深く吸い込んでから弾ける闇の砲撃
+          sfxNoise(0.16,0.055*k,'bandpass',320*pk,1900*pk);        // 吸い込む唸り
+          sfxTone('triangle',240*pk,52,0.34,0.115*k,0.03);         // 沈む闇の唸り
+          sfxNoise(0.05,0.150*k,'highpass',1500*pk,700*pk,0.035);  // 破裂の頭
+          sfxNoise(0.30,0.125*k,'lowpass',2400*pk,130,0.035);      // 重い本体
+          sfxSub(125*pk,27,0.42,0.210*k,0.035);                    // 深いサブベース圧
+          sfxSub(84*pk,30,0.34,0.110*k,0.20);                      // 遅れて来る二発目の圧
+          sfxGrain(0.30,0.036*k,420*cp,1500*cp,0.06,14);break;     // 闇の粒の反響
+        }
+        if(wid==='dragon'){ // ドラゴンブラスター: 竜の咆哮みたいな炎の砲撃
+          sfxTone('sawtooth',196*pk,64,0.30,0.075*k);              // 咆哮の唸り
+          sfxTone('sawtooth',147*pk,52,0.34,0.055*k,0.02);         // 重なる低い唸り
+          sfxNoise(0.06,0.170*k,'highpass',1700*pk,800*pk);        // 破裂の頭
+          sfxNoise(0.34,0.140*k,'lowpass',2600*pk,170);            // 炎の本体
+          sfxSub(165*pk,31,0.36,0.200*k);                          // 体に来る圧
+          sfxNoise(0.30,0.052*k,'bandpass',760*pk*cp,240,0.05);    // 炎の残響
+          sfxGrain(0.34,0.058*k,520*cp,2100*cp,0.04,20);break;     // 火の粉のザクザク
+        }
+        if(wid==='beam'){ // ヒーロービーム: 高速レーザーの「ピュン」
+          sfxTone('square',1750*pk,430*pk,0.16,0.052*k);           // レーザーの下降
+          sfxTone('triangle',2350*pk,1180*pk,0.12,0.040*k,0.015);  // きらめく倍音
+          sfxNoise(0.04,0.110*k,'highpass',2400*pk,1300*pk);       // 鋭い頭
+          sfxNoise(0.14,0.070*k,'bandpass',2100*pk,620*pk,0.01);   // ビームの尾
+          sfxSub(210*pk,58,0.16,0.120*k);                          // 軽い圧
+          sfxTone('sine',1568*pk,1568*pk,0.10,0.028*k,0.07);break; // 決めのきらめき
+        }
+        if(wid==='trophy'){ // トロフィーキャノン（LEGEND）: ファンファーレ付きの大砲
+          sfxNoise(0.05,0.180*k,'highpass',1800*pk,850*pk);        // 破裂の頭
+          sfxNoise(0.24,0.135*k,'lowpass',3000*pk,190);            // 大砲の本体
+          sfxSub(175*pk,30,0.38,0.215*k);                          // 優勝の圧
+          [523,659,784,1047].forEach((fq,i)=>                      // 金管っぽい上昇ファンファーレ
+            sfxTone('triangle',fq*pk,fq*pk,0.22,0.052*k,0.04+i*0.07));
+          sfxGrain(0.30,0.040*k,900*cp,2600*cp,0.05,16);break;     // 紙吹雪みたいな反響
+        }
         sfxNoise(0.035,0.185*k,'highpass',1900*pk,950*pk);        // 破裂の頭
         sfxNoise(0.16,0.145*k,'lowpass',3300*pk,240);             // 発砲の本体
         sfxSub(185*pk,36,0.20,0.175*k);                           // 体に来るサブベース圧
@@ -1956,6 +1998,62 @@ function playSfx(name,opt){
         sfxSub(250,30,0.48,0.200,0.045);                          // サブベースの圧
         sfxSub(120,38,0.30,0.090,0.16);                           // 遅れて来る二発目の圧
         sfxGrain(0.38,0.068,650,2600,0.055,23);break;
+      case 'killMotion':{ // キルモーションごとの専用音（倒した側の装備で決まる）
+        const kid=(opt&&opt.kill)||'none';
+        if(kid==='explosion'){ // 爆発フィニッシュ: 大爆発
+          sfxDuck(0.05,0.04);
+          sfxNoise(0.06,0.200,'highpass',1600,700,0.04);
+          sfxNoise(0.55,0.165,'lowpass',2600,110,0.04);
+          sfxSub(240,27,0.62,0.235,0.04);
+          sfxSub(110,34,0.42,0.105,0.22);
+          sfxGrain(0.50,0.075,560,2400,0.06,28);
+        }else if(kid==='confetti'){ // 紙吹雪: ポンッ＋パーティーの上昇音
+          sfxNoise(0.05,0.150,'bandpass',900,2400);
+          sfxSub(260,70,0.20,0.110);
+          [523,659,784,1047].forEach((fq,i)=>sfxTone('triangle',fq,fq,0.20,0.055,0.05+i*0.08));
+          sfxGrain(0.45,0.045,1100,2800,0.08,22);
+        }else if(kid==='heart'){ // ハートバースト: 柔らかいポップ＋甘い上昇メロディ
+          sfxNoise(0.06,0.090,'bandpass',700,1600);
+          sfxSub(300,90,0.18,0.085);
+          [659,784,988,1319].forEach((fq,i)=>sfxTone('sine',fq,fq*1.01,0.26,0.060,0.06+i*0.10));
+          sfxGrain(0.35,0.026,1200,2600,0.10,12);
+        }else if(kid==='sakura'){ // 桜吹雪: 風＋和風の爪弾き
+          sfxNoise(0.55,0.055,'bandpass',650,1900);
+          sfxNoise(0.45,0.032,'bandpass',1900,760,0.18);
+          [880,659,740,587].forEach((fq,i)=>sfxTone('triangle',fq,fq*0.99,0.30,0.052,0.05+i*0.13));
+          sfxSub(196,82,0.34,0.060,0.05);
+        }else if(kid==='lightning'){ // 雷落とし: 落雷の裂け＋雷鳴
+          sfxNoise(0.04,0.210,'highpass',2600,1100);
+          sfxTone('sawtooth',1650,190,0.22,0.070);
+          sfxNoise(0.30,0.130,'bandpass',2200,380,0.02);
+          sfxSub(150,28,0.70,0.190,0.16); // 遅れて来る雷鳴
+          sfxGrain(0.45,0.060,700,3000,0.05,24);
+        }else if(kid==='rainbow'){ // 虹の柱: 駆け上がる虹色アルペジオ
+          sfxNoise(0.45,0.050,'bandpass',700,2600);
+          [523,587,659,784,880,1047].forEach((fq,i)=>sfxTone('triangle',fq,fq,0.24,0.055,i*0.07));
+          sfxSub(220,55,0.40,0.120,0.05);
+          sfxGrain(0.50,0.040,1000,2900,0.06,20);
+        }else if(kid==='galaxy'){ // 銀河爆発: 深い爆発＋星屑のきらめき
+          sfxDuck(0.05,0.04);
+          sfxNoise(0.50,0.120,'lowpass',2200,120,0.04);
+          sfxSub(190,26,0.70,0.220,0.04);
+          [1047,1319,1568,2093].forEach((fq,i)=>sfxTone('sine',fq,fq*1.02,0.34,0.045,0.12+i*0.11));
+          sfxGrain(0.55,0.050,900,3000,0.08,24);
+        }else if(kid==='void'){ // 深淵に吸い込まれる: 吸い込み→崩壊
+          sfxNoise(0.50,0.095,'bandpass',2500,240);
+          sfxTone('triangle',920,58,0.52,0.095);
+          sfxSub(130,27,0.55,0.200,0.42); // 吸い込まれた後の崩壊の圧
+          sfxNoise(0.35,0.090,'lowpass',1800,130,0.42);
+          sfxGrain(0.45,0.045,1600,420,0.05,18);
+        }else if(kid==='divine'){ // 神罰（LEGEND）: 天の鐘＋聖なる和音
+          sfxTone('sine',1047,1047,0.70,0.075);
+          sfxTone('sine',1568,1568,0.55,0.040,0.02);
+          [523,659,784,1047].forEach((fq,i)=>sfxTone('triangle',fq,fq,0.65,0.055,0.10+i*0.09));
+          sfxSub(196,44,0.60,0.140,0.08);
+          sfxNoise(0.50,0.036,'bandpass',900,2400,0.06);
+          sfxGrain(0.55,0.034,1100,2800,0.10,18);
+        }
+        break;}
       case 'fallout': // 落ちていく風＋遠い衝撃
         sfxNoise(0.42,0.040,'bandpass',1500,210);
         sfxSub(160,40,0.28,0.075,0.30);
@@ -3092,7 +3190,7 @@ function onlineApplySnapshot(snap){
         const pred=bullets.find(v=>v.id<0&&Math.hypot(v.x-b.x,v.y-b.y)<110);
         if(pred){ b.x=pred.x;b.y=pred.y; }
       }
-      if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0});
+      if(roundState==='fight')playSfx('shoot',{cpu:bs.owner===0,speed:0,weapon:(bs.owner===0?p1:p2).skinWeapon});
     }else if(Math.hypot(bs.vx-b.vx,bs.vy-b.vy)>160){
       // カウンターで向き・速さが変わった弾は、補正で追わず即座に合わせる
       b.x=bs.x+bs.vx*bAge;b.y=bs.y+bs.vy*bAge;
@@ -3126,10 +3224,11 @@ function onlineApplySnapshot(snap){
     const victim=scores[0]>online.prevScores[0]?p2:p1;
     burst(victim.x+victim.w/2,victim.y+victim.h/2,victim.color,42,420);
     burst(victim.x+victim.w/2,victim.y+victim.h/2,'#ffffff',16,260);
-    spawnKillFx(victim===p2?p1:p2,victim);
+    const scorer=victim===p2?p1:p2;
+    spawnKillFx(scorer,victim); // 相手のキルモーション音もここで鳴る
     shake=Math.max(shake,14);
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:'ワンパン！',t:0,color:'#ffe259'});
-    playSfx('hit');
+    if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit');
     online.prevScores=scores;
   }
   if(prevState==='count'&&roundState==='fight'){ goFlashT=0.55;playSfx('go'); }
@@ -4159,6 +4258,7 @@ function spawnKillFx(scorer,victim){
   if(simMode||!scorer||!victim)return;
   const id=scorer.skinKill||'none';
   if(id==='none')return;
+  playSfx('killMotion',{kill:id}); // キルモーションごとの専用音
   killFx.push({x:victim.x+victim.w/2,y:victim.y+victim.h/2,id,t:0,
     life:id==='confetti'||id==='sakura'?1.35:1.15,
     color:skinItem('char',scorer.skinChar).color||scorer.color,
@@ -4391,7 +4491,8 @@ function kill(victim,scorer,cause){
     const label=victim===p2?'命中！'
       :(cause==='fall'?'場外→復帰':(cause==='top'?'上画面外→復帰':'被弾→復帰'));
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
-    playSfx(cause==='fall'||cause==='top'?'fallout':'hit');
+    if(cause==='fall'||cause==='top')playSfx('fallout');
+    else if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit'); // キル音はspawnKillFx側
     if(practiceStats){
       if(victim===p2)practiceStats.dummyHits++;else practiceStats.deaths++;
     }
@@ -4413,7 +4514,8 @@ function kill(victim,scorer,cause){
     spawnKillFx(scorer,victim);
     shake=14; slowmo=0.55;
     const label=cause==='fall'?'場外！':(cause==='top'?'上画面外！':(cause==='counter'?'カウンター！':'ワンパン！'));
-    playSfx(cause==='fall'||cause==='top'?'fallout':'hit');
+    if(cause==='fall'||cause==='top')playSfx('fallout');
+    else if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit'); // キル音はspawnKillFx側
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
     if(mode==='player'){
       learn.rounds++;
@@ -5287,7 +5389,7 @@ function updateFighter(f,foe,inp,dt){
       age:0,threat:false,evadeCounted:false,grazed:false,harmlessTo:null});
     if(simMode&&simShotStats){ simShotStats.shots++;simShotStats.speedSum+=bulletSpeed;
       simShotStats.maxSpeed=Math.max(simShotStats.maxSpeed,bulletSpeed); }
-    playSfx('shoot',{cpu:f.isCPU,speed:bulletSpeedProgress().ratio});
+    playSfx('shoot',{cpu:f.isCPU,speed:bulletSpeedProgress().ratio,weapon:f.skinWeapon});
     // 射撃反動: 空中では強めに跳ねる（下撃ちで少し浮く）
     if(f.ground){ f.vx-=Math.cos(ang)*46; }
     else{ f.vx-=Math.cos(ang)*96;f.vy-=Math.sin(ang)*82;if(Math.sin(ang)>0.4)f.recoilT=0.28; }
@@ -5518,20 +5620,142 @@ let lastRealDt=1/60; // カメラ等の追従をリフレッシュレート非�
 // ソフトウェア描画で4.0ms→貼り付け0.15ms）、PCでラグく感じる主因になる。
 // 星の瞬きだけ動的に描く。
 const BG_X=-110,BG_Y=CEILING_Y-84,BG_W=WORLD_W+220,BG_H=CAMERA_BASE_BOTTOM-BG_Y+12;
-let _bgCache=null;
+let _bgCache=null,_bgCacheMap='';
+// マップごとの幻想的な色調（空・オーロラ・星雲・月明かり）
+const BG_THEMES={
+  arena:   {sky:['#0d1440','#1d2a6e','#3a2a72'],aurora:['rgba(80,255,190,','rgba(80,200,255,','rgba(190,110,255,'],
+            nebula:['rgba(140,80,255,','rgba(255,110,200,','rgba(60,180,255,'],moon:'#f6f0c8',islandFar:'rgba(52,64,140,.55)',islandNear:'rgba(18,26,74,.82)',cloud:'rgba(120,110,220,'},
+  canyon:  {sky:['#1c1038','#4a1e5e','#7a2a5e'],aurora:['rgba(255,170,90,','rgba(255,110,170,','rgba(170,110,255,'],
+            nebula:['rgba(255,120,90,','rgba(255,90,170,','rgba(150,90,255,'],moon:'#ffe3c2',islandFar:'rgba(96,52,110,.55)',islandNear:'rgba(38,20,66,.85)',cloud:'rgba(220,120,170,'},
+  fortress:{sky:['#081c34','#123a5e','#1e4a4a'],aurora:['rgba(90,255,170,','rgba(255,220,110,','rgba(80,220,255,'],
+            nebula:['rgba(60,220,170,','rgba(255,210,100,','rgba(70,160,255,'],moon:'#eaffd8',islandFar:'rgba(34,84,96,.55)',islandNear:'rgba(10,38,52,.85)',cloud:'rgba(90,200,180,'},
+};
+function bgRand(seed,n){ const v=Math.sin(seed*127.1+n*311.7)*43758.5453; return v-Math.floor(v); }
 function renderBGCache(){
+  const th=BG_THEMES[currentMap.id]||BG_THEMES.arena;
   const c=document.createElement('canvas');c.width=BG_W;c.height=BG_H;
   const g=c.getContext('2d');g.translate(-BG_X,-BG_Y);
+  const R=(n)=>bgRand(currentMap.id.length*17+5,n);
+  // 夜空のグラデーション＋地平線の光
   const grad=g.createLinearGradient(0,BG_Y,0,CAMERA_BASE_BOTTOM);
-  grad.addColorStop(0,'#16235c');grad.addColorStop(0.55,'#27408f');grad.addColorStop(1,'#3a2a72');
+  grad.addColorStop(0,th.sky[0]);grad.addColorStop(0.55,th.sky[1]);grad.addColorStop(1,th.sky[2]);
   g.fillStyle=grad;g.fillRect(BG_X,BG_Y,BG_W,BG_H);
-  // moon
-  g.fillStyle='rgba(246,240,200,.18)';g.beginPath();g.arc(1120,78,52,0,7);g.fill();
-  g.fillStyle='#f6f0c8';g.beginPath();g.arc(1120,78,34,0,7);g.fill();
-  // distant floating islands
-  g.fillStyle='rgba(20,32,84,.75)';
-  for(const [x,y,w] of [[60,300,170],[1010,270,190],[520,120,150],[220,90,110],[820,80,120]]){
-    g.beginPath();g.moveTo(x,y);g.lineTo(x+w,y);g.lineTo(x+w*0.72,y+34);g.lineTo(x+w*0.3,y+34);g.closePath();g.fill();
+  const horizon=g.createRadialGradient(WORLD_W/2,CAMERA_BASE_BOTTOM+60,60,WORLD_W/2,CAMERA_BASE_BOTTOM+60,760);
+  horizon.addColorStop(0,th.aurora[1]+'0.20)');horizon.addColorStop(1,th.aurora[1]+'0)');
+  g.fillStyle=horizon;g.fillRect(BG_X,BG_Y,BG_W,BG_H);
+  // 星雲（ぼんやりした色の雲）
+  for(let i=0;i<7;i++){
+    const x=80+R(i)*1080,y=BG_Y+70+R(i+20)*330,r=150+R(i+40)*230;
+    const ng=g.createRadialGradient(x,y,8,x,y,r);
+    const col=th.nebula[i%3];
+    ng.addColorStop(0,col+'0.20)');ng.addColorStop(0.6,col+'0.08)');ng.addColorStop(1,col+'0)');
+    g.fillStyle=ng;g.beginPath();g.ellipse(x,y,r,r*0.55,R(i+60)*0.9-0.45,0,7);g.fill();
+  }
+  // オーロラの帯（波打つ光のカーテン3本）
+  for(let band=0;band<3;band++){
+    const baseY=BG_Y+86+band*52, amp=26+band*10, col=th.aurora[band%3];
+    for(let layer=0;layer<3;layer++){
+      g.beginPath();
+      for(let x=BG_X;x<=BG_X+BG_W;x+=26){
+        const y=baseY+Math.sin(x/210+band*1.7)*amp+Math.sin(x/83+band*3.1)*9+layer*13;
+        x===BG_X?g.moveTo(x,y):g.lineTo(x,y);
+      }
+      for(let x=BG_X+BG_W;x>=BG_X;x-=26){
+        const y=baseY+64+band*16+Math.sin(x/190+band*1.7)*amp+layer*13;
+        g.lineTo(x,y);
+      }
+      g.closePath();
+      g.fillStyle=col+(0.10-layer*0.025)+')';g.fill();
+    }
+    // オーロラの光の筋
+    g.strokeStyle=col+'0.12)';g.lineWidth=3;
+    for(let i=0;i<16;i++){
+      const x=BG_X+30+i*(BG_W-60)/15;
+      const y=baseY+Math.sin(x/210+band*1.7)*amp+Math.sin(x/83+band*3.1)*9;
+      g.beginPath();g.moveTo(x,y+4);g.lineTo(x+7,y+52+band*14);g.stroke();
+    }
+  }
+  // 巨大な魔法陣（空の奥にうっすら）
+  g.save();g.translate(WORLD_W/2,318);g.strokeStyle='rgba(200,220,255,.13)';g.lineWidth=2.4;
+  g.beginPath();g.arc(0,0,238,0,7);g.stroke();
+  g.beginPath();g.arc(0,0,208,0,7);g.stroke();
+  g.beginPath();g.arc(0,0,150,0,7);g.stroke();
+  for(let i=0;i<36;i++){ const a=i/36*Math.PI*2;
+    g.beginPath();g.moveTo(Math.cos(a)*208,Math.sin(a)*208);
+    g.lineTo(Math.cos(a)*238,Math.sin(a)*238);g.stroke(); }
+  g.beginPath();
+  for(let i=0;i<=5;i++){ const a=-Math.PI/2+i*4*Math.PI/5;
+    const x=Math.cos(a)*150,y=Math.sin(a)*150;
+    i?g.lineTo(x,y):g.moveTo(x,y); }
+  g.stroke();g.restore();
+  // 星座の線
+  g.strokeStyle='rgba(210,230,255,.20)';g.lineWidth=1.2;
+  for(let k=0;k<4;k++){
+    let x=110+R(k+100)*980,y=30+R(k+120)*190;
+    g.beginPath();g.moveTo(x,y);
+    for(let i=0;i<4;i++){ x+=(R(k*10+i+140)-0.32)*150;y+=(R(k*10+i+160)-0.5)*86;g.lineTo(x,y); }
+    g.stroke();
+  }
+  // 月（後光・クレーター・輪）と小さな惑星
+  const moonGlow=g.createRadialGradient(1120,78,20,1120,78,150);
+  moonGlow.addColorStop(0,'rgba(246,240,200,.42)');moonGlow.addColorStop(0.45,'rgba(246,240,200,.14)');
+  moonGlow.addColorStop(1,'rgba(246,240,200,0)');
+  g.fillStyle=moonGlow;g.beginPath();g.arc(1120,78,150,0,7);g.fill();
+  g.strokeStyle='rgba(246,240,200,.30)';g.lineWidth=2;
+  g.beginPath();g.arc(1120,78,58,0,7);g.stroke();
+  g.beginPath();g.arc(1120,78,70,0,7);g.stroke();
+  g.fillStyle=th.moon;g.beginPath();g.arc(1120,78,34,0,7);g.fill();
+  g.fillStyle='rgba(190,180,140,.45)';
+  for(const [dx,dy,r] of [[-11,-6,7],[9,10,5],[13,-13,4],[-4,15,4]]){
+    g.beginPath();g.arc(1120+dx,78+dy,r,0,7);g.fill(); }
+  g.save();g.translate(168,96);g.rotate(-0.32);
+  const pg=g.createRadialGradient(-8,-8,3,0,0,30);
+  pg.addColorStop(0,'#ffd6f2');pg.addColorStop(0.6,'#b06bff');pg.addColorStop(1,'#5a2a9e');
+  g.fillStyle=pg;g.beginPath();g.arc(0,0,24,0,7);g.fill();
+  g.strokeStyle='rgba(255,214,242,.75)';g.lineWidth=4;
+  g.beginPath();g.ellipse(0,3,46,12,0,0.15,Math.PI-0.15);g.stroke();
+  g.strokeStyle='rgba(255,214,242,.45)';g.lineWidth=2.4;
+  g.beginPath();g.ellipse(0,3,56,15,0,0.2,Math.PI-0.2);g.stroke();
+  g.restore();
+  // 遠くの浮島（2層・結晶の塔・小さな窓明かり・光の滝）
+  function island(x,y,w,col,seed,detail){
+    g.fillStyle=col;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+w,y);
+    g.lineTo(x+w*0.74,y+w*0.20);g.lineTo(x+w*0.52,y+w*0.34);
+    g.lineTo(x+w*0.30,y+w*0.20);g.closePath();g.fill();
+    g.fillRect(x+w*0.08,y-5,w*0.84,7);
+    if(detail){
+      // 結晶の塔
+      for(let i=0;i<3;i++){
+        const cx=x+w*(0.24+i*0.24)+bgRand(seed,i)*14, ch=30+bgRand(seed,i+9)*38;
+        g.fillStyle=th.aurora[i%3]+'0.55)';
+        g.beginPath();g.moveTo(cx-7,y-4);g.lineTo(cx,y-4-ch);g.lineTo(cx+7,y-4);g.closePath();g.fill();
+      }
+      // 窓明かり
+      g.fillStyle='rgba(255,226,140,.9)';
+      for(let i=0;i<7;i++){
+        const wx=x+12+bgRand(seed,i+30)*(w-24), wy=y-3-bgRand(seed,i+50)*10;
+        g.fillRect(wx,wy,3,4);
+      }
+      // 光の滝
+      const fx=x+w*(0.36+bgRand(seed,70)*0.28);
+      const fg=g.createLinearGradient(0,y,0,y+118);
+      fg.addColorStop(0,th.aurora[1]+'0.34)');fg.addColorStop(1,th.aurora[1]+'0)');
+      g.fillStyle=fg;g.fillRect(fx,y+6,5,112);
+    }
+  }
+  for(const [x,y,w] of [[-40,352,240],[980,330,260],[430,150,190],[150,196,150],[820,168,170]])
+    island(x,y,w,th.islandFar,x,false);
+  for(const [x,y,w] of [[46,318,178],[1002,288,196],[516,128,156],[214,104,118],[806,92,128]])
+    island(x,y,w,th.islandNear,x+7,true);
+  // 下の雲海
+  for(let layer=0;layer<3;layer++){
+    const cy=CAMERA_BASE_BOTTOM-26+layer*30;
+    for(let i=0;i<13;i++){
+      const x=BG_X+i*(BG_W/12)+((layer%2)*46-23), r=92-layer*14;
+      g.fillStyle=th.cloud+(0.13+layer*0.07)+')';
+      g.beginPath();g.ellipse(x,cy+Math.sin(i*2.3+layer)*10,r,r*0.34,0,0,7);g.fill();
+    }
   }
   // 上限ライン（天井・上画面外判定の目印）: 線より上の危険ゾーン＋赤い破線。
   const tg=g.createLinearGradient(0,CEILING_Y-70,0,CEILING_Y+34);
@@ -5541,22 +5765,61 @@ function renderBGCache(){
   g.strokeStyle='rgba(255,90,90,.95)';g.lineWidth=3;g.setLineDash([16,10]);
   g.beginPath();g.moveTo(26,CEILING_Y);g.lineTo(WORLD_W-26,CEILING_Y);g.stroke();
   g.setLineDash([]);
-  // side walls（天井まで伸ばす）
+  // side walls（天井まで伸ばす）: 結晶の柱っぽく
   for(const x of [0,WORLD_W-26]){
     const wg=g.createLinearGradient(x,0,x+26,0);
-    wg.addColorStop(0,'#2c3f7d');wg.addColorStop(1,'#16235c');
+    wg.addColorStop(0,'#2c3f7d');wg.addColorStop(0.5,'#3d5aa8');wg.addColorStop(1,'#16235c');
     g.fillStyle=wg;g.fillRect(x,CEILING_Y-70,26,CAMERA_BASE_BOTTOM-(CEILING_Y-70));
-    g.fillStyle='rgba(140,200,255,.5)';
-    for(let y=CEILING_Y-52;y<CAMERA_BASE_BOTTOM;y+=54)g.fillRect(x+(x===0?20:2),y,4,26);
+    g.fillStyle='rgba(170,230,255,.65)';
+    for(let y=CEILING_Y-52;y<CAMERA_BASE_BOTTOM;y+=54){
+      const cx=x+13;
+      g.beginPath();g.moveTo(cx,y);g.lineTo(cx+5,y+13);g.lineTo(cx,y+26);g.lineTo(cx-5,y+13);
+      g.closePath();g.fill();
+    }
   }
   return c;
 }
+// 蛍みたいに舞う光の粒（動的・軽量）
+const fireflies=Array.from({length:26},(_,i)=>({x:Math.random()*WORLD_W,y:120+Math.random()*420,
+  r:1.4+Math.random()*2.2,ph:Math.random()*6.28,sp:0.5+Math.random()*0.9,
+  col:['#a8ffd8','#ffe9a8','#ffb8e6','#a8dcff'][i%4]}));
 function drawBG(){
-  if(!_bgCache)_bgCache=renderBGCache();
+  if(!_bgCache||_bgCacheMap!==currentMap.id){ _bgCache=renderBGCache();_bgCacheMap=currentMap.id; }
   ctx.drawImage(_bgCache,BG_X,BG_Y,BG_W,BG_H);
+  const t=timeMs/1000;
+  // 星の瞬き
   for(const s of stars){
     ctx.globalAlpha=0.45+0.4*Math.sin(timeMs/700+s.tw);
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();
+  }
+  // 流れ星（約7秒に1回、0.9秒だけ）
+  const cycle=t%7;
+  if(cycle<0.9){
+    const p=cycle/0.9, sx=180+p*760, sy=36+p*190;
+    const lg=ctx.createLinearGradient(sx-130,sy-33,sx,sy);
+    lg.addColorStop(0,'rgba(255,255,255,0)');
+    lg.addColorStop(1,'rgba(255,255,255,'+(0.85*(1-p))+')');
+    ctx.strokeStyle=lg;ctx.lineWidth=3;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(sx-130,sy-33);ctx.lineTo(sx,sy);ctx.stroke();
+    ctx.globalAlpha=0.9*(1-p);ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(sx,sy,3.2,0,7);ctx.fill();
+  }
+  // 舞う光の粒
+  for(const f of fireflies){
+    const y=f.y-((t*14*f.sp+f.ph*40)%460);
+    const yy=y<70?y+460:y;
+    const x=f.x+Math.sin(t*f.sp+f.ph)*26;
+    ctx.globalAlpha=0.35+0.45*(0.5+0.5*Math.sin(t*2.4+f.ph*3));
+    ctx.fillStyle=f.col;
+    ctx.beginPath();ctx.arc(x,yy,f.r,0,7);ctx.fill();
+  }
+  // ゆっくり流れる霧
+  ctx.globalAlpha=1;
+  const th=BG_THEMES[currentMap.id]||BG_THEMES.arena;
+  for(let i=0;i<3;i++){
+    const mx=((t*(9+i*5)+i*460)%(WORLD_W+520))-260;
+    ctx.fillStyle=th.cloud+'0.07)';
+    ctx.beginPath();ctx.ellipse(mx,430+i*52,300,34,0,0,7);ctx.fill();
   }
   ctx.globalAlpha=1;
 }
@@ -7595,7 +7858,8 @@ function drawLockerPreview(){
   const item=skinItem(lockerTab,combo[lockerTab]);
   const nameEl=document.getElementById('lockerPreviewName');
   if(nameEl)nameEl.textContent=(skinRarity(item)?'【'+skinRarity(item)+'】':'')+item.label+
-    (item.reward?'（'+item.reward+'）':item.price?'　'+item.price+'コイン':'');
+    (item.reward?'（'+item.reward+'）':item.price?'　'+item.price+'コイン':'')+
+    (lockerTab==='weapon'&&weaponSoundId(item.id)?'　【専用銃声】':lockerTab==='kill'&&item.id!=='none'?'　【専用キル音】':'');
   const btn=document.getElementById('lockerActionBtn');
   if(btn){
     const owned=settings.ownedSkins[lockerTab].includes(item.id);
@@ -7667,7 +7931,10 @@ function renderLocker(){
     btn.addEventListener('pointerdown',e=>{
       e.preventDefault();
       lockerPreview[lockerTab]=item.id;
-      renderLocker();playSfx('ui');
+      renderLocker();
+      if(lockerTab==='weapon'&&weaponSoundId(item.id))playSfx('shoot',{weapon:item.id}); // 専用銃声の試聴
+      else if(lockerTab==='kill'&&item.id!=='none')playSfx('killMotion',{kill:item.id}); // キル音の試聴
+      else playSfx('ui');
     });
     grid.appendChild(btn);
     drawSkinCard(cv2,lockerTab,item);
@@ -7773,6 +8040,9 @@ window.OneHitArena={
         '1':+shapedStickMagnitude(1).toFixed(3)}}),
     volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
+  sfxState:()=>Object.assign({},lastSfx,{count:sfxCount}),
+  weaponSoundId:(id)=>weaponSoundId(id),
+  playSfxTest:(name,opt)=>{ playSfx(name,opt||{});return Object.assign({},lastSfx,{count:sfxCount}); },
   bulletSpeed:()=>currentBulletSpeed(),
   bulletSpeedInfo:()=>bulletSpeedProgress(),
   bulletSpeedRange:{start:BULLET_SPEED_START,max:BULLET_SPEED_MAX,
