@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-char-grounded';
+const BUILD_VERSION='v2026.12.25-char-grounded2';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -7872,9 +7872,15 @@ function drawFighter(f){
   const pose=animePose(f); // キャラと武器で同じ動きを共有して手元からずれないようにする
   if(charSkin.img){
     ctx.scale(f.face,1);
+    // 接地影（足場の上面に置き、接地していることを見た目でも分かるようにする）
+    if(f.ground){
+      ctx.save();ctx.fillStyle='rgba(0,0,0,.38)';
+      ctx.beginPath();ctx.ellipse(0,23,17,3.6,0,0,7);ctx.fill();ctx.restore();
+    }
     // 姿勢の移動量も小さい表示に合わせて縮める（武器の揺れは通常キャラと同じまま）。
     const charPose={...pose,anchorY:pose.anchorY*ANIME_DRAW_SCALE+6.84*ANIME_HITBOX_RECT.size/52,
-      bob:pose.bob*ANIME_DRAW_SCALE,kickX:pose.kickX*ANIME_DRAW_SCALE,
+      // 接地中はさらに5px下げ、靴底を足場の上面へ重ねて浮いて見えないようにする
+      bob:pose.bob*ANIME_DRAW_SCALE+(f.ground&&!sliding?5:0),kickX:pose.kickX*ANIME_DRAW_SCALE,
       hairLag:pose.hairLag*ANIME_DRAW_SCALE,airTrail:pose.airTrail*ANIME_DRAW_SCALE,
       ghostX:pose.ghostX*ANIME_DRAW_SCALE,ghostY:pose.ghostY*ANIME_DRAW_SCALE};
     ctx.save();applyAnimePose(ctx,charPose);
