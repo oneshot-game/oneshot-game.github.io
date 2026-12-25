@@ -35,6 +35,9 @@
   #game.layoutEditing .touch { opacity:1; }
   /* 観戦中は操作ボタンが邪魔なので隠す（配置編集中は除く） */
   #game.spectating:not(.layoutEditing) .touch { display:none; }
+  /* OBS配信用プリセット（?stream=1）: ボタン類を映さない */
+  body.streamPreset #fullscreenBtn, body.streamPreset #stopBtn { display:none !important; }
+  body.streamPreset canvas { border-radius:0; }
   #stickBase { width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); border-radius:50%; background:rgba(255,255,255,.06); border:2px solid rgba(255,255,255,.22); left:6.5%; top:88.5%; }
   #stickKnob { width:43.3%; height:43.3%; border-radius:50%; background:rgba(255,255,255,.35); border:2px solid rgba(255,255,255,.5); position:absolute; left:28.3%; top:28.3%; pointer-events:none; }
   .btn { width:clamp(52px,6.67cqw,68px); height:clamp(52px,6.67cqw,68px); border-radius:50%; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.35); color:#fff; font-size:clamp(10px,1.25cqw,12px); font-weight:bold; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15; }
@@ -357,7 +360,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-sfx-fix';
+const BUILD_VERSION='v2026.12.25-stream-preset';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -8959,6 +8962,17 @@ function simStep(rawDt,now){
     }
   }
 }
+// OBS配信用プリセット: ?stream=1 で開くと配信用CPU同士を自動開始する
+// （任意: &dopa=1 でドパモード、&bgm=off でBGMオフ。設定は保存しない）
+try{
+  const qp=new URLSearchParams(location.search);
+  if(qp.get('stream')==='1'){
+    document.body.classList.add('streamPreset');
+    if(qp.get('dopa')==='1')settings.dopaMode=true;
+    if(qp.get('bgm')==='off'){ settings.bgmOn=false; settings.bgmTrack='off'; }
+    startSpectate(true);
+  }
+}catch(e){}
 scheduleFrame();
 // rAFが止まった環境向けの保険: 0.5秒以上フレームが来なければ手動で1フレーム進める。
 // （通常時はrAFが回っているので何もしない）
