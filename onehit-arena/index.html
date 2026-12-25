@@ -20,6 +20,13 @@
   /* JSが中央配置し、縦長画面では90度回転して横画面表示にする */
   #game { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); container-type:inline-size; }
   canvas { display:block; border-radius:10px; box-shadow:0 10px 50px rgba(0,0,0,.6); }
+  /* PCの大画面では、キャンバスの大きな影の再描画が毎フレームの合成負荷に
+     なる環境があるため影を消す。タッチ操作ボタンもマウス環境では隠して
+     合成レイヤーを減らす（実際にタッチしたら touchUsed で戻す）。 */
+  @media (hover:hover) and (pointer:fine) {
+    canvas { box-shadow:none; }
+    #game:not(.layoutEditing):not(.touchUsed) .touch { display:none; }
+  }
   /* touch controls */
   /* タッチ操作は中心座標（%）で配置する。配置設定でドラッグ移動でき、
      回転表示でもゲーム座標のまま崩れない。サイズは画面に合わせて少し伸縮する。 */
@@ -136,7 +143,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-stick-sensitivity</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-pc-light</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -284,15 +291,18 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-stick-sensitivity';
+const BUILD_VERSION='v2026.12.25-pc-light';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const gameEl=document.getElementById('game');
+const overlayEl=document.getElementById('overlay');
 // 縦長画面（スマホ縦持ち等）ではゲーム全体を90度回転して横画面表示にする。
 // rotated=true の間、タッチ座標は回転に合わせて変換する（stickMove参照）。
 let rotated=false;
+let mouseRect=null; // マウスエイム用のキャンバス矩形キャッシュ（fitで無効化）
 function fit(){
+  mouseRect=null;
   rotated=innerHeight>innerWidth;
   // 回転時は見た目の幅=H*s、高さ=W*s になるので、収まる倍率を入れ替えて計算
   const s=rotated?Math.min(innerWidth/H,innerHeight/W)
@@ -539,14 +549,24 @@ addEventListener('blur',()=>{
 // ---- マウスエイム（PC）: 自キャラからマウスカーソルへの方向に狙う ----
 // スマホの狙いスティックが動いている間はそちらを優先する。
 const mouseAim={seen:false,gx:W/2,gy:H/2};
+// ゲーミングマウスは毎秒1000回近く pointermove を送る。イベントのたびに
+// getBoundingClientRect()（レイアウト参照）を呼ぶとPCで引っかかりの元に
+// なるため、座標だけ覚えてフレーム側で1回だけ変換する。矩形もキャッシュし、
+// fit()（リサイズ・全画面切替）で無効化する。
+let mouseClient=null;
 function updateMouseAim(e){
-  const r=cv.getBoundingClientRect();
+  mouseClient={x:e.clientX,y:e.clientY};
+  mouseAim.seen=true;
+}
+function applyMouseAim(){
+  if(!mouseClient)return;
+  if(!mouseRect)mouseRect=cv.getBoundingClientRect();
+  const r=mouseRect;
   if(!r.width||!r.height)return;
-  const u=(e.clientX-r.left)/r.width, v=(e.clientY-r.top)/r.height;
+  const u=(mouseClient.x-r.left)/r.width, v=(mouseClient.y-r.top)/r.height;
   // 回転表示中はゲーム座標へ変換（fitの90度回転の逆変換）
   mouseAim.gx=(rotated?v:u)*W;
   mouseAim.gy=(rotated?(1-u):v)*H;
-  mouseAim.seen=true;
 }
 function mouseWorldPos(){
   return {x:WORLD_CX+(mouseAim.gx-W/2)/camScale, y:camTop+mouseAim.gy/camScale};
@@ -554,6 +574,11 @@ function mouseWorldPos(){
 addEventListener('pointermove',e=>{
   if(e.pointerType==='mouse')updateMouseAim(e);
 });
+// タッチで触ったらタッチ操作ボタンを表示する（PCのタッチ画面対策。
+// マウスだけの環境ではCSSで隠して合成負荷を減らす）
+addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch')gameEl.classList.add('touchUsed');
+},true);
 addEventListener('pointerdown',e=>{
   if(e.pointerType!=='mouse')return;
   updateMouseAim(e);
@@ -4370,17 +4395,24 @@ function updateFighter(f,foe,inp,dt){
   // gravity / fast fall / wall cling
   let grav=GRAV;
   const wasFastFall=f.fastFall;
-  f.fastFall=!!(!f.ground&&inp.y>0.45&&f.dashT<=0&&f.vy>40&&(f.recoilT||0)<=0);
+  const downHeld=inp.y>0.45;
+  f.fastFall=!!(!f.ground&&downHeld&&f.dashT<=0&&f.vy>40&&(f.recoilT||0)<=0);
   if(f.fastFall&&!wasFastFall)playSfx('fastFall',{speed:clamp(f.vy/900,0,1)});
   if(f.fastFall&&f.vy>-60)grav=GRAV*2.6; // 急降下
   if(f.dashT>0)grav*=0.22; // エアダッシュ中は少し浮く
+  // 下入力は上昇中・ダッシュ中でも効かせる。以前は落下速度が付くまで
+  // （vy>40）急降下が始まらず、ジャンプ／二段ジャンプ／壁蹴り／横ダッシュ
+  // のたびに下入力がリセットされたように感じた。上昇を早く切って、
+  // 押した分だけすぐ落ち始める形にする。
+  if(!f.ground&&downHeld&&f.vy<40)grav=Math.max(grav,GRAV*3.4);
   f.vy+=grav*dt;
   if(f.fastFall)f.vy=Math.max(f.vy,730);
   f.vy=Math.min(f.vy,980);
   const wallSide=wallSideNear(f);
   const touchingWall=(wallSide===-1&&inp.x<-0.2)||(wallSide===1&&inp.x>0.2);
-  // 壁張り付き: 壁へ入力しながら落ちるとゆっくりずり落ちる
-  if(touchingWall&&!f.ground&&f.vy>92){
+  // 壁張り付き: 壁へ入力しながら落ちるとゆっくりずり落ちる。
+  // ただし下入力中は壁ずりで急降下を上書きしない（下を押したら落ちる）。
+  if(touchingWall&&!f.ground&&f.vy>92&&!downHeld){
     if(!f.wallSliding)playSfx('wallSlide');
     f.vy=92;f.wallSliding=true;
   }else f.wallSliding=false;
@@ -4738,50 +4770,53 @@ function roundRect(x,y,w,h,r){
 }
 const stars=Array.from({length:70},()=>({x:Math.random()*WORLD_W,y:Math.random()*H*0.75,r:Math.random()*1.8+0.4,tw:Math.random()*6}));
 let timeMs=0;
-let _bgGrad=null,_bgGradKey='';
-function drawBG(){
-  const gk=Math.round(camTop/8)+'/'+Math.round(camBottom/8);
-  if(gk!==_bgGradKey){ _bgGradKey=gk;
-    _bgGrad=ctx.createLinearGradient(0,camTop,0,camBottom);
-    _bgGrad.addColorStop(0,'#16235c');_bgGrad.addColorStop(0.55,'#27408f');_bgGrad.addColorStop(1,'#3a2a72');
-  }
-  const g=_bgGrad;
-  ctx.fillStyle=g;ctx.fillRect(camLeft,camTop,camRight-camLeft,camBottom-camTop);
+let lastRealDt=1/60; // カメラ等の追従をリフレッシュレート非依存にするため
+// 背景は静止画なので一度だけオフスクリーンに描いて毎フレーム貼る。
+// 全画面グラデーション塗りは環境によって毎フレーム数msかかり（計測:
+// ソフトウェア描画で4.0ms→貼り付け0.15ms）、PCでラグく感じる主因になる。
+// 星の瞬きだけ動的に描く。
+const BG_X=-110,BG_Y=CEILING_Y-84,BG_W=WORLD_W+220,BG_H=CAMERA_BASE_BOTTOM-BG_Y+12;
+let _bgCache=null;
+function renderBGCache(){
+  const c=document.createElement('canvas');c.width=BG_W;c.height=BG_H;
+  const g=c.getContext('2d');g.translate(-BG_X,-BG_Y);
+  const grad=g.createLinearGradient(0,BG_Y,0,CAMERA_BASE_BOTTOM);
+  grad.addColorStop(0,'#16235c');grad.addColorStop(0.55,'#27408f');grad.addColorStop(1,'#3a2a72');
+  g.fillStyle=grad;g.fillRect(BG_X,BG_Y,BG_W,BG_H);
   // moon
-  ctx.fillStyle='#f6f0c8';ctx.beginPath();ctx.arc(1120,78,34,0,7);ctx.fill();
-  ctx.fillStyle='rgba(246,240,200,.18)';ctx.beginPath();ctx.arc(1120,78,52,0,7);ctx.fill();
+  g.fillStyle='rgba(246,240,200,.18)';g.beginPath();g.arc(1120,78,52,0,7);g.fill();
+  g.fillStyle='#f6f0c8';g.beginPath();g.arc(1120,78,34,0,7);g.fill();
+  // distant floating islands
+  g.fillStyle='rgba(20,32,84,.75)';
+  for(const [x,y,w] of [[60,300,170],[1010,270,190],[520,120,150],[220,90,110],[820,80,120]]){
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+w,y);g.lineTo(x+w*0.72,y+34);g.lineTo(x+w*0.3,y+34);g.closePath();g.fill();
+  }
+  // 上限ライン（天井・上画面外判定の目印）: 線より上の危険ゾーン＋赤い破線。
+  const tg=g.createLinearGradient(0,CEILING_Y-70,0,CEILING_Y+34);
+  tg.addColorStop(0,'rgba(255,70,70,.40)');tg.addColorStop(0.67,'rgba(255,70,70,.34)');
+  tg.addColorStop(1,'rgba(255,70,70,0)');
+  g.fillStyle=tg;g.fillRect(26,CEILING_Y-70,WORLD_W-52,104);
+  g.strokeStyle='rgba(255,90,90,.95)';g.lineWidth=3;g.setLineDash([16,10]);
+  g.beginPath();g.moveTo(26,CEILING_Y);g.lineTo(WORLD_W-26,CEILING_Y);g.stroke();
+  g.setLineDash([]);
+  // side walls（天井まで伸ばす）
+  for(const x of [0,WORLD_W-26]){
+    const wg=g.createLinearGradient(x,0,x+26,0);
+    wg.addColorStop(0,'#2c3f7d');wg.addColorStop(1,'#16235c');
+    g.fillStyle=wg;g.fillRect(x,CEILING_Y-70,26,CAMERA_BASE_BOTTOM-(CEILING_Y-70));
+    g.fillStyle='rgba(140,200,255,.5)';
+    for(let y=CEILING_Y-52;y<CAMERA_BASE_BOTTOM;y+=54)g.fillRect(x+(x===0?20:2),y,4,26);
+  }
+  return c;
+}
+function drawBG(){
+  if(!_bgCache)_bgCache=renderBGCache();
+  ctx.drawImage(_bgCache,BG_X,BG_Y,BG_W,BG_H);
   for(const s of stars){
     ctx.globalAlpha=0.45+0.4*Math.sin(timeMs/700+s.tw);
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();
   }
   ctx.globalAlpha=1;
-  // distant floating islands
-  ctx.fillStyle='rgba(20,32,84,.75)';
-  for(const [x,y,w] of [[60,300,170],[1010,270,190],[520,120,150],[220,90,110],[820,80,120]]){
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w*0.72,y+34);ctx.lineTo(x+w*0.3,y+34);ctx.closePath();ctx.fill();
-  }
-  // 上限ライン（天井・上画面外判定の目印）: 線より上の危険ゾーン＋赤い破線。
-  // カメラが引いたときに画面内へ入るので、近づく前に見える。
-  if(!drawBG._tg){ const t=ctx.createLinearGradient(0,CEILING_Y-70,0,CEILING_Y+34);
-    t.addColorStop(0,'rgba(255,70,70,.40)');t.addColorStop(0.67,'rgba(255,70,70,.34)');
-    t.addColorStop(1,'rgba(255,70,70,0)');drawBG._tg=t; }
-  const tg=drawBG._tg;
-  ctx.fillStyle=tg;ctx.fillRect(26,CEILING_Y-70,WORLD_W-52,104);
-  ctx.save();
-  ctx.strokeStyle='rgba(255,90,90,.95)';ctx.lineWidth=3;ctx.setLineDash([16,10]);
-  ctx.beginPath();ctx.moveTo(26,CEILING_Y);ctx.lineTo(WORLD_W-26,CEILING_Y);ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.restore();
-  // side walls（天井まで伸ばす）
-  for(const x of [0,WORLD_W-26]){
-    drawBG._wg=drawBG._wg||{};
-    if(!drawBG._wg[x]){ const w=ctx.createLinearGradient(x,0,x+26,0);
-      w.addColorStop(0,'#2c3f7d');w.addColorStop(1,'#16235c');drawBG._wg[x]=w; }
-    const wg=drawBG._wg[x];
-    ctx.fillStyle=wg;ctx.fillRect(x,CEILING_Y-70,26,camBottom-(CEILING_Y-70));
-    ctx.fillStyle='rgba(140,200,255,.5)';
-    for(let y=CEILING_Y-52;y<camBottom;y+=54)ctx.fillRect(x+ (x===0?20:2),y,4,26);
-  }
 }
 function drawPlatform(p){
   // floating island: top slab + rocky underside
@@ -4803,8 +4838,9 @@ function drawPlatform(p){
 function drawSolid(s){
   // 遮蔽物: 石の柱。足場（緑の島）と区別できるよう灰色のブロック＋
   // 黄黒の警告帯で「弾が止まる壁」だと分かる見た目にする。
-  const g=ctx.createLinearGradient(s.x,0,s.x+s.w,0);
-  g.addColorStop(0,'#4a5468');g.addColorStop(0.5,'#7d8aa5');g.addColorStop(1,'#3d4659');
+  if(!s._grad){ const gr=ctx.createLinearGradient(s.x,0,s.x+s.w,0);
+    gr.addColorStop(0,'#4a5468');gr.addColorStop(0.5,'#7d8aa5');gr.addColorStop(1,'#3d4659');s._grad=gr; }
+  const g=s._grad;
   ctx.fillStyle=g;roundRect(s.x,s.y,s.w,s.h,5);ctx.fill();
   ctx.strokeStyle='rgba(10,14,30,.55)';ctx.lineWidth=2;roundRect(s.x,s.y,s.w,s.h,5);ctx.stroke();
   // ブロックの継ぎ目
@@ -5082,7 +5118,9 @@ function draw(){
   let wantTop=CAMERA_BASE_TOP;
   for(const f of [p1,p2])if(f.alive)wantTop=Math.min(wantTop,f.y-55);
   wantTop=clamp(wantTop,CEILING_Y-24,CAMERA_BASE_TOP);
-  camTop+=(wantTop-camTop)*0.18;
+  // 追従は秒あたりの割合で決める（144Hz等で速くなりすぎないように。
+  // 0.18/frame@60Hz ≒ 減衰率11.9/秒）
+  camTop+=(wantTop-camTop)*(1-Math.exp(-11.9*Math.max(lastRealDt,0.001)));
   if(Math.abs(wantTop-camTop)<0.6)camTop=wantTop;
   camBottom=CAMERA_BASE_BOTTOM;
   const viewH=camBottom-camTop;
@@ -5107,14 +5145,15 @@ function draw(){
     // ずらし量を滑らかに追従させる（ダッシュ開始で速度が跳ねると
     // ずらし量も跳ねて相手がワープして見えるため）
     const off=online.hostOppOff||(online.hostOppOff={x:0,y:0});
-    off.x+=(ox-off.x)*0.25;off.y+=(oy-off.y)*0.25;
+    const ok=1-Math.exp(-17.3*Math.max(lastRealDt,0.001)); // 0.25/frame@60Hz相当
+    off.x+=(ox-off.x)*ok;off.y+=(oy-off.y)*ok;
     ctx.save();ctx.translate(off.x,off.y);drawFighter(p2);ctx.restore();
   }else if(mode==='online'&&online.role==='guest'&&online.selfOff&&(online.selfOff.x||online.selfOff.y)){
     ctx.save();ctx.translate(online.selfOff.x,online.selfOff.y);drawFighter(p2);ctx.restore();
   }else drawFighter(p2);
   // PCマウスエイム表示: 自キャラからマウス方向へ点線＋照準
   if(mouseAim.seen&&mode!=='spectate'&&
-     document.getElementById('overlay').classList.contains('hidden')&&
+     overlayEl.classList.contains('hidden')&&
      (roundState==='fight'||roundState==='count')){
     const self=(mode==='online'&&online.role==='guest')?p2:p1;
     if(self.alive){
@@ -5769,6 +5808,8 @@ function updateCounterButton(){
 }
 function step(now){
   const realDt=Math.min(0.1,Math.max(0,(now-last)/1000)); last=now; timeMs=now;
+  lastRealDt=realDt;
+  applyMouseAim();
   // 固定タイムステップ分割: 描画が30fpsに落ちてもゲーム時間が半分に
   // ならないよう、1/60秒以下の刻みで複数回進める（低fps=スローモーション
   // 化が体感ラグの要因になるため）。描画は1フレームに1回だけ。
