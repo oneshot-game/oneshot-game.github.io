@@ -163,7 +163,7 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay">
       <h1>ワンパンアリーナ</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-motion-trail</div>
+      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-foot-effect</div>
       <div id="learnInfo">CPU学習 Lv1</div>
       <div class="btnRow" id="diffRow">
         <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
@@ -282,14 +282,15 @@
     <div id="lockerPanel" class="hidden">
       <h2>スキンロッカー／ショップ</h2>
       <button id="lockerCloseTopBtn">閉じる</button>
-      <div id="lockerCoins">コイン 300</div>
-      <div id="lockerNote">コインは対戦で稼げる（ラウンド勝利+10／試合勝利+50）。課金コインパックは近日公開。</div>
+      <div id="lockerCoins">コイン ∞</div>
+      <div id="lockerNote">今はコイン無限。全部のスキンを買えるよ。</div>
       <div class="btnRow">
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
         <button class="smallBtn lockerTab" data-cat="aura">オーラ</button>
         <button class="smallBtn lockerTab" data-cat="motion">軌跡</button>
+        <button class="smallBtn lockerTab" data-cat="foot">足元</button>
       </div>
       <div id="lockerMain">
         <div id="lockerPreviewBox">
@@ -347,7 +348,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-motion-trail';
+const BUILD_VERSION='v2026.12.25-foot-effect';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1111,7 +1112,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,muted:false,stickSensitivity:130,practiceDelayMs:0,coins:300,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none',foot:'none'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none'],foot:['none']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1200,7 +1201,19 @@ const MOTION_SKINS=[
  {id:'galaxy',label:'銀河の軌跡',price:550},
  {id:'aurora',label:'覇王の軌跡',price:null,reward:'大会報酬'},
 ];
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS,motion:MOTION_SKINS};
+const FOOT_SKINS=[
+ {id:'none',label:'なし',price:0},
+ {id:'ring',label:'光の輪',price:150},
+ {id:'magic',label:'魔法陣',price:300},
+ {id:'sakura',label:'桜の魔法陣',price:300},
+ {id:'flame',label:'業火の魔法陣',price:400},
+ {id:'ice',label:'氷結の魔法陣',price:400},
+ {id:'lightning',label:'雷霆の魔法陣',price:450},
+ {id:'galaxy',label:'銀河の魔法陣',price:600},
+ {id:'void',label:'深淵の魔法陣',price:650},
+ {id:'divine',label:'神聖な魔法陣',price:null,reward:'大会報酬'},
+];
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS,motion:MOTION_SKINS,foot:FOOT_SKINS};
 function skinRarity(item){
   if(!item)return '';
   if(item.reward)return 'LEGEND';
@@ -1222,7 +1235,11 @@ function sanitizeSkins(){
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura,motion:settings.skins.motion}; }
+// 一旦コイン無限（本人の指示 2026-12-25）。全部のスキンを買える。
+// 戻す時は false にするだけで、価格・所有の仕組みはそのまま残る。
+const COINS_INFINITE=true;
+function coinsLabel(){ return COINS_INFINITE?'コイン ∞':'コイン '+settings.coins; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura,motion:settings.skins.motion,foot:settings.skins.foot}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
@@ -1231,6 +1248,7 @@ function applySkinsToFighter(f,skins){
   f.skinTrail=skinItem('trail',sk.trail).id;
   f.skinAura=skinItem('aura',sk.aura).id;
   f.skinMotion=skinItem('motion',sk.motion).id;
+  f.skinFoot=skinItem('foot',sk.foot).id;
   f._grad=null;f._gradKey='';
 }
 function skinIdxArr(f){
@@ -1238,7 +1256,8 @@ function skinIdxArr(f){
           WEAPON_SKINS.findIndex(v=>v.id===f.skinWeapon),
           TRAIL_SKINS.findIndex(v=>v.id===f.skinTrail),
           AURA_SKINS.findIndex(v=>v.id===f.skinAura),
-          MOTION_SKINS.findIndex(v=>v.id===f.skinMotion)].map(v=>v<0?0:v);
+          MOTION_SKINS.findIndex(v=>v.id===f.skinMotion),
+          FOOT_SKINS.findIndex(v=>v.id===f.skinFoot)].map(v=>v<0?0:v);
 }
 function applySkinIdxArr(f,a){
   if(!Array.isArray(a))return;
@@ -1246,7 +1265,8 @@ function applySkinIdxArr(f,a){
     weapon:(WEAPON_SKINS[a[1]]||WEAPON_SKINS[0]).id,
     trail:(TRAIL_SKINS[a[2]]||TRAIL_SKINS[0]).id,
     aura:(AURA_SKINS[a[3]]||AURA_SKINS[0]).id,
-    motion:(MOTION_SKINS[a[4]]||MOTION_SKINS[0]).id}); // 旧版はa[3]/a[4]なし＝オーラ・軌跡なし
+    motion:(MOTION_SKINS[a[4]]||MOTION_SKINS[0]).id,
+    foot:(FOOT_SKINS[a[5]]||FOOT_SKINS[0]).id}); // 旧版はa[3]以降なし＝オーラ・軌跡・足元なし
 }
 // 試合開始時のスキン割り当て。自キャラだけ保存済みスキン、相手・CPUは
 // スタンダードから始めて、オンラインでは相手の申告（hello/ready/スナップ
@@ -1260,7 +1280,7 @@ function addCoins(n){
   settings.coins=Math.max(0,(settings.coins||0)+n);
   storageSet(SETTINGS_KEY,settings);
   const el=document.getElementById('lockerCoins');
-  if(el)el.textContent='コイン '+settings.coins;
+  if(el)el.textContent=coinsLabel();
 }
 
 if(settings.trainMatches!==1000)settings.trainMatches=100; // 鍛える試合数は100／1000の2択
@@ -2391,7 +2411,7 @@ let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
 function makeFighter(x,color,dark,name,isCPU){
-  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',skinMotion:'none',motionHist:[],
+  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',motionHist:[],
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
     dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
@@ -6210,11 +6230,122 @@ function updateAndDrawMotionTrail(f){
   const base=skinItem('char',f.skinChar).color||f.color;
   drawMotionTrailShape(ctx,id,pts,{x:cx,y:cy},base,1);
 }
+
+// ---------- 足元エフェクト（魔法陣・光の輪。見た目だけ） ----------
+// キャラの足元に楕円の魔法陣を置く。回転するルーン刻み・内側の星型・
+// 上昇する粒子でアニメーションする。判定・性能は不変。
+function footColors(id){
+  switch(id){
+    case 'ring': return ['#8df5ff','#ffffff','#2fb9ff'];
+    case 'magic': return ['#54d8ff','#c8f4ff','#2f6bff'];
+    case 'sakura': return ['#ff8fb5','#ffd6e2','#ff4f8f'];
+    case 'flame': return ['#ff5a1f','#ffd23d','#c62f1f'];
+    case 'ice': return ['#bfefff','#ffffff','#54b8ff'];
+    case 'lightning': return ['#ffe259','#ffffff','#ffb03d'];
+    case 'galaxy': return ['#b06bff','#ff7ac8','#5b2ea6'];
+    case 'void': return ['#7b2fff','#2a0a4a','#c77dff'];
+    case 'divine': return ['#ffe259','#ffffff','#ffb03d'];
+    default: return ['#ffffff','#ffffff','#ffffff'];
+  }
+}
+// c の原点＝足元中心。キャラ局所座標（幅28・高さ42）基準で描く
+function drawFootEffect(c,id,tSec){
+  if(!id||id==='none')return;
+  const [main,light,deep]=footColors(id);
+  const t=tSec||0;
+  const pulse=1+Math.sin(t*3.2)*0.05;
+  const rx=40*pulse, ry=12.5*pulse;
+  c.save();c.lineCap='round';c.lineJoin='round';
+  // 地面の光だまり
+  const glow=c.createRadialGradient(0,0,2,0,0,rx*1.25);
+  glow.addColorStop(0,main+'55');glow.addColorStop(1,main+'00');
+  c.fillStyle=glow;
+  c.save();c.scale(1,ry/rx);c.beginPath();c.arc(0,0,rx*1.25,0,7);c.fill();c.restore();
+  if(id==='ring'){
+    // 光の輪: 二重の楕円＋回る光点
+    for(const [r,w,a] of [[1,3.2,0.95],[0.78,1.8,0.6]]){
+      c.globalAlpha=a;c.strokeStyle=main;c.lineWidth=w;
+      c.shadowColor=main;c.shadowBlur=8;
+      c.beginPath();c.ellipse(0,0,rx*r,ry*r,0,0,7);c.stroke();
+    }
+    c.shadowBlur=0;
+    for(let i=0;i<6;i++){
+      const a=t*2.2+i*Math.PI/3;
+      c.globalAlpha=0.9;c.fillStyle=light;
+      c.beginPath();c.arc(Math.cos(a)*rx,Math.sin(a)*ry,2.6,0,7);c.fill();
+    }
+    c.globalAlpha=1;c.restore();return;
+  }
+  // 外周の二重円
+  c.shadowColor=main;c.shadowBlur=9;
+  c.strokeStyle=main;c.lineWidth=2.6;c.globalAlpha=0.95;
+  c.beginPath();c.ellipse(0,0,rx,ry,0,0,7);c.stroke();
+  c.lineWidth=1.4;c.globalAlpha=0.75;
+  c.beginPath();c.ellipse(0,0,rx*0.86,ry*0.86,0,0,7);c.stroke();
+  c.shadowBlur=0;c.globalAlpha=1;
+  // 回転するルーン刻み（外周に沿った短い線＋点）
+  const nR=18;
+  for(let i=0;i<nR;i++){
+    const a=t*0.9+i/nR*Math.PI*2;
+    const x1=Math.cos(a)*rx*0.93,y1=Math.sin(a)*ry*0.93;
+    const x2=Math.cos(a)*rx*0.80,y2=Math.sin(a)*ry*0.80;
+    c.strokeStyle=i%3?main:light;c.lineWidth=i%3?1.6:2.4;c.globalAlpha=0.9;
+    c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+    if(i%3===0){c.fillStyle=light;c.beginPath();c.arc(x1,y1,1.9,0,7);c.fill();}
+  }
+  c.globalAlpha=1;
+  // 内側の星型（逆回転）。深淵は渦、神聖は放射
+  const nP=id==='divine'?12:6;
+  c.strokeStyle=light;c.lineWidth=1.8;c.globalAlpha=0.9;
+  c.shadowColor=main;c.shadowBlur=6;
+  c.beginPath();
+  for(let i=0;i<=nP*2;i++){
+    const a=-t*1.3+i/(nP*2)*Math.PI*2;
+    const r=(i%2?0.42:0.72);
+    const x=Math.cos(a)*rx*r,y=Math.sin(a)*ry*r;
+    if(i===0)c.moveTo(x,y);else c.lineTo(x,y);
+  }
+  c.closePath();c.stroke();
+  c.shadowBlur=0;c.globalAlpha=1;
+  // 中心の小さな円
+  c.strokeStyle=main;c.lineWidth=1.6;
+  c.beginPath();c.ellipse(0,0,rx*0.30,ry*0.30,0,0,7);c.stroke();
+  // 種類ごとの飾り＋上昇粒子
+  for(let i=0;i<8;i++){
+    const ph=(t*0.55+i/8)%1;
+    const a=i/8*Math.PI*2+t*0.7;
+    const px=Math.cos(a)*rx*(0.55+0.3*Math.sin(i*3.1));
+    const py=Math.sin(a)*ry*0.8-ph*26;
+    c.globalAlpha=Math.sin(ph*Math.PI)*0.95;
+    c.fillStyle=i%2?light:main;
+    if(id==='sakura'){c.save();c.translate(px,py);c.rotate(t*2+i);
+      c.beginPath();c.ellipse(0,0,4.4,2.7,0,0,7);c.fill();c.restore();}
+    else if(id==='flame'){c.beginPath();
+      c.moveTo(px,py-6);c.quadraticCurveTo(px+3.4,py,px,py+3.4);
+      c.quadraticCurveTo(px-3.4,py,px,py-6);c.fill();}
+    else if(id==='ice'){c.save();c.translate(px,py);c.rotate(t+i);
+      c.fillRect(-4.4,-1.2,8.8,2.4);c.fillRect(-1.2,-4.4,2.4,8.8);c.restore();}
+    else if(id==='lightning'){c.save();c.translate(px,py);
+      c.beginPath();c.moveTo(1.6,-6);c.lineTo(-2.4,1);c.lineTo(0.4,1);
+      c.lineTo(-1.6,6);c.lineTo(2.6,-1.4);c.lineTo(0,-1.4);c.closePath();c.fill();c.restore();}
+    else if(id==='galaxy'||id==='divine'||id==='magic'){drawStarOn(c,px,py,3.4);}
+    else if(id==='void'){c.beginPath();c.arc(px,py,2.6-ph*1.4,0,7);c.fill();}
+    else{c.beginPath();c.arc(px,py,2.4,0,7);c.fill();}
+  }
+  c.globalAlpha=1;
+  c.restore();
+}
 function drawFighter(f){
   if(!f.alive)return;
   const cx=f.x+f.w/2, cy=f.y+f.h/2;
   // 軌跡スキン（移動・ダッシュの残像／光の尾。体の後ろに描く）
   updateAndDrawMotionTrail(f);
+  // 足元エフェクト（魔法陣・光の輪。体の後ろ・足元に置く）
+  if(f.skinFoot&&f.skinFoot!=='none'){
+    ctx.save();ctx.translate(cx,f.y+f.h+1);
+    drawFootEffect(ctx,f.skinFoot,timeMs/1000+(f.isCPU?2.7:0));
+    ctx.restore();
+  }
   // dash trail（軌跡なしの時の従来表示）
   if(f.dashT>0&&(!f.skinMotion||f.skinMotion==='none')){
     ctx.globalAlpha=0.35;ctx.fillStyle=f.color;
@@ -7121,6 +7252,9 @@ let lockerOpen=false,lockerTab='char',lockerPreview=null;
 function drawPreviewChar(c,x,y,scale,combo){
   const cs=skinItem('char',combo.char),ws=skinItem('weapon',combo.weapon);
   c.save();c.translate(x,y);c.scale(scale,scale);
+  if(combo.foot&&combo.foot!=='none'){
+    c.save();c.translate(0,23);drawFootEffect(c,combo.foot,performance.now()/1000);c.restore();
+  }
   drawAura(c,combo.aura||'none',performance.now()/1000);
   if(cs.anime){
     drawAnimeCharacter(c,cs,1,3);
@@ -7203,12 +7337,13 @@ function drawLockerPreview(){
   if(btn){
     const owned=settings.ownedSkins[lockerTab].includes(item.id);
     const equipped=settings.skins[lockerTab]===item.id;
-    btn.disabled=equipped||(!owned&&item.reward);
+    btn.disabled=equipped||(!owned&&item.reward&&!COINS_INFINITE);
     btn.textContent=equipped?'装備中':owned?'装備する':
+      COINS_INFINITE?'購入して装備（コイン無限）':
       item.reward?item.reward+'（未入手）':'購入して装備（'+item.price+'コイン）';
   }
   const coinsEl=document.getElementById('lockerCoins');
-  if(coinsEl)coinsEl.textContent='コイン '+settings.coins;
+  if(coinsEl)coinsEl.textContent=coinsLabel();
 }
 function drawSkinCard(cv2,cat,item){
   const c=cv2.getContext('2d');
@@ -7221,6 +7356,8 @@ function drawSkinCard(cv2,cat,item){
     drawWeaponShape(c,item,'#2b3550');c.restore();
   }else if(cat==='aura'){
     drawPreviewChar(c,cv2.width/2-8,cv2.height/2+6,1.05,combo);
+  }else if(cat==='foot'){
+    drawPreviewChar(c,cv2.width/2-8,cv2.height/2-2,1.05,combo);
   }else if(cat==='motion'){
     const mpts=[];
     for(let i=0;i<12;i++){const t=i/12;
@@ -7281,12 +7418,12 @@ function lockerAction(){
   const st=document.getElementById('lockerStatus');
   const owned=settings.ownedSkins[lockerTab].includes(item.id);
   if(!owned){
-    if(item.reward){ if(st)st.textContent='大会報酬スキンだよ。大会で入手できる予定。';return; }
-    if(settings.coins<item.price){
+    if(item.reward&&!COINS_INFINITE){ if(st)st.textContent='大会報酬スキンだよ。大会で入手できる予定。';return; }
+    if(!COINS_INFINITE&&settings.coins<item.price){
       if(st)st.textContent='コインが足りない（あと'+(item.price-settings.coins)+'コイン）。対戦で稼ごう。';
       return;
     }
-    settings.coins-=item.price;
+    if(!COINS_INFINITE)settings.coins-=item.price;
     settings.ownedSkins[lockerTab].push(item.id);
     if(st)st.textContent=item.label+'を購入したよ！';
   }else if(st)st.textContent=item.label+'を装備したよ。';
@@ -7350,7 +7487,7 @@ window.OneHitArena={
     step:bgmStep,count:bgmCount,
     gain:bgmMaster?+bgmMaster.gain.value.toFixed(3):0,bpm:BGM_BPM,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setPracticeDelay,openLocker,closeLocker,grantSkin,
-    skinState:()=>({coins:settings.coins,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion}}),
+    skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
