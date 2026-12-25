@@ -351,7 +351,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.25-bg-stream-kill-sfx';
+const BUILD_VERSION='v2026.12.25-dopa-sfx-stream';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1174,10 +1174,10 @@ const WEAPON_SKINS=[
  {id:'neon',label:'ネオンブラスター',price:200,body:'#123a4d',tip:'#8df5ff',grip:'#0d6e96',shape:'neon'},
  {id:'gold',label:'ゴールドガン',price:350,body:'#d9a51f',tip:'#fff3b0',grip:'#8a5d08',shape:'long'},
  {id:'void',label:'ヴォイドキャノン',price:650,body:'#241536',tip:'#c77dff',grip:'#3c1d5e',shape:'void'},
- {id:'dragon',label:'ドラゴンブラスター',price:600,body:'#c62f3b',tip:'#ffb03d',grip:'#5e1220',shape:'dragon'},
+ {id:'dragon',label:'ドラゴンブラスター',price:450,body:'#c62f3b',tip:'#ffb03d',grip:'#5e1220',shape:'dragon'},
  {id:'ice',label:'アイスブラスター',price:300,body:'#bfefff',tip:'#ffffff',grip:'#3d8fc2',shape:'ice'},
  {id:'trophy',label:'トロフィーキャノン',price:null,reward:'大会報酬',body:'#ffd23d',tip:'#ffffff',grip:'#a8740a',shape:'trophy'},
- {id:'wand',label:'魔法のステッキ',price:300,body:'#ff7ac8',tip:'#ffe259',grip:'#c94f8f',shape:'wand'},
+ {id:'wand',label:'魔法のステッキ',price:650,body:'#ff7ac8',tip:'#ffe259',grip:'#c94f8f',shape:'wand'},
  {id:'katana',label:'刀ブラスター',price:400,body:'#dfe8f5',tip:'#ffffff',grip:'#2b2118',shape:'katana'},
  {id:'mic',label:'アイドルマイク',price:300,body:'#54d8ff',tip:'#ff7ac8',grip:'#1b7fb8',shape:'mic'},
  {id:'beam',label:'ヒーロービーム',price:600,body:'#8df5ff',tip:'#ffffff',grip:'#173a8a',shape:'beam'},
@@ -1901,9 +1901,73 @@ function sfxComboPitch(name,now){
   sfxComboAt=now;
   return 1+sfxCombo*0.055; // 最大で約+44%（高音が刺さらない範囲）
 }
+
+// メロディ部品（桜吹雪キル音の「琴の五音階」みたいに、音に歌わせるための共通部品）
+// 全部 audioMaster 経由なので効果音音量スライダー・ミュートにそのまま反映される。
+function sfxBell(fq,delay,vol,dur){
+  for(const [mul,v,d] of [[1,1,1],[2.02,0.55,0.7],[2.74,0.38,0.5],[3.76,0.24,0.34],[5.43,0.14,0.22]])
+    sfxTone('sine',fq*mul,fq*mul,(dur||0.8)*d,vol*v,delay);
+}
+function sfxNote(fq,delay,vol,dur,type){
+  if((dur||0.32)>=0.30&&!type)sfxRich(fq,delay,vol*0.62,dur||0.32); // メロディは厚い音色で
+  else sfxTone(type||'triangle',fq,fq*0.998,dur||0.32,vol,delay);
+  sfxTone('sine',fq*2,fq*2,(dur||0.32)*0.6,vol*0.32,delay);
+  sfxTone('sine',fq*3,fq*3,(dur||0.32)*0.3,vol*0.10,delay);
+}
+function sfxRich(fq,delay,vol,dur){
+  // 8bit風の単音ではなく、デチューンしたノコギリ波＋ローパスで厚みのある音色
+  if(!audioCtx||!audioMaster)return;
+  const t0=audioCtx.currentTime+(delay||0),d=dur||0.4;
+  const fl=audioCtx.createBiquadFilter();fl.type='lowpass';fl.Q.value=0.7;
+  fl.frequency.setValueAtTime(Math.min(5200,fq*6),t0);
+  fl.frequency.exponentialRampToValueAtTime(Math.max(400,fq*2.2),t0+d);
+  const g=audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
+  fl.connect(g);g.connect(audioMaster);
+  for(const det of [-7,0,7]){
+    const o=audioCtx.createOscillator();o.type='sawtooth';
+    o.frequency.setValueAtTime(fq,t0);o.detune.value=det;
+    o.connect(fl);o.start(t0);o.stop(t0+d+0.03);
+  }
+  const sub=audioCtx.createOscillator(),sg=audioCtx.createGain();
+  sub.type='triangle';sub.frequency.setValueAtTime(fq/2,t0);
+  sg.gain.setValueAtTime(vol*0.55,t0);
+  sg.gain.exponentialRampToValueAtTime(0.0001,t0+d);
+  sub.connect(sg);sg.connect(audioMaster);sub.start(t0);sub.stop(t0+d+0.03);
+}
+function sfxPad(fq,delay,vol,dur){
+  if(!audioCtx||!audioMaster)return;
+  const t0=audioCtx.currentTime+(delay||0);
+  for(const det of [-5,0,5]){
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='triangle';o.frequency.value=fq;o.detune.value=det;
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t0+0.28);
+    g.gain.setValueAtTime(Math.max(0.0002,vol),t0+Math.max(0.3,(dur||1)-0.45));
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+(dur||1));
+    o.connect(g);g.connect(audioMaster);
+    o.start(t0);o.stop(t0+(dur||1)+0.05);
+  }
+}
+// メロディ: [[周波数,長さ(拍)],...] 0は休符。step=1拍の秒数
+function sfxMelody(seq,delay,vol,dur,step,type,bell){
+  let t=delay||0;
+  for(const [fq,len] of seq){
+    const L=len||1;
+    if(fq){ if(bell)sfxBell(fq,t,vol,(dur||0.7)*Math.max(1,L*0.8));
+            else sfxNote(fq,t,vol,(dur||0.36)*Math.max(1,L*0.85),type); }
+    t+=(step||0.13)*L;
+  }
+}
+function sfxArp(notes,delay,step,vol,dur,type){
+  notes.forEach((fq,i)=>sfxNote(fq,(delay||0)+i*(step||0.06),vol,dur||0.32,type));
+}
+function sfxChord(notes,delay,vol,dur){ notes.forEach(fq=>sfxPad(fq,delay,vol,dur||1)); }
 const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
-  count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220,killMotion:200};
+  count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220,killMotion:200,streak:300,matchPoint:300};
 function playSfx(name,opt){
   if(simMode||!settings.soundOn||settings.muted||!audioCtx||audioCtx.state!=='running')return;
   const now=performance.now();
@@ -1927,7 +1991,8 @@ function playSfx(name,opt){
           sfxNoise(0.30,0.125*k,'lowpass',2400*pk,130,0.035);      // 重い本体
           sfxSub(125*pk,27,0.42,0.210*k,0.035);                    // 深いサブベース圧
           sfxSub(84*pk,30,0.34,0.110*k,0.20);                      // 遅れて来る二発目の圧
-          sfxGrain(0.30,0.036*k,420*cp,1500*cp,0.06,14);break;     // 闇の粒の反響
+          sfxGrain(0.30,0.036*k,420*cp,1500*cp,0.06,14);
+          sfxMelody([[880,1],[659,1],[523,1],[392,2]],0.06,0.034*k,0.30,0.065);break; // 闇に沈む短調メロディ     // 闇の粒の反響
         }
         if(wid==='dragon'){ // ドラゴンブラスター: 竜の咆哮みたいな炎の砲撃
           sfxTone('sawtooth',196*pk,64,0.30,0.075*k);              // 咆哮の唸り
@@ -1936,7 +2001,16 @@ function playSfx(name,opt){
           sfxNoise(0.34,0.140*k,'lowpass',2600*pk,170);            // 炎の本体
           sfxSub(165*pk,31,0.36,0.200*k);                          // 体に来る圧
           sfxNoise(0.30,0.052*k,'bandpass',760*pk*cp,240,0.05);    // 炎の残響
-          sfxGrain(0.34,0.058*k,520*cp,2100*cp,0.04,20);break;     // 火の粉のザクザク
+          sfxGrain(0.34,0.058*k,520*cp,2100*cp,0.04,20);
+          sfxMelody([[587,1],[740,1],[880,1],[1175,2]],0.03,0.040*k,0.30,0.07);break; // 竜の咆哮メロディ     // 火の粉のザクザク
+        }
+        if(wid==='wand'){ // 魔法のステッキ（SSR）: 星のきらめき＋魔法のメロディ＋圧
+          sfxNoise(0.05,0.150*k,'highpass',1900*pk,950*pk);        // 破裂の頭
+          sfxNoise(0.22,0.105*k,'bandpass',1500*pk,520*pk,0.01);   // 魔法の風
+          sfxSub(205*pk,34,0.34,0.185*k);                          // 体に来る圧
+          sfxMelody([[1047,1],[1319,1],[1568,1],[2093,2]],0.02,0.048*k,0.42,0.055,null,true); // 星の鐘メロディ
+          sfxArp([1568,2093,2637],0.10,0.05,0.026*k,0.30);        // きらめきの駆け上がり
+          sfxGrain(0.34,0.042*k,1400*cp,3000*cp,0.04,20);break;    // 星屑の粒
         }
         if(wid==='beam'){ // ヒーロービーム: 高速レーザーの「ピュン」
           sfxTone('square',1750*pk,430*pk,0.16,0.052*k);           // レーザーの下降
@@ -1944,7 +2018,8 @@ function playSfx(name,opt){
           sfxNoise(0.04,0.110*k,'highpass',2400*pk,1300*pk);       // 鋭い頭
           sfxNoise(0.14,0.070*k,'bandpass',2100*pk,620*pk,0.01);   // ビームの尾
           sfxSub(210*pk,58,0.16,0.120*k);                          // 軽い圧
-          sfxTone('sine',1568*pk,1568*pk,0.10,0.028*k,0.07);break; // 決めのきらめき
+          sfxTone('sine',1568*pk,1568*pk,0.10,0.028*k,0.07);
+          sfxArp([1047,1319,1568,2093],0.02,0.045,0.030*k,0.22);break; // ヒーローの上昇メロディ // 決めのきらめき
         }
         if(wid==='trophy'){ // トロフィーキャノン（LEGEND）: ファンファーレ付きの大砲
           sfxNoise(0.05,0.180*k,'highpass',1800*pk,850*pk);        // 破裂の頭
@@ -1952,18 +2027,23 @@ function playSfx(name,opt){
           sfxSub(175*pk,30,0.38,0.215*k);                          // 優勝の圧
           [523,659,784,1047].forEach((fq,i)=>                      // 金管っぽい上昇ファンファーレ
             sfxTone('triangle',fq*pk,fq*pk,0.22,0.052*k,0.04+i*0.07));
-          sfxGrain(0.30,0.040*k,900*cp,2600*cp,0.05,16);break;     // 紙吹雪みたいな反響
+          sfxGrain(0.30,0.040*k,900*cp,2600*cp,0.05,16);
+          sfxBell(2093*pk,0.34,0.034*k,0.7);sfxArp([1319,1568],0.30,0.07,0.036*k,0.30);break;     // 紙吹雪みたいな反響
         }
         sfxNoise(0.035,0.185*k,'highpass',1900*pk,950*pk);        // 破裂の頭
         sfxNoise(0.16,0.145*k,'lowpass',3300*pk,240);             // 発砲の本体
         sfxSub(185*pk,36,0.20,0.175*k);                           // 体に来るサブベース圧
         sfxNoise(0.24,0.034*k,'bandpass',950*pk*cp,290,0.030);    // 残響の尾
         sfxGrain(0.16,0.030*k,700*cp*(1+sp*0.18),1900*cp*(1+sp*0.18),0.045,10); // ザクザクした反響
-        sfxNoise(0.18,0.014*k,'bandpass',620*pk,240,0.115);break;} // 遅れた反響
+        sfxNoise(0.18,0.014*k,'bandpass',620*pk,240,0.115);
+        sfxNote((784+sp*261)*cp,0.02,0.030*k,0.16); // 弾速で音程が上がるメロディの芯
+        sfxBell(2093*cp,0.10,0.015*k,0.28);break;} // 薬莢のチンッ // 遅れた反響
       case 'counterWhiff': // 空振りの大きな風切り
         sfxNoise(0.24,0.065,'bandpass',600,3200);
         sfxNoise(0.16,0.030,'highpass',1600,3000,0.02);
-        sfxGrain(0.18,0.028,750,2500,0,12);break;
+        sfxGrain(0.18,0.028,750,2500,0,12);
+        sfxTone('triangle',523*cp,1047*cp,0.18,0.030);
+        sfxArp([659*cp,880*cp],0.05,0.06,0.026,0.20);break;
       case 'counter': // 大きな弾き返し: 金属の衝撃＋サブベース＋ザクザク（派手め）
         sfxDuck(0.06,0.035);                                      // 一瞬引いてから大きく弾く
         sfxNoise(0.05,0.210,'highpass',2300*cp,900,0.035);        // 衝撃の頭
@@ -1972,66 +2052,94 @@ function playSfx(name,opt){
         sfxTone('triangle',990*cp,495*cp,0.34,0.045,0.060);       // 重なる倍音
         sfxSub(300*cp,32,0.44,0.220,0.035);                       // 体に来る圧
         sfxSub(180*cp,44,0.30,0.110,0.16);                        // 遅れて来る二発目の圧
-        sfxGrain(0.38,0.075,650*cp,3000*cp,0.045,30);break;       // 破片のザクザク
+        sfxGrain(0.38,0.075,650*cp,3000*cp,0.045,30);
+        sfxMelody([[523,1],[659,1],[784,1],[1047,1],[1319,2]],0.04,0.055,0.38,0.055); // 弾き返しの上昇メロディ
+        sfxChord([523,659,784],0.30,0.018,0.75);sfxBell(2093,0.32,0.034,0.8);break;       // 破片のザクザク
       case 'jump': // 踏み切り＋衣擦れの風
         sfxNoise(0.06,0.038+sp*0.020,'lowpass',820,240);
         sfxNoise(0.15,0.030+sp*0.022,'bandpass',480+sp*350,1150+sp*650,0.015);
-        sfxGrain(0.08,0.016+sp*0.010,600,1300,0,5);break;
+        sfxGrain(0.08,0.016+sp*0.010,600,1300,0,5);
+        sfxNote(523*cp,0,0.022+sp*0.010,0.18);sfxNote(784*cp,0.06,0.020+sp*0.010,0.20);break;
       case 'doubleJump': // 空気を蹴る風圧
         sfxNoise(0.18,0.046+sp*0.030,'bandpass',(620+sp*380)*cp,(2100+sp*750)*cp);
         sfxNoise(0.10,0.032+sp*0.020,'lowpass',1200,320,0.01);
         sfxSub(150*cp,88,0.10,0.035+sp*0.020);
-        sfxGrain(0.10,0.020+sp*0.014,800*cp,1900*cp,0,7);break;
+        sfxGrain(0.10,0.020+sp*0.014,800*cp,1900*cp,0,7);
+        [659,880,1175].forEach((fq,i)=>sfxNote(fq*cp,i*0.05,0.028+sp*0.012,0.22));break;
       case 'wallJump': // 壁を蹴る衝撃＋擦れ
         sfxNoise(0.06,0.075+sp*0.034,'lowpass',980,210);
         sfxSub(190,58,0.14,0.085+sp*0.035);
         sfxNoise(0.16,0.034+sp*0.024,'bandpass',620*cp,1950*cp,0.02);
-        sfxGrain(0.11,0.034,500*cp,1800*cp,0,9);break;
+        sfxGrain(0.11,0.034,500*cp,1800*cp,0,9);
+        sfxNote(587*cp,0,0.032,0.20);sfxNote(880*cp,0.06,0.030,0.22);sfxBell(1319*cp,0.10,0.016,0.35);break;
       case 'dash': // 風切り（速いほど強く）
         sfxNoise(0.22,0.054+sp*0.044,'bandpass',(380+sp*600)*cp,(2250+sp*1100)*cp);
         sfxNoise(0.15,0.026+sp*0.020,'highpass',1500,2800,0.01);
         sfxSub(135*cp,70,0.13,0.038+sp*0.028);
-        sfxGrain(0.16,0.024+sp*0.018,600*cp,2300*cp,0,10);break;
+        sfxGrain(0.16,0.024+sp*0.018,600*cp,2300*cp,0,10);
+        sfxTone('triangle',659*cp,1319*cp,0.16,0.026+sp*0.014);
+        sfxArp([1047*cp,1319*cp],0.05,0.05,0.020+sp*0.010,0.18);break;
       case 'slide': // 地面を擦る摩擦
         sfxNoise(0.24,0.042+sp*0.030,'lowpass',1650+sp*650,300);
-        sfxGrain(0.24,0.034+sp*0.020,950,420,0,16);break;
+        sfxGrain(0.24,0.034+sp*0.020,950,420,0,16);
+        sfxTone('triangle',392,262,0.22,0.020+sp*0.012);break;
       case 'strafe': // 鋭く空気を切る切り返し
         sfxNoise(0.17,0.056+sp*0.040,'bandpass',(760+sp*500)*cp,(2850+sp*700)*cp);
         sfxNoise(0.07,0.032+sp*0.020,'highpass',2100,3300);
         sfxSub(165*cp,76,0.12,0.045+sp*0.028);
-        sfxGrain(0.13,0.032+sp*0.018,950*cp,2600*cp,0,10);break;
+        sfxGrain(0.13,0.032+sp*0.018,950*cp,2600*cp,0,10);
+        sfxArp([880*cp,1175*cp],0,0.045,0.030+sp*0.014,0.18);break;
       case 'fastFall': // 落下の風圧
         sfxNoise(0.26,0.044+sp*0.030,'bandpass',1850+sp*450,340);
-        sfxGrain(0.20,0.022+sp*0.014,1900,520,0,11);break;
+        sfxGrain(0.20,0.022+sp*0.014,1900,520,0,11);
+        sfxTone('triangle',1175,392,0.24,0.026+sp*0.014);break;
       case 'land': // 着地の衝撃＋砂利
         sfxNoise(0.11,0.046+sp*0.058,'lowpass',950+sp*450,150);
         sfxSub(180+sp*70,46,0.17,0.060+sp*0.060);
-        sfxGrain(0.11,0.034+sp*0.026,460,1150,0,9);break;
+        sfxGrain(0.11,0.034+sp*0.026,460,1150,0,9);
+        sfxNote(262,0,0.038+sp*0.030,0.24);
+        if(sp>0.45)sfxArp([523,659,784],0.03,0.05,0.032,0.24);break; // 強い着地はメロディ付き
       case 'wallSlide': // 壁を擦る音
         sfxNoise(0.19,0.032,'bandpass',1750,950);
-        sfxGrain(0.19,0.026,1400,760,0,13);break;
+        sfxGrain(0.19,0.026,1400,760,0,13);
+        sfxTone('triangle',440,330,0.18,0.014);break;
       case 'graze': // 弾がかすめる風切り（ヒュッ）
         sfxDuck(0.28,0.020);
         sfxNoise(0.19,0.064,'bandpass',900*cp,2950*cp,0.012);     // 下から駆け上がる風切り
         sfxNoise(0.12,0.030,'bandpass',2950*cp,720,0.075);        // 通り過ぎて落ちる
         sfxSub(210*cp,82,0.13,0.060,0.020);
-        sfxGrain(0.13,0.026,1100*cp,2500*cp,0.02,8);break;
+        sfxGrain(0.13,0.026,1100*cp,2500*cp,0.02,8);
+        sfxMelody([[659,1],[784,1],[988,1],[1319,2]],0.02,0.045,0.34,0.05); // ギリギリ回避の緊張メロディ
+        sfxBell(1568,0.24,0.030,0.6);sfxSub(120,48,0.22,0.085,0.16);break; // 心臓のドクン
       case 'hit': // ワンパン: 破裂＋衝撃＋破片
         sfxDuck(0.05,0.045);                                      // 短い無音
         sfxNoise(0.05,0.175,'highpass',1700,750,0.045);           // 衝撃の頭
         sfxNoise(0.40,0.135,'lowpass',2800,140,0.045);
         sfxSub(250,30,0.48,0.200,0.045);                          // サブベースの圧
         sfxSub(120,38,0.30,0.090,0.16);                           // 遅れて来る二発目の圧
-        sfxGrain(0.38,0.068,650,2600,0.055,23);break;
+        sfxGrain(0.38,0.068,650,2600,0.055,23);
+        sfxMelody([[523,1],[659,1],[784,1],[1047,2],[784,1],[1047,3]],0.10,0.065,0.46,0.09); // 決着ファンファーレ
+        sfxChord([523,659,784,1047],0.55,0.022,1.0);sfxBell(2093,0.58,0.038,0.9);
+        sfxSub(150,34,0.40,0.120,0.45);sfxGrain(0.60,0.036,1200,3000,0.20,22);break;
       case 'killMotion':{ // キルモーションごとの専用音（倒した側の装備で決まる）
         const kid=(opt&&opt.kill)||'none';
+        if(kid!=='none'){ // 全キル共通の迫力の一撃（8bit風でない重低音＋厚い和音）
+          sfxDuck(0.10,0.025);
+          sfxNoise(0.05,0.190,'highpass',1800,760,0.025);
+          sfxNoise(0.42,0.135,'lowpass',2600,110,0.025);
+          sfxSub(210,26,0.62,0.205,0.025);
+          sfxRich(98,0.03,0.085,0.65);sfxRich(147,0.03,0.055,0.60);
+          sfxGrain(0.40,0.050,600,2600,0.04,24);
+        }
         // 凝った音作りの部品: 鐘（非整数倍音）／音符（倍音つき）／パッド（ゆっくり膨らむ和音）／圧
         const bell=(fq,delay,vol,dur)=>{
           for(const [mul,v,d] of [[1,1,1],[2.02,0.55,0.7],[2.74,0.38,0.5],[3.76,0.24,0.34],[5.43,0.14,0.22],[8.21,0.07,0.13]])
             sfxTone('sine',fq*mul,fq*mul*(mul===1?0.999:1),dur*d,vol*v,delay);
         };
         const note=(fq,delay,vol,dur,type)=>{
-          sfxTone(type||'triangle',fq,fq*0.998,dur,vol,delay);
+          if(type==='sawtooth')sfxRich(fq,delay,vol*0.85,dur);
+          else if(dur>=0.34)sfxRich(fq,delay,vol*0.66,dur); // キル音は8bit風でなく迫力のある音色
+          else sfxTone('triangle',fq,fq*0.998,dur,vol,delay);
           sfxTone('sine',fq*2,fq*2,dur*0.6,vol*0.32,delay);
           sfxTone('sine',fq*3,fq*3,dur*0.3,vol*0.10,delay);
         };
@@ -2049,12 +2157,21 @@ function playSfx(name,opt){
             o.start(t0);o.stop(t0+dur+0.05);
           }
         };
+        const melody=(seq,delay,vol,dur,step,type,useBell)=>{
+          let t=delay||0;
+          for(const [fq,len] of seq){ const L=len||1;
+            if(fq){ if(useBell)bell(fq,t,vol,(dur||0.8)*Math.max(1,L*0.8));
+                    else note(fq,t,vol,(dur||0.4)*Math.max(1,L*0.85),type); }
+            t+=(step||0.13)*L; }
+        };
         const boom=(delay,vol,sub0)=>{
-          sfxNoise(0.06,vol*0.85,'highpass',1700,720,delay);       // 破裂の頭
-          sfxNoise(0.55,vol*0.72,'lowpass',2700,105,delay);        // 爆発の本体
-          sfxSub(sub0||250,25,0.68,vol,delay);                     // 体に来る圧
-          sfxSub(112,33,0.45,vol*0.45,delay+0.19);                 // 遅れて来る二発目
-          sfxGrain(0.55,vol*0.34,540,2400,delay+0.03,30);          // 破片
+          sfxNoise(0.06,vol*1.05,'highpass',1700,720,delay);       // 破裂の頭
+          sfxNoise(0.65,vol*0.92,'lowpass',2700,90,delay);         // 爆発の本体
+          sfxSub(sub0||250,22,0.85,vol*1.18,delay);                // 体に来る圧
+          sfxSub(112,30,0.55,vol*0.60,delay+0.19);                 // 遅れて来る二発目
+          sfxRich(55,delay,vol*0.55,0.70);                         // 地鳴りみたいな低音のうなり
+          sfxNoise(0.80,vol*0.30,'lowpass',420,70,delay+0.25);     // 遠くへ広がる余韻
+          sfxGrain(0.60,vol*0.40,540,2400,delay+0.03,34);          // 破片
         };
         if(kid==='explosion'){ // 爆発フィニッシュ: 溜め→大爆発→余韻のうなり
           sfxDuck(0.05,0.05);
@@ -2062,16 +2179,15 @@ function playSfx(name,opt){
           boom(0.07,0.245,265);
           sfxTone('triangle',740,352,0.42,0.045,0.09);              // 金属の鳴り
           sfxTone('triangle',1108,530,0.30,0.026,0.11);
+          melody([[587,1],[740,1],[880,1],[1175,2],[880,1],[1175,3]],0.10,0.058,0.44,0.11); // 爆発の英雄メロディ
           sfxNoise(0.75,0.055,'lowpass',520,90,0.34);               // 遠くへ広がるうなり
           sfxGrain(0.65,0.040,420,1500,0.30,20);                    // 落ちてくる破片
         }else if(kid==='confetti'){ // 紙吹雪: コルク→ファンファーレ→紙の舞い
           sfxNoise(0.05,0.170,'bandpass',760,2600);                 // ポンッ
-          sfxSub(290,68,0.22,0.125);
+          sfxSub(290,42,0.42,0.190);sfxRich(98,0.02,0.075,0.55); // 紙吹雪でも圧は強く
           sfxNoise(0.30,0.045,'bandpass',1800,3200,0.03);           // 噴き出す紙
-          [523,659,784,1047,1319].forEach((fq,i)=>{
-            note(fq,0.06+i*0.085,0.062,0.34);
-            note(fq*1.5,0.06+i*0.085,0.026,0.30);                   // 五度のハーモニー
-          });
+          melody([[523,1],[659,1],[784,1],[1047,2],[988,1],[880,1],[784,1],[1047,3]],0.06,0.062,0.40,0.10); // 紙吹雪メロディ
+          [523,659,784].forEach((fq,i)=>note(fq*1.5,0.06+i*0.10,0.022,0.30)); // 五度のハーモニー
           [523,659,784,1047].forEach(fq=>pad(fq,0.48,0.020,0.75));  // 締めの和音
           sfxGrain(0.80,0.042,1300,3000,0.10,30);                   // 紙吹雪のさらさら
           bell(2093,0.52,0.030,0.55);
@@ -2079,8 +2195,8 @@ function playSfx(name,opt){
           sfxSub(150,62,0.20,0.115);                                // ドクン
           sfxSub(140,58,0.18,0.085,0.21);                           // ドクン
           sfxNoise(0.07,0.095,'bandpass',650,1700,0.34);            // 柔らかいポップ
-          sfxSub(330,95,0.20,0.090,0.34);
-          [659,784,988,1319,1568].forEach((fq,i)=>bell(fq,0.40+i*0.11,0.052,0.85));
+          sfxSub(330,52,0.42,0.165,0.34);sfxRich(110,0.36,0.065,0.60);
+          melody([[659,1],[784,1],[988,1],[1319,2],[1175,1],[988,1],[784,1],[988,3]],0.40,0.052,0.85,0.12,null,true); // オルゴールの甘いメロディ
           [392,494,587,784].forEach(fq=>pad(fq,0.42,0.018,1.05));   // 温かいパッド
           sfxGrain(0.70,0.024,1500,2900,0.45,16);                   // きらめき
         }else if(kid==='sakura'){ // 桜吹雪: 風→琴の爪弾き→鈴
@@ -2090,7 +2206,7 @@ function playSfx(name,opt){
             sfxTone('triangle',fq,fq*0.985,0.42,0.058,0.08+i*0.12);
             sfxTone('sine',fq*2,fq*1.98,0.20,0.020,0.08+i*0.12);
           });
-          sfxSub(175,74,0.45,0.062,0.08);
+          sfxSub(175,46,0.70,0.115,0.08);sfxRich(87,0.10,0.050,0.80); // 桜のメロディはそのまま、下に圧を足す
           bell(1760,0.92,0.034,0.80);                               // 風鈴
           sfxGrain(0.85,0.026,1100,2500,0.15,20);                   // 花びらの擦れ
         }else if(kid==='lightning'){ // 雷落とし: 静電気→落雷→雷鳴のうなり
@@ -2101,17 +2217,19 @@ function playSfx(name,opt){
           sfxTone('sawtooth',1900,165,0.26,0.082,0.14);             // 電撃の下降
           sfxTone('square',1250,240,0.18,0.040,0.15);
           sfxNoise(0.38,0.145,'bandpass',2400,340,0.15);            // 雷の本体
-          sfxSub(165,26,0.85,0.215,0.30);                           // 遅れて来る雷鳴
+          sfxSub(165,22,1.0,0.255,0.30);sfxRich(49,0.30,0.105,0.95); // 遅れて来る雷鳴
           sfxNoise(0.95,0.075,'lowpass',640,80,0.34);               // うなり続ける雷鳴
           sfxSub(96,30,0.60,0.100,0.72);                            // 遠雷の二発目
           sfxGrain(0.60,0.058,760,3100,0.18,28);                    // 電弧の粒
           sfxTone('triangle',1568,784,0.36,0.034,0.20);              // 金属の余韻
+          melody([[440,1],[523,1],[659,1],[880,2],[784,1],[659,1],[880,3]],0.18,0.052,0.42,0.10,'sawtooth'); // 雷の短調メロディ
         }else if(kid==='rainbow'){ // 虹の柱: 駆け上がり→虹色アルペジオ→和音
           sfxNoise(0.55,0.055,'bandpass',560,3000);                 // 光が駆け上がる
           sfxTone('sine',392,1568,0.50,0.040);                      // 上昇する光の音
+          melody([[784,1],[880,1],[988,1],[1175,2],[1047,1],[988,1],[784,1],[1047,3]],0.12,0.060,0.44,0.11); // 虹のメロディ
           [523,587,659,784,880,1047,1175,1319].forEach((fq,i)=>{
-            note(fq,0.10+i*0.075,0.058,0.42);
-            if(i%2===0)sfxSub(196,58,0.24,0.070,0.10+i*0.075);      // 拍の圧
+            note(fq,0.10+i*0.075,0.032,0.42);
+            if(i%2===0)sfxSub(196,44,0.34,0.105,0.10+i*0.075);      // 拍の圧
           });
           [523,659,784,1047].forEach(fq=>pad(fq,0.72,0.020,0.80));
           bell(2093,0.74,0.036,0.80);
@@ -2122,7 +2240,7 @@ function playSfx(name,opt){
           sfxDuck(0.05,0.04);
           boom(0.30,0.230,205);
           [392,494,587].forEach(fq=>pad(fq,0.34,0.020,1.15));       // 宇宙の和音
-          [1047,1319,1568,2093,2637].forEach((fq,i)=>bell(fq,0.42+i*0.13,0.046,1.0));
+          melody([[587,1],[659,1],[784,1],[988,2],[1175,1],[988,1],[784,3]],0.42,0.050,1.0,0.14,null,true); // 銀河の鐘メロディ
           sfxGrain(0.95,0.046,1000,3100,0.36,32);                   // 星屑
           sfxSub(82,27,0.70,0.110,0.78);                            // 宇宙の脈動
         }else if(kid==='void'){ // 深淵: 吸い込み→一瞬の無音→崩壊
@@ -2134,20 +2252,22 @@ function playSfx(name,opt){
           boom(0.62,0.235,150);                                     // 崩壊の圧
           bell(196,0.66,0.055,1.15);                                // 深淵の鐘
           bell(147,0.80,0.040,1.05);
+          melody([[440,1],[415,1],[349,1],[330,2],[262,3]],0.64,0.048,0.70,0.15,null,true); // 深淵に沈むメロディ
           sfxNoise(0.80,0.050,'lowpass',460,70,0.70);               // 闇のうなり
         }else if(kid==='divine'){ // 神罰（LEGEND）: 光の降臨→聖堂の鐘→聖歌隊→ハープ
           sfxNoise(0.70,0.048,'bandpass',640,2800);                 // 天から光が降りる
           sfxTone('sine',523,2093,0.65,0.034);                      // 光の上昇
           [262,330,392,523].forEach(fq=>pad(fq,0.05,0.026,1.65));   // 聖歌隊みたいな和音
           pad(131,0.05,0.030,1.65);                                 // オルガンの低音
-          sfxSub(196,42,0.75,0.150,0.16);                           // 神罰の圧
+          sfxSub(196,30,0.95,0.210,0.16);sfxRich(65,0.16,0.110,1.10); // 神罰の圧（地鳴り付き）
           sfxNoise(0.55,0.045,'bandpass',850,2600,0.14);
           bell(523,0.18,0.085,1.90);                                // 聖堂の大鐘
           bell(784,0.42,0.058,1.60);                                // 重なる鐘
           bell(1047,0.66,0.046,1.40);
           bell(1319,0.90,0.034,1.15);
           [523,587,659,784,880,1047,1175,1319,1568,2093]            // ハープのグリッサンド
-            .forEach((fq,i)=>sfxTone('sine',fq,fq,0.55,0.034,0.30+i*0.055));
+            .forEach((fq,i)=>sfxTone('sine',fq,fq,0.55,0.024,0.30+i*0.055));
+          melody([[523,1],[659,1],[784,1],[1047,2],[988,1],[880,1],[784,1],[659,1],[784,3]],0.34,0.052,0.95,0.14,null,true); // 聖なるメロディ
           [392,523,659,784].forEach(fq=>pad(fq,0.85,0.022,1.25));   // 締めの聖なる和音
           sfxGrain(1.10,0.030,1300,3000,0.20,26);                   // 光の粒
           bell(2093,1.18,0.038,1.10);                               // 最後のきらめき
@@ -2156,17 +2276,22 @@ function playSfx(name,opt){
       case 'fallout': // 落ちていく風＋遠い衝撃
         sfxNoise(0.42,0.040,'bandpass',1500,210);
         sfxSub(160,40,0.28,0.075,0.30);
-        sfxGrain(0.20,0.020,1200,420,0.05,9);break;
+        sfxGrain(0.20,0.020,1200,420,0.05,9);
+        sfxMelody([[784,1],[659,1],[523,1],[392,2]],0.02,0.045,0.40,0.11); // 落ちていくメロディ
+        sfxBell(262,0.50,0.034,0.8);break;
       case 'count': // カウントダウンの短い電子音（3・2・1）
         sfxTone('square',660,660,0.12,0.05);
-        sfxNoise(0.05,0.03,'highpass',1800,1200);break;
+        sfxNoise(0.05,0.03,'highpass',1800,1200);
+        sfxNote(990,0,0.030,0.16);sfxBell(1320,0.02,0.018,0.35);break;
       case 'go': // スタートの号砲っぽい破裂
         sfxDuck(0.16,0.030);
         sfxNoise(0.04,0.155,'highpass',1800,900,0.030);
         sfxNoise(0.18,0.120,'lowpass',3200,230,0.030);
         sfxSub(210,34,0.30,0.170,0.030);
         sfxNoise(0.26,0.040,'bandpass',700,2100,0.05);            // 駆け上がるざわめき
-        sfxGrain(0.24,0.034,800,2300,0.06,12);break;
+        sfxGrain(0.24,0.034,800,2300,0.06,12);
+        sfxMelody([[523,1],[659,1],[784,1],[1047,2]],0.03,0.060,0.40,0.06); // GOのファンファーレ
+        sfxChord([523,659,784],0.28,0.020,0.8);sfxBell(2093,0.30,0.034,0.8);break;
       case 'win': // 衝撃のアクセント＋ざわめきっぽいノイズの盛り上がり
         sfxDuck(0.14,0.035);
         sfxNoise(0.05,0.140,'highpass',1600,800,0.035);
@@ -2174,15 +2299,34 @@ function playSfx(name,opt){
         sfxSub(260,64,0.22,0.095,0.20);                           // 決めの二発目
         sfxSub(310,82,0.20,0.075,0.34);                           // 音程を上げて三発目
         sfxNoise(0.65,0.042,'bandpass',520,1750,0.06);
-        sfxGrain(0.55,0.032,700,2400,0.07,18);break;
+        sfxGrain(0.55,0.032,700,2400,0.07,18);
+        sfxMelody([[523,1],[659,1],[784,1],[1047,2],[784,1],[1047,1],[1319,2],[1568,3]],0.08,0.065,0.50,0.13); // 優勝メロディ
+        sfxChord([523,659,784,1047],0.95,0.024,1.2);sfxBell(2093,1.0,0.040,1.0);
+        sfxGrain(0.90,0.038,1200,3000,0.15,28);break;
       case 'lose': // 低い衝撃と減衰
         sfxSub(185,34,0.46,0.115);
         sfxNoise(0.42,0.050,'lowpass',1200,160);
-        sfxGrain(0.26,0.018,650,360,0.02,9);break;
+        sfxGrain(0.26,0.018,650,360,0.02,9);
+        sfxMelody([[392,1],[349,1],[330,1],[262,3]],0.05,0.050,0.46,0.16); // 敗北の短調メロディ
+        sfxChord([262,311,392],0.45,0.018,1.1);break;
       case 'ui': // 機械的なクリック
         sfxNoise(0.025,0.055,'highpass',2200,1500);
         sfxTone('sine',320,170,0.035,0.022);
-        sfxGrain(0.04,0.014,900,1600,0,3);break;
+        sfxGrain(0.04,0.014,900,1600,0,3);
+        sfxNote(880,0,0.028,0.14);sfxNote(1319,0.045,0.024,0.16);break;
+      case 'streak':{ // 連勝ジングル（連勝数が増えるほど高く派手に）
+        const st=clamp((opt&&opt.streak)||2,2,5),d0=(opt&&opt.delay)||0.38;
+        const base=[523,587,659,784,880][st-2]||784;
+        sfxMelody([[base,1],[base*1.25,1],[base*1.5,1],[base*2,2]],d0,0.058,0.42,0.075);
+        sfxChord([base,base*1.25,base*1.5],d0+0.24,0.020,0.9);
+        sfxBell(base*4,d0+0.26,0.032,0.8);
+        sfxSub(160,40,0.32,0.110,d0);sfxGrain(0.50,0.034,1200,3000,d0+0.05,20);break;}
+      case 'matchPoint':{ // MATCH POINTの緊張ジングル
+        const d0=(opt&&opt.delay)||0.38;
+        sfxSub(130,44,0.24,0.130,d0);sfxSub(130,44,0.24,0.110,d0+0.28); // 心臓の鼓動
+        sfxMelody([[523,1],[622,1],[784,1],[1047,2]],d0+0.05,0.055,0.42,0.11);
+        sfxChord([262,311,392,523],d0+0.30,0.020,1.0);
+        sfxBell(1568,d0+0.42,0.030,0.8);break;}
     }
   }catch(e){ /* 音の失敗でゲームを止めない */ }
 }
@@ -2392,10 +2536,12 @@ function bulletSpeedProgress(){
   if(mode==='practice')return {speed:BULLET_SPEED_START,completedRounds:0,
     roundBonus:0,timeBonus:0,ratio:0}; // 訓練場は一定速度で狙って練習できる
   const completedRounds=(p1?p1.score:0)+(p2?p2.score:0);
-  const roundBonus=completedRounds*BULLET_SPEED_PER_ROUND;
-  const timeBonus=clamp(Math.max(0,fightAge-1.2)*BULLET_SPEED_PER_SEC,
-    0,BULLET_SPEED_TIME_BONUS_MAX);
-  const speed=Math.min(BULLET_SPEED_MAX,BULLET_SPEED_START+roundBonus+timeBonus);
+  const streamLong=(mode==='spectate'&&typeof streamMode!=='undefined'&&streamMode);
+  // 配信用は弾速の上がりを緩くして、除け合いが長く続く（すぐ終わらせない）
+  const roundBonus=completedRounds*(streamLong?9:BULLET_SPEED_PER_ROUND);
+  const timeBonus=clamp(Math.max(0,fightAge-1.2)*(streamLong?5:BULLET_SPEED_PER_SEC),
+    0,streamLong?70:BULLET_SPEED_TIME_BONUS_MAX);
+  const speed=Math.min(streamLong?565:BULLET_SPEED_MAX,BULLET_SPEED_START+roundBonus+timeBonus);
   return {speed,completedRounds,roundBonus,timeBonus,
     ratio:clamp((speed-BULLET_SPEED_START)/(BULLET_SPEED_MAX-BULLET_SPEED_START),0,1)};
 }
@@ -2481,24 +2627,48 @@ function startMatch(){
   updateBgm();
 }
 let streamMode=false; // 配信用CPU同士の見せプレイ観戦
+let streamMatches=0,streamAutoT=0; // 配信用: 試合数と次試合までの待ち
+let streamGhosts=[],streamGhostT=0; // 配信用: 高速移動の残像（見た目だけ）
+// 配信用の拮抗調整: 点差が開くほど、勝っている側は狙い・攻めが鈍り、
+// 負けている側は狙い・回避・カウンターが冴える。点数が競り合う形にする。
+function streamBalance(f,foe){
+  const base=f.params||DEFAULT_GENOME;
+  if(!(mode==='spectate'&&streamMode))return base;
+  const diff=f.score-foe.score;
+  if(!diff)return base;
+  const s=clamp(diff,-3,3),p=Object.assign({},base);
+  p.aimError=clamp(p.aimError+s*0.040,0.055,0.36);
+  p.shootProb=clamp(p.shootProb-s*0.075,0.16,0.85);
+  p.punish=clamp((p.punish||0.5)-s*0.11,0.15,0.98);
+  p.lead=clamp((p.lead||0.4)-s*0.09,0.03,0.95);
+  p.evade=clamp((p.evade===undefined?0.9:p.evade)-s*0.035,0.55,1);
+  p.counterProb=clamp(p.counterProb-s*0.045,0.35,0.98);
+  p.aggression=clamp(p.aggression-s*0.07,0.25,0.98);
+  p.reaction=clamp(p.reaction+s*0.012,0.10,0.30);
+  return p;
+}
 function streamGenome(kind){
   // 配信用CPU: 勝ちにいくより派手に動く。ダッシュ・二段ジャンプ・壁蹴り・
   // タップストレイフ・カウンター狙いを多用し、撃ち合いも多めにして
   // 観客が楽しめるラリーを作る。狙いは少し甘くして即決着を減らす。
   const base=Object.assign({},champion.genome);
+  // 長引く拮抗戦: 両方とも除けまくり・カウンター多用・狙いは甘め・撃つ頻度は控えめ。
+  // 動き自体は高速で派手（ダッシュ・二段ジャンプ・タップストレイフ最大）。
   if(kind==='acrobat')return clampGenome(Object.assign(base,{
-    reaction:0.10,aimError:0.20,range:215,shootProb:0.64,jumpProb:0.85,dashProb:0.50,
-    counterProb:0.85,dropProb:0.70,lead:0.55,heightPref:0.55,aggression:0.92,
-    punish:0.80,tapStrafe:1,centerPref:0.60,bandSwitch:0.92,kite:0.25,
-    counterBait:0.75,evade:0.95,ceilingSense:0.92,ceilingPress:0.80,counterReserve:0.30}));
+    reaction:0.10,aimError:0.20,range:245,shootProb:0.36,jumpProb:0.85,dashProb:0.50,
+    counterProb:0.94,dropProb:0.70,lead:0.26,heightPref:0.55,aggression:0.80,
+    punish:0.48,tapStrafe:1,centerPref:0.60,bandSwitch:0.92,kite:0.42,
+    counterBait:0.90,evade:1,ceilingSense:0.96,ceilingPress:0.55,counterReserve:0.22}));
   return clampGenome(Object.assign(base,{
-    reaction:0.12,aimError:0.20,range:265,shootProb:0.60,jumpProb:0.85,dashProb:0.48,
-    counterProb:0.93,dropProb:0.65,lead:0.42,heightPref:0.28,aggression:0.78,
-    punish:0.68,tapStrafe:0.96,centerPref:0.78,bandSwitch:0.82,kite:0.55,
-    counterBait:0.96,evade:0.93,ceilingSense:0.92,ceilingPress:0.68,counterReserve:0.55}));
+    reaction:0.10,aimError:0.20,range:295,shootProb:0.33,jumpProb:0.85,dashProb:0.50,
+    counterProb:0.95,dropProb:0.65,lead:0.20,heightPref:0.28,aggression:0.66,
+    punish:0.40,tapStrafe:1,centerPref:0.78,bandSwitch:0.82,kite:0.62,
+    counterBait:0.98,evade:1,ceilingSense:0.96,ceilingPress:0.45,counterReserve:0.35}));
 }
-function startSpectate(stream){
+function startSpectate(stream,auto){
   streamMode=!!stream;
+  if(streamMode)streamMatches=auto?streamMatches+1:1;
+  streamAutoT=0;streamGhosts=[];
   applyMatchSkins(null,true);
   mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p2.isCPU=true;
@@ -2518,7 +2688,7 @@ function startSpectate(stream){
     p2.name='CPU-B';p2.params=Object.assign({},champion.genome);
   }
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
+  roundState='count';roundTimer=(streamMode&&auto)?1.6:2.4;countFull=true;lastCountNum=0;
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
   stopBtn.textContent='タイトルへ';
@@ -2668,7 +2838,7 @@ function stopToTitle(){
 // 勝敗が決まったら必ず中央に出し、それ以外の状態では隠す。
 let _endPanelShown=null;
 function syncEndPanel(){
-  const show=(roundState==='over'&&!!winner);
+  const show=(roundState==='over'&&!!winner&&!(mode==='spectate'&&streamMode)); // 配信用は自動で次試合へ
   if(show&&!_endPanelShown){
     const meWon=mode==='online'?(winner===(online.role==='host'?p1:p2)):(mode==='player'&&winner===p1);
     if(meWon)addCoins(50); // 試合勝利ボーナス
@@ -4245,9 +4415,18 @@ function dopaKill(scorer,victim,label){
   const matchPoint=scorer.score>=WIN_SCORE-1&&scorer.score<WIN_SCORE;
   const sub=dopa.streak>=2?(dopa.streak+'連勝！'):(matchPoint?'MATCH POINT':'');
   dopaBanner(label==='ワンパン！'?'ONE SHOT!':label,sub,scorer.color,vx,vy);
+  if(dopa.streak>=2)playSfx('streak',{streak:dopa.streak});
+  if(matchPoint)playSfx('matchPoint',{delay:dopa.streak>=2?0.85:0.38});
 }
 function dopaCounter(x,y){
   if(simMode)return;
+  if(mode==='spectate'&&streamMode){ // 気のぶつかり合いみたいな衝撃
+    dopaFlash('255,240,180',0.42);dopa.zoom=Math.max(dopa.zoom,0.85);
+    dopaRing(x,y,'#ffffff',240,0.6,10);dopaRing(x,y,'#ffe259',360,0.8,6);
+    dopaSparks(x,y,'#ffffff',30,760,Math.random()*6.28,6.28);
+    dopaSparks(x,y,'#54d8ff',20,620,Math.random()*6.28,6.28);
+    shake=Math.max(shake,14);
+  }
   dopaFlash('141,255,176',0.30);dopa.zoom=Math.max(dopa.zoom,0.65);
   dopaRing(x,y,'#8dffb0',170,0.5,8);
   dopaRing(x,y,'#ffe259',260,0.65,5);
@@ -4734,7 +4913,7 @@ function cpuInput(f,foe,dt){
   ai.counterReadyT=Math.max(0,(ai.counterReadyT||0)-dt);
   const inp={x:0,y:0,jump:false,dash:false,shoot:false,counter:false};
   if(!foe.alive)return inp;
-  const par=f.params||DEFAULT_GENOME;
+  const par=streamBalance(f,foe);
   const habit=(mode==='player'&&!foe.isCPU&&cpuDifficulty!=='normal')?habitProfile():null;
   const hs=habit?habit.strength*(cpuDifficulty==='strongest'?0.7:1):0;
   const dx=(foe.x+foe.w/2)-(f.x+f.w/2), dy=(foe.y+foe.h/2)-(f.y+f.h/2);
@@ -5001,10 +5180,10 @@ function cpuInput(f,foe,dt){
       const bSpeedRatio=clamp((Math.hypot(b.vx,b.vy)-BULLET_SPEED_START)/
         (BULLET_SPEED_MAX-BULLET_SPEED_START),0,1);
       const window=0.30+evadeSkill*0.10-par.reaction*0.45+((par.counterProb||0.55)*0.04)
-        +0.06*bSpeedRatio;
+        +0.06*bSpeedRatio+((mode==='spectate'&&streamMode)?0.06:0); // 配信用は除けまくる
       if(tti<0.02||tti>window)continue;
       const miss=Math.hypot(rx-rvx*tti,ry-rvy*tti);
-      if(miss>58+6*bSpeedRatio)continue; // かすりそうな弾にも反応する
+      if(miss>((mode==='spectate'&&streamMode)?72:58)+6*bSpeedRatio)continue; // かすりそうな弾にも反応する
       // 弾が自分に届く前に足場へ当たるなら脅威ではない
       const hx=b.x+b.vx*tti,hy=b.y+b.vy*tti;
       let blocked=false;
@@ -5021,7 +5200,7 @@ function cpuInput(f,foe,dt){
       if(ai.counterBulletId!==b.id){ ai.counterBulletId=b.id;
         // ばらつきは反応の速さで決まる。最強CPU（反応が速い）は小さく、
         // 通常CPUは大きめで、ジャストを外して空振りすることもある。
-        const jitterAmp=clamp((par.reaction-0.07)*1.0,0.02,0.16);
+        const jitterAmp=clamp((par.reaction-0.07)*1.0,0.02,0.16)*((mode==='spectate'&&streamMode)?0.45:1); // 配信用はカウンターが冴える
         ai.counterJitter=(rand()-0.5)*2*jitterAmp; }
       // 弾が半径56pxへ入るまでの時間＋少しの余白で押す（弾速から逆算）。
       // 余白は反応が遅い個体ほど長く取るが、窓0.25秒を超えると早押しで
@@ -5502,7 +5681,7 @@ function updateFighter(f,foe,inp,dt){
     const bulletSpeed=currentBulletSpeed(); // 撃った瞬間の進行度で決まる（飛行中は一定）
     let ang;
     if(f.isCPU){
-      const par=f.params||DEFAULT_GENOME;
+      const par=streamBalance(f,foe);
       const habit=(mode==='player'&&!foe.isCPU&&cpuDifficulty!=='normal')?habitProfile():null;
       const hs=habit?habit.strength*(cpuDifficulty==='strongest'?0.7:1):0;
       const fx=foe.x+foe.w/2,fy=foe.y+foe.h/2;
@@ -6776,6 +6955,60 @@ function drawAnimeCharacter(c,skin,anim,legSwing){
 function drawWeaponShape(c,skin,gripColor){
   const w=skin||WEAPON_SKINS[0];
   c.save();
+  if(w.shape==='trophy'){
+    // トロフィーキャノン（LEGEND・作り直し）: 優勝カップそのものが大砲。
+    // 金のカップ＋両側の取っ手＋台座グリップ＋星の紋章＋宝石＋きらめき。
+    c.shadowColor='#ffd23d';c.shadowBlur=12+Math.sin(timeMs/180)*4;
+    const gold=c.createLinearGradient(0,-16,0,16);
+    gold.addColorStop(0,'#fff6c8');gold.addColorStop(0.35,'#ffd23d');
+    gold.addColorStop(0.75,'#e8a812');gold.addColorStop(1,'#9a6508');
+    // 砲身（カップの口から伸びる）
+    c.fillStyle=gold;roundRectOn(c,13,-3.6,25,7.2,3);c.fill();
+    c.strokeStyle='rgba(90,55,0,.65)';c.lineWidth=1.4;roundRectOn(c,13,-3.6,25,7.2,3);c.stroke();
+    c.fillStyle='rgba(255,255,255,.75)';roundRectOn(c,15,-2.8,20,1.8,0.9);c.fill();
+    // 砲口リング＋光る芯
+    c.fillStyle='#b97e0a';roundRectOn(c,34,-5,6,10,2);c.fill();
+    c.fillStyle='#fff3b0';c.beginPath();c.arc(40.5,0,3.2+Math.sin(timeMs/140)*0.5,0,7);c.fill();
+    c.fillStyle='#ffffff';c.beginPath();c.arc(40.5,0,1.6,0,7);c.fill();
+    // 取っ手（カップの両側）
+    c.strokeStyle='#e8a812';c.lineWidth=3.4;c.lineCap='round';
+    c.beginPath();c.arc(1,-8,7,Math.PI*0.95,Math.PI*1.95);c.stroke();
+    c.beginPath();c.arc(1,8,7,Math.PI*0.05,Math.PI*1.05);c.stroke();
+    c.strokeStyle='rgba(255,246,200,.8)';c.lineWidth=1.2;
+    c.beginPath();c.arc(1,-8,7,Math.PI*1.1,Math.PI*1.7);c.stroke();
+    c.beginPath();c.arc(1,8,7,Math.PI*0.3,Math.PI*0.9);c.stroke();
+    // カップ本体
+    c.fillStyle=gold;c.beginPath();
+    c.moveTo(-6,-13);c.lineTo(16,-13);
+    c.bezierCurveTo(16,-4,12,3,7,6);c.lineTo(3,6);
+    c.bezierCurveTo(-2,3,-6,-4,-6,-13);c.closePath();c.fill();
+    c.strokeStyle='rgba(90,55,0,.6)';c.lineWidth=1.5;c.stroke();
+    // カップの縁
+    c.fillStyle='#fff0a8';c.beginPath();c.ellipse(5,-13,11.5,3.2,0,0,7);c.fill();
+    c.strokeStyle='rgba(90,55,0,.5)';c.lineWidth=1.2;c.stroke();
+    c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.ellipse(1,-6,3.2,6.5,-0.25,0,7);c.fill();
+    // 星の紋章＋宝石
+    c.fillStyle='#ff4f6d';drawStarOn(c,5,-5,5.6);
+    c.fillStyle='#ffffff';drawStarOn(c,5,-5,2.6);
+    c.fillStyle='#54d8ff';c.beginPath();c.arc(5,2.5,2.4,0,7);c.fill();
+    c.fillStyle='#ffffff';c.beginPath();c.arc(4.2,1.7,0.9,0,7);c.fill();
+    // 脚＋台座（グリップ）
+    c.fillStyle=gold;c.beginPath();
+    c.moveTo(2,6);c.lineTo(8,6);c.lineTo(9.5,11);c.lineTo(0.5,11);c.closePath();c.fill();
+    c.strokeStyle='rgba(90,55,0,.6)';c.lineWidth=1.2;c.stroke();
+    c.fillStyle='#5e3a10';roundRectOn(c,-2,11,14,5.5,1.8);c.fill();
+    c.fillStyle='#ffd23d';roundRectOn(c,-2,11,14,2,1);c.fill();
+    c.fillStyle='#ffe9a8';c.font='bold 4.6px sans-serif';c.textAlign='center';
+    c.fillText('★ CHAMPION ★',5,15.6);
+    // きらめき
+    c.shadowBlur=0;
+    for(let i=0;i<4;i++){
+      const tw=0.5+0.5*Math.sin(timeMs/220+i*1.7);
+      c.globalAlpha=0.35+0.65*tw;c.fillStyle='#fff6c8';
+      drawStarOn(c,-4+i*13,-17+((i*7)%5),2.6+tw*2.2);
+    }
+    c.globalAlpha=1;c.restore();return;
+  }
   const len=w.shape==='katana'||w.shape==='beam'?34:(w.shape==='long'||w.shape==='trophy'?31:(w.shape==='void'||w.shape==='dragon'||w.shape==='wand'?28:24));
   if(w.shape==='neon'){c.shadowColor='#8df5ff';c.shadowBlur=10;}
   if(w.shape==='void'){c.shadowColor='#c77dff';c.shadowBlur=10;}
@@ -7381,7 +7614,7 @@ function drawHUD(){
     ctx.fillText('オンライン対戦　'+(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）')+'　'+via+
       (stale?'　相手の通信待ち…':'　ping '+Math.round(online.rtt)+'ms ±'+Math.round(online.jitter||0)),W/2,66);
   }else if(mode==='spectate'){
-    ctx.fillText(streamMode?('配信用CPU同士を見せプレイ中　アクロバット vs トリックスター　'+BUILD_VERSION):('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION),W/2,66);
+    ctx.fillText(streamMode?('配信用CPU同士　第'+Math.max(1,streamMatches)+'試合　アクロバット vs トリックスター'+(roundState==='over'?'　次の試合へ…':'')+'　'+BUILD_VERSION):('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION),W/2,66);
   }else if(cpuDifficulty==='strongest'){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
   }else if(cpuDifficulty==='learn'){
@@ -7465,6 +7698,35 @@ function draw(){
   for(const p of platforms)drawPlatform(p);
   for(const s of solids)drawSolid(s);
   drawPracticeTurret();
+  if(mode==='spectate'&&streamMode){
+    // 残像（高速移動の軌跡）
+    for(const g of streamGhosts){
+      const a=0.34*(1-g.t/g.life);
+      ctx.save();ctx.globalAlpha=a;ctx.fillStyle=g.color;
+      ctx.beginPath();ctx.ellipse(g.x+g.w/2,g.y+16,17,17,0,0,7);ctx.fill();
+      ctx.beginPath();ctx.ellipse(g.x+g.w/2,g.y+34,15,13,0,0,7);ctx.fill();
+      ctx.restore();
+    }
+    // 気のオーラ＋スピードライン（速いほど大きく・長く）
+    for(const f of [p1,p2])if(f.alive){
+      const spd=Math.hypot(f.vx,f.vy),cx=f.x+f.w/2,cy=f.y+f.h/2;
+      if(spd>260){
+        const r=34+Math.min(46,spd*0.055),pulse=1+0.10*Math.sin(performance.now()*0.03+cx);
+        ctx.save();ctx.globalAlpha=0.20+Math.min(0.22,spd*0.00028);
+        const gr=ctx.createRadialGradient(cx,cy,4,cx,cy,r*pulse);
+        gr.addColorStop(0,'#ffffff');gr.addColorStop(0.45,f.color);gr.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=gr;ctx.beginPath();ctx.arc(cx,cy,r*pulse,0,7);ctx.fill();ctx.restore();
+        ctx.save();ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2.4;ctx.lineCap='round';
+        const ux=f.vx/(spd||1),uy=f.vy/(spd||1),px=-uy,py=ux;
+        for(let i=-2;i<=2;i++){
+          const ox=px*i*13,oy=py*i*13,len=34+spd*0.10-Math.abs(i)*16;
+          ctx.beginPath();ctx.moveTo(cx+ox-ux*18,cy+oy-uy*18);
+          ctx.lineTo(cx+ox-ux*(18+len),cy+oy-uy*(18+len));ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
   drawFighter(p1);
   if(mode==='online'&&online.role==='host'&&p2.alive&&(roundState==='fight'||roundState==='count')){
     // ホスト画面の相手は入力が片道遅れて届くぶん過去の姿。速度で現在へ
@@ -8369,7 +8631,7 @@ window.OneHitArena={
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
   startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,
   startStreamSpectate:()=>startSpectate(true),
-  streamState:()=>({streamMode,mode,p1:{name:p1.name,showy:!!p1.showy,tricks:p1.ai.trickCount||0,score:p1.score},
+  streamState:()=>({streamMode,streamMatches,streamAutoT:+streamAutoT.toFixed(2),ghosts:streamGhosts.length,mode,p1:{name:p1.name,showy:!!p1.showy,tricks:p1.ai.trickCount||0,score:p1.score},
     p2:{name:p2.name,showy:!!p2.showy,tricks:p2.ai.trickCount||0,score:p2.score},roundState}),
   onlineState:()=>({mode,role:online.role,transport:online.transport,connectMs:online.connectMs||0,connected:online.connected,
     connecting:online.connecting,code:online.code,rtt:Math.round(online.rtt),jitter:Math.round(online.jitter||0),
@@ -8578,6 +8840,7 @@ function simStep(rawDt,now){
     if(roundTimer<=0){
       if(p1.score>=WIN_SCORE||p2.score>=WIN_SCORE){
         winner=p1.score>=WIN_SCORE?p1:p2; roundState='over';
+        if(mode==='spectate'&&streamMode)streamAutoT=2.4; // 優勝演出を見せてから次試合へ
         playSfx(mode==='spectate'||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
       }else{
         resetPositions();
@@ -8588,6 +8851,21 @@ function simStep(rawDt,now){
   }else if(!(mode==='online'&&online.role==='guest')){
     updateBullets(dt); // title / over でも残った弾を止めない
   }
+  if(roundState==='over'&&mode==='spectate'&&streamMode){
+    streamAutoT-=rawDt;
+    if(streamAutoT<=0)startSpectate(true,true); // 配信用は試合が終わったら自動で次の試合
+  }
+  // 配信用: 高速移動の残像を残す（見た目だけ。判定・物理は不変）
+  if(mode==='spectate'&&streamMode&&roundState==='fight'){
+    streamGhostT-=rawDt;
+    if(streamGhostT<=0){ streamGhostT=0.028;
+      for(const f of [p1,p2])if(f.alive&&Math.hypot(f.vx,f.vy)>330)
+        streamGhosts.push({x:f.x,y:f.y,w:f.w,h:f.h,color:f.color,t:0,life:0.30});
+      if(streamGhosts.length>42)streamGhosts.splice(0,streamGhosts.length-42);
+    }
+  }
+  for(let i=streamGhosts.length-1;i>=0;i--){ streamGhosts[i].t+=rawDt;
+    if(streamGhosts[i].t>=streamGhosts[i].life)streamGhosts.splice(i,1); }
   for(let i=particles.length-1;i>=0;i--){
     const pt=particles[i]; pt.t+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=900*dt; pt.rot+=pt.vr*dt;
     if(pt.t>=pt.life)particles.splice(i,1);
