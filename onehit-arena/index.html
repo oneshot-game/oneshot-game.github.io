@@ -242,10 +242,10 @@
   #lobbyCenter { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; }
   #lobbyPreview { width:min(100%,300px); height:auto; aspect-ratio:500/340; background:linear-gradient(180deg,#16265e,#0b1026); border:2px solid rgba(141,245,255,.5); border-radius:16px; }
   #lobbyCharName { font-size:clamp(13px,2cqw,18px); font-weight:bold; color:#ffe9a8; text-align:center; }
-  #lobbyModes { display:grid; grid-template-columns:1fr 1fr; gap:5px; align-content:start; } #lobbyModes h3,#lobbyCpuBtn,#lobbyDiffRow { grid-column:1/-1; }
+  #lobbyModes { display:grid; grid-template-columns:1fr 1fr; gap:5px; align-content:start; grid-auto-rows:max-content; } #lobbyModes h3,#lobbyCpuBtn,#lobbyDiffRow { grid-column:1/-1; }
   #lobbyModes h3 { font-size:clamp(13px,1.9cqw,17px); color:#cfdcff; }
-  .lobbyModeBtn { min-height:40px; padding:5px 9px; font-size:clamp(13px,1.9cqw,17px); font-weight:bold; color:#fff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.4); border-radius:14px; cursor:pointer; text-align:left; }
-  .lobbyModeBtn small { display:block; font-size:clamp(10px,1.35cqw,12px); font-weight:bold; color:#cfdcff; margin-top:1px; }
+  .lobbyModeBtn { min-height:40px; padding:5px 9px; overflow:hidden; line-height:1.15; font-size:clamp(13px,1.9cqw,17px); font-weight:bold; color:#fff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.4); border-radius:14px; cursor:pointer; text-align:left; }
+  .lobbyModeBtn small { display:block; font-size:clamp(10px,1.35cqw,12px); font-weight:bold; color:#cfdcff; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .lobbyModeBtn:active { background:rgba(255,255,255,.32); }
   #lobbyCpuBtn { color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; }
   #lobbyCpuBtn small { color:#5a3a10; }
@@ -382,9 +382,9 @@
             <button class="smallBtn diffBtn" data-diff="learn">癖を学ぶCPU</button>
             <button class="smallBtn diffBtn" data-diff="strongest">最強CPU</button>
           </div>
-          <button class="lobbyModeBtn" id="lobbyQuickBtn">クイックマッチ<small>押すとすぐ相手を探す・サーバー判定</small></button>
-          <button class="lobbyModeBtn" id="lobbyRankedBtn">ランクマッチ<small>押すとすぐ相手を探す・レート戦・サーバー判定</small></button>
-          <button class="lobbyModeBtn" id="lobbyRoomBtn">プライベート<small>押すとすぐ部屋作成／コード参加</small></button>
+          <button class="lobbyModeBtn" id="lobbyQuickBtn">クイックマッチ<small>すぐ相手を探す</small></button>
+          <button class="lobbyModeBtn" id="lobbyRankedBtn">ランクマッチ<small>すぐ相手を探す・レート戦</small></button>
+          <button class="lobbyModeBtn" id="lobbyRoomBtn">プライベート<small>すぐ部屋作成／コード参加</small></button>
           <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
           <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
           <button class="lobbyModeBtn" id="lobbyBattlePassBtn">バトルパス<small id="lobbyBpSub">試合で経験値を貯めよう</small></button>
@@ -625,7 +625,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-bp-set-notforsale';
+const BUILD_VERSION='v2026.12.26-overlap-fix';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
