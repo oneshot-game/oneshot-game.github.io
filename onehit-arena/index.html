@@ -411,7 +411,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-ssr-weapon-quieter';
+const BUILD_VERSION='v2026.12.26-trail-silent';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -7231,7 +7231,7 @@ function updateBullets(dt){
               slowmo=Math.max(slowmo,dashing?0.5:0.32);
               if(!simMode){
                 floaters.push({x:target.x+target.w/2,y:target.y-26,text:'ギリギリ回避！',t:0,color:'#8df5ff',size:34});
-                playSfx('graze');
+                // 弾道は音なし（2026-12-26 本人指示）。かすめ音は鳴らさない
                 dopaGraze(target.x+target.w/2,target.y+target.h/2);
                 burst(target.x+target.w/2,target.y+target.h/2,'#8df5ff',16,230);
               }
@@ -10083,6 +10083,7 @@ function renderLocker(){
       renderLocker();
       if(lockerTab==='weapon'&&weaponSoundId(item.id))playSfx('shoot',{weapon:item.id}); // 専用銃声の試聴
       else if(lockerTab==='kill'&&item.id!=='none')playSfx('killMotion',{kill:item.id}); // キル音の試聴
+      else if(lockerTab==='trail'){} // 弾道は音なし（2026-12-26 本人指示）
       else playSfx('ui');
     });
     grid.appendChild(btn);
