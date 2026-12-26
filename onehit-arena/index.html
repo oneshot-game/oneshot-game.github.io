@@ -802,7 +802,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-left-equipped';
+const BUILD_VERSION='v2026.12.26-stream-center';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4719,13 +4719,11 @@ function bulletSpeedProgress(){
   if(mode==='practice')return {speed:BULLET_SPEED_START,completedRounds:0,
     roundBonus:0,timeBonus:0,ratio:0}; // 訓練場は一定速度で狙って練習できる
   const completedRounds=(p1?p1.score:0)+(p2?p2.score:0);
-  const streamLong=(mode==='spectate'&&typeof streamMode!=='undefined'&&streamMode);
-  // 配信用は弾速の上がりを緩くして、除け合いが長く続く（すぐ終わらせない）
-  const roundBonus=completedRounds*(streamLong?5:BULLET_SPEED_PER_ROUND);
-  const timeBonus=clamp(Math.max(0,fightAge-1.2)*(streamLong?3:BULLET_SPEED_PER_SEC),
-    0,streamLong?42:BULLET_SPEED_TIME_BONUS_MAX);
-  const lateBonus=streamLong?clamp(Math.max(0,fightAge-20)*7,0,85):0; // 長引いたら最後は決まるよう加速
-  const speed=Math.min(streamLong?560:BULLET_SPEED_MAX,(streamLong?BULLET_SPEED_START-25:BULLET_SPEED_START)+roundBonus+timeBonus+lateBonus);
+  // 配信用も普通のモードと同じ弾速（2026-12-26 本人指示「同じくして」）
+  const roundBonus=completedRounds*BULLET_SPEED_PER_ROUND;
+  const timeBonus=clamp(Math.max(0,fightAge-1.2)*BULLET_SPEED_PER_SEC,
+    0,BULLET_SPEED_TIME_BONUS_MAX);
+  const speed=Math.min(BULLET_SPEED_MAX,BULLET_SPEED_START+roundBonus+timeBonus);
   return {speed,completedRounds,roundBonus,timeBonus,
     ratio:clamp((speed-BULLET_SPEED_START)/(BULLET_SPEED_MAX-BULLET_SPEED_START),0,1)};
 }
@@ -4822,8 +4820,8 @@ function streamBalance(f,foe){
   const diff=f.score-foe.score;
   const s=clamp(diff,-3,3),p=Object.assign({},base);
   // すぐ決まらない形: 狙いは甘め・撃つ頻度は控えめ・回避とカウンターは冴える
-  p.aimError=clamp(p.aimError+0.14+s*0.040,0.10,0.42);
-  p.shootProb=clamp(p.shootProb*0.48-s*0.050,0.08,0.85);
+  p.aimError=clamp(p.aimError+0.20+s*0.040,0.10,0.48); // 速さは普通と同じで、狙いの甘さで長引かせる
+  p.shootProb=clamp(p.shootProb*0.90-s*0.050,0.08,0.85); // 撃つ頻度も普通に近く（遅く見せない）
   p.evade=1;p.counterProb=clamp(0.62-s*0.03,0.35,0.80);p.counterReserve=0.9;p.counterBait=0.15; // 返して決めるより避けて長引かせる
   p.lead=clamp((p.lead||0.4)*0.5-s*0.09,0.03,0.95);
   if(!diff)return p;
@@ -4839,16 +4837,16 @@ function streamGenome(kind){
   const base=Object.assign({},champion.genome);
   // 長引く拮抗戦: 両方とも除けまくり・カウンター多用・狙いは甘め・撃つ頻度は控えめ。
   // 動き自体は高速で派手（ダッシュ・二段ジャンプ・タップストレイフ最大）。
-  if(kind==='acrobat')return clampGenome(Object.assign(base,{
-    reaction:0.10,aimError:0.20,range:390,shootProb:0.36,jumpProb:0.85,dashProb:0.50,
+  if(kind==='left')return clampGenome(Object.assign(base,{
+    reaction:0.10,aimError:0.20,range:390,shootProb:0.36,jumpProb:0.65,dashProb:0.38,
     counterProb:0.94,dropProb:0.70,lead:0.26,heightPref:0.55,aggression:0.32,
-    punish:0.22,tapStrafe:1,centerPref:0.38,bandSwitch:0.92,kite:1,
-    counterBait:0.40,evade:1,ceilingSense:0.96,ceilingPress:0.55,counterReserve:0.22}));
+    punish:0.22,tapStrafe:0.65,centerPref:0.92,bandSwitch:0.92,kite:1,
+    counterBait:0.40,evade:1,speedMul:1,ceilingSense:0.96,ceilingPress:0.55,counterReserve:0.22}));
   return clampGenome(Object.assign(base,{
-    reaction:0.10,aimError:0.20,range:400,shootProb:0.33,jumpProb:0.85,dashProb:0.50,
+    reaction:0.10,aimError:0.20,range:400,shootProb:0.33,jumpProb:0.65,dashProb:0.38,
     counterProb:0.95,dropProb:0.65,lead:0.20,heightPref:0.28,aggression:0.28,
-    punish:0.18,tapStrafe:1,centerPref:0.45,bandSwitch:0.82,kite:1,
-    counterBait:0.45,evade:1,ceilingSense:0.96,ceilingPress:0.45,counterReserve:0.35}));
+    punish:0.18,tapStrafe:0.65,centerPref:0.92,bandSwitch:0.82,kite:1,
+    counterBait:0.45,evade:1,speedMul:1,ceilingSense:0.96,ceilingPress:0.45,counterReserve:0.35}));
 }
 function startSpectate(stream,auto){
   streamMode=!!stream;
@@ -4860,10 +4858,10 @@ function startSpectate(stream,auto){
   if(streamMode)applySkinsToFighter(p1,localSkinPayload());
   mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p2.isCPU=true;
-  p1.showy=streamMode;p2.showy=streamMode;
+  p1.showy=false;p2.showy=false; // 配信用も普通の達人らしい戦い（見せプレイの技コンボはしない）
   if(streamMode){
-    p1.name='アクロバット';p1.params=streamGenome('acrobat');
-    p2.name='トリックスター';p2.params=streamGenome('trickster');
+    p1.name='player';p1.params=streamGenome('left');
+    p2.name='達人CPU';p2.params=streamGenome('right');
     // 見た目も派手に: キルは「なし」以外からランダム（オーラ・足元は削除済み）。
     // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
     for(const f of [p2]){ // 左側は固定なのでキルモーションも変えない
@@ -7451,7 +7449,7 @@ function cpuInput(f,foe,dt){
     const streamAttack=streamDist&&fightAge>4.2&&
       (((fightAge-4.2+(f===firstAttacker?0:4.5))%9)<2.4);
     ai.streamAttack=streamAttack;
-    if(streamDist)want=Math.max(want,560+55*speedRatio); // 配信用: 距離を取って撃ち合う（詰め込まない）
+    if(streamDist)want=Math.max(want,550+50*speedRatio); // 配信用: 距離は取るが、両端に張り付かない間合いに収める
     if(streamAttack)want=330+40*speedRatio; // 攻めの間だけ間合いを詰める
     want=clamp(want,130,(streamDist?640:400)+45*speedRatio)+(rand()-0.5)*(streamDist?40:70);
     if(streamDist){
@@ -7461,10 +7459,18 @@ function cpuInput(f,foe,dt){
         else if(Math.abs(dx)<190)ai.act.move=-Math.sign(dx)||(f.x<WORLD_CX?-1:1);
         else ai.act.move=rand()<0.55?Math.sign(dx):0;
       }
-      // 配信用は近づかない: 430未満は必ず離れ、間合い内ではその場で避け合う
-      else if(Math.abs(dx)<430)ai.act.move=-Math.sign(dx)||(f.x<WORLD_CX?-1:1);
+      // 配信用は近づきすぎない: 420未満は離れ、間合い内ではその場で避け合う
+      else if(Math.abs(dx)<420)ai.act.move=-Math.sign(dx)||(f.x<WORLD_CX?-1:1);
       else if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
-      else ai.act.move=rand()<0.30?(rand()<0.65?-Math.sign(dx):Math.sign(dx)):0; // 牽制: 小刻みに間合いを揺らす
+      else ai.act.move=rand()<0.30?(rand()<0.55?-Math.sign(dx):Math.sign(dx)):0; // 牽制: 小刻みに間合いを揺らす
+      // 端寄り防止（2026-12-26 本人指示）: 2人の真ん中を中央へ寄せ、
+      // 端（左300未満／右940超）にいる側は必ず中央へ戻る。
+      // 両方が同じ向きへ動けば間合いは保てるので、牽制・長引く形は崩れない。
+      const cxMe=f.x+f.w/2,midX=(cxMe+(foe.x+foe.w/2))/2;
+      if(cxMe<300)ai.act.move=1;
+      else if(cxMe>940)ai.act.move=-1;
+      else if(!streamAttack&&midX<500&&ai.act.move<0&&rand()<0.80)ai.act.move=1;
+      else if(!streamAttack&&midX>740&&ai.act.move>0&&rand()<0.80)ai.act.move=-1;
     }
     else if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
     else if(Math.abs(dx)<150+(par.kite||0)*85)ai.act.move=-Math.sign(dx); // 近すぎたら離れる（至近即当て防止＋カイト）
@@ -7472,8 +7478,8 @@ function cpuInput(f,foe,dt){
     // 中央支配: 端に寄ったら中央へ戻る（場外・壁際の不利を避ける）
     // 配信用は相手に近づく方向の中央戻りはしない（距離優先）
     const cx=f.x+f.w/2;
-    if((cx<300||cx>940)&&rand()<(par.centerPref||0)*0.6
-      &&!(streamDist&&!streamAttack&&Math.abs(dx)<380&&Math.sign(dx)===(cx<WORLD_CX?1:-1)))
+    if(streamDist&&(cx<340||cx>900))ai.act.move=cx<WORLD_CX?1:-1; // 配信用は端から必ず中央へ
+    else if((cx<300||cx>940)&&rand()<(par.centerPref||0)*0.6)
       ai.act.move=cx<WORLD_CX?1:-1;
     // 高さ: 相手の高さ／よくいる段へ寄せる。加えて数秒ごとに目標の段を変えて
     // 足場を移り、地上に張り付かないようにする。
@@ -7639,7 +7645,7 @@ function cpuInput(f,foe,dt){
         ai.act.move=ws;ai.act.jump=true; // 壁へ寄って壁蹴り
       }
     }
-    if(fightAge<((mode==='spectate'&&streamMode)?2.6:1.2)){ ai.act.shoot=false;ai.act.counter=false; } // 配信用は開幕牽制してから撃ち合う // 開幕は撃てない・無敵なので位置取りだけ（カウンターも無駄打ちしない）
+    if(fightAge<1.2){ ai.act.shoot=false;ai.act.counter=false; } // 配信用は開幕牽制してから撃ち合う // 開幕は撃てない・無敵なので位置取りだけ（カウンターも無駄打ちしない）
     if(f.y>430&&rand()<0.9)ai.act.jump=true; // recover
     // タップストレイフ: 空中の勢い（ダッシュ／ジャンプ直後）を保って鋭く曲がる。
     // 相手と逆へ飛んでいる・壁へ突っ込んでいる・フェイントの切り返しで使う。
@@ -7857,8 +7863,8 @@ function cpuInput(f,foe,dt){
         [[0,'dash',dir,0],[0.30,'hold',away,0,0.28],[0.62,'dash',away,0]],
         // 高く跳んで二段ジャンプ＋タップストレイフ
         [[0,'jump'],[0.30,'jump'],[0.44,'strafe',dir]],
-        // 壁へ走って壁蹴り
-        [[0,'hold',wallDir,0,0.55],[0.30,'jump'],[0.62,'dashDiag',-wallDir,-1]],
+        // 中央へ走って切り返し（端へ寄らない見せプレイ）
+        [[0,'hold',-wallDir,0,0.55],[0.30,'jump'],[0.62,'dashDiag',wallDir,-1]],
         // しゃがみフェイント→スライディング→射撃
         [[0,'hold',0,1,0.34],[0.38,'slide',dir],[0.78,'shoot']],
         // 後ろダッシュ→前ダッシュで間合いを揺らす
@@ -7900,6 +7906,14 @@ function cpuInput(f,foe,dt){
         }
       }
     }
+  }
+  // 配信用の最終ガード: 端にいる時は外向き入力を中央向きへ変える
+  // （回避・見せプレイで端へ押し出され続けないようにする。弾回避の
+  // ジャンプ／ダッシュ自体は止めない）
+  if(mode==='spectate'&&streamMode&&f.alive){
+    const cxE=f.x+f.w/2;
+    if(cxE<270&&inp.x<0)inp.x=1;
+    else if(cxE>970&&inp.x>0)inp.x=-1;
   }
   return inp;
 }
