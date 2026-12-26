@@ -55,6 +55,8 @@
   /* 配信用の宣伝バナー: 画面下に小さく出す（操作は邪魔しない） */
   #streamPromo { display:none; position:absolute; z-index:20; left:50%; bottom:8px; transform:translateX(-50%); max-width:92%; padding:7px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.82); border:2px solid rgba(255,226,89,.75); border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden; }
   body.streamPreset #streamPromo:not(.hidden) { display:block; }
+  #streamCredit { display:none; position:absolute; z-index:20; left:8px; bottom:8px; max-width:31%; padding:4px 8px; color:rgba(255,255,255,.92); background:rgba(10,16,44,.68); border:1px solid rgba(255,255,255,.35); border-radius:8px; font-size:clamp(9px,1.15cqw,12px); line-height:1.35; pointer-events:none; }
+  body.streamPreset #streamCredit { display:block; }
   #streamPromo b { color:#ffe259; letter-spacing:.08em; }
   #streamPromo .promoMsg { font-weight:bold; font-size:clamp(11px,1.6cqw,16px); }
   #streamPromo .promoUrl { color:#8df5ff; font-size:clamp(9px,1.25cqw,13px); margin-left:10px; }
@@ -605,6 +607,7 @@
         <button id="streamVolCloseBtn">閉じる</button>
       </div>
     </div>
+    <div id="streamCredit">キーボード音：OtoLogic「PC-Keyboard06」（CC BY 4.0）</div>
     <div id="streamPromo" aria-hidden="true"><span class="promoMsg"><b>ONE SHOT</b>　<span id="streamPromoMsg">弾1発即死の1v1シューティング</span></span><span class="promoUrl">oneshot-game.github.io/onehit-arena</span></div>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <div id="battlePassPanel" class="hidden">
@@ -799,7 +802,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-keyboard-samples';
+const BUILD_VERSION='v2026.12.26-otologic-credit';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
