@@ -412,7 +412,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-held-bullet-fixedpitch';
+const BUILD_VERSION='v2026.12.26-tap-aim';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -721,6 +721,40 @@ addEventListener('pointerup',e=>{
   if(e.pointerType==='mouse')releaseCode('Mouse'+e.button);
 },true);
 const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,counterQueued:false,aimX:0,aimY:0,aimActive:false};
+// スマホのタップエイム（2026-12-26 本人指示「スマホ版たっぷで銃の向きかえれるようにして」
+// 「they are comingみたいなかんじ」）。They Are Coming式に、ボタン以外の画面を
+// タップした方向へ銃を向けて撃つ。左スティック移動・右ボタンはそのまま。
+// 狙いスティックを倒している間はそちら優先。タップ方向は次に変えるまで保持。
+const tapAim={active:false,x:1,y:0,wx:0,wy:0,at:0,pointerId:null,held:false};
+function updateTapAim(e){
+  if(!mouseRect)mouseRect=cv.getBoundingClientRect();
+  const r=mouseRect;if(!r.width||!r.height)return false;
+  const u=(e.clientX-r.left)/r.width, v=(e.clientY-r.top)/r.height;
+  const gx=(rotated?v:u)*W, gy=(rotated?(1-u):v)*H;
+  const wx=camCX+(gx-W/2)/camScale, wy=camTop+gy/camScale;
+  const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
+  if(!self)return false;
+  const dx=wx-(self.x+self.w/2), dy=wy-(self.y+20), m=Math.hypot(dx,dy);
+  if(m<6)return false;
+  tapAim.active=true;tapAim.x=dx/m;tapAim.y=dy/m;tapAim.wx=wx;tapAim.wy=wy;tapAim.at=performance.now();
+  return true;
+}
+addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return;
+  if(typeof mode==='undefined'||mode==='spectate')return;
+  if(typeof overlayEl!=='undefined'&&overlayEl&&!overlayEl.classList.contains('hidden'))return;
+  if(e.target&&e.target.closest&&
+     e.target.closest('button,select,input,textarea,#overlay,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,.touch'))return;
+  if(updateTapAim(e)){ tapAim.pointerId=e.pointerId;tapAim.held=true;touch.shootQueued=true; }
+},true);
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch'&&tapAim.held&&e.pointerId===tapAim.pointerId)updateTapAim(e);
+},true);
+const endTapAim=e=>{
+  if(e.pointerId===tapAim.pointerId){tapAim.pointerId=null;tapAim.held=false;}
+};
+addEventListener('pointerup',endTapAim,true);
+addEventListener('pointercancel',endTapAim,true);
 // スティック感度: 既定130%（従来より高め）。設定読み込み後に同期する。
 // 左はデッドゾーン0.10（従来0.16）＋小さい倒しを強めるカーブ＋倍率で、
 // 半分倒した時点で従来の約1.7倍、約3/4倒しで最大入力になる。
@@ -895,6 +929,8 @@ function playerInput(){
   let aim={active:false,x:0,y:0};
   if(attackMode!=='button'&&touch.aimActive){
     aim={active:true,x:touch.aimX||0,y:touch.aimY||0};
+  }else if(tapAim.active){
+    aim={active:true,x:tapAim.x,y:tapAim.y};
   }else if(mouseAim.seen&&typeof p1!=='undefined'){
     const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
     const mw=mouseWorldPos();
@@ -908,7 +944,7 @@ function playerInput(){
     // 高く跳べる（はじいた瞬間だけ跳んで、入れっぱなしでは再発動しない）。
     jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62/stickSensFactor()),
     dash:!!(actionDown('dash')||touch.dash),
-    shoot:!!(actionDown('shoot')||(keys.Mouse0&&!codeClaimedByOther('Mouse0','shoot'))||touch.shoot||consumeShootQueue()),
+    shoot:!!(actionDown('shoot')||(keys.Mouse0&&!codeClaimedByOther('Mouse0','shoot'))||touch.shoot||tapAim.held||consumeShootQueue()),
     aimActive:aim.active,aimX:aim.x,aimY:aim.y,
     counter:!!(actionDown('counter')||touch.counter)};
 }
@@ -9268,6 +9304,22 @@ function draw(){
         ctx.stroke();
         ctx.restore();
       }
+    }
+  }
+  // タップエイムの照準マーカー（タップした場所に短く出る）
+  if(tapAim.active&&mode!=='spectate'&&(roundState==='fight'||roundState==='count')){
+    const age=performance.now()-tapAim.at;
+    if(age<900){
+      ctx.save();ctx.globalAlpha=Math.max(0,1-age/900);
+      ctx.strokeStyle='#ffe259';ctx.lineWidth=2.4/camScale;
+      const cr=(13-age/900*4)/camScale;
+      ctx.beginPath();ctx.arc(tapAim.wx,tapAim.wy,cr,0,7);ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tapAim.wx-cr*1.6,tapAim.wy);ctx.lineTo(tapAim.wx-cr*0.5,tapAim.wy);
+      ctx.moveTo(tapAim.wx+cr*0.5,tapAim.wy);ctx.lineTo(tapAim.wx+cr*1.6,tapAim.wy);
+      ctx.moveTo(tapAim.wx,tapAim.wy-cr*1.6);ctx.lineTo(tapAim.wx,tapAim.wy-cr*0.5);
+      ctx.moveTo(tapAim.wx,tapAim.wy+cr*0.5);ctx.lineTo(tapAim.wx,tapAim.wy+cr*1.6);
+      ctx.stroke();ctx.restore();
     }
   }
   for(const b of bullets){
