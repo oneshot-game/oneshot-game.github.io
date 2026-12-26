@@ -817,7 +817,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-names';
+const BUILD_VERSION='v2026.12.26-backjump-anim';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1990,13 +1990,36 @@ function animePose(f){
       p.kickX=Math.sin(t*44)*0.5;p.legSwing=-1;p.hairLag+=1.2;
       p.wx=-1.5;p.wy=-2.4;p.wrot=-0.20;
     }else if(f.vy<-70){
-      p.state='jump';const k=Math.min(1,-f.vy/740);
-      p.sx=1-0.04*k;p.sy=1+0.05*k;p.lean=Math.max(-0.14,Math.min(0.16,vxLocal*0.00022));
-      p.legSwing=-1.6*k;p.wy=-1.6*k;p.wrot=-0.12*k;
+      const k=Math.min(1,-f.vy/740);
+      if(vxLocal<-60){
+        // 後ろジャンプ（2026-12-26 本人指摘「さんたすきん 後ろジャンプの
+        // モーションがない」）。向いたまま後ろへ跳ぶ専用姿勢: 体を後ろへ
+        // 反らし、髪・裾は前へ流れ、武器は引き上げて構え直す。見た目だけ。
+        p.state='backjump';const bk=Math.min(1,-vxLocal/340);
+        p.sx=1-0.03*k;p.sy=1+0.06*k;
+        p.lean=-(0.15+0.23*bk)*Math.max(k,0.55);p.kickX=-3.2*bk;
+        p.legSwing=1.8*bk;p.hairLag=2.4*bk;p.airTrail=3.0*bk;
+        p.wx=-2.6*bk;p.wy=-(1.2+2.2*bk)*k;p.wrot=-(0.18+0.22*bk);
+        p.bob=-1.5*bk;
+      }else{
+        p.state='jump';
+        p.sx=1-0.04*k;p.sy=1+0.05*k;p.lean=Math.max(-0.14,Math.min(0.16,vxLocal*0.00022));
+        p.legSwing=-1.6*k;p.wy=-1.6*k;p.wrot=-0.12*k;
+      }
     }else{
-      p.state='fall';const k=Math.min(1,Math.max(0,f.vy)/900);
-      p.sx=1+0.03*k;p.sy=1-0.035*k;p.lean=Math.max(-0.10,Math.min(0.18,vxLocal*0.00026))+0.04;
-      p.legSwing=1.4*k;p.wy=1.4*k;p.wrot=0.10*k;
+      const k=Math.min(1,Math.max(0,f.vy)/900);
+      if(vxLocal<-60){
+        // 後ろへ落ちる間も後ろジャンプの続きとして反らした姿勢を保つ
+        p.state='backfall';const bk=Math.min(1,-vxLocal/340);
+        p.sx=1+0.02*k;p.sy=1-0.03*k;
+        p.lean=-(0.10+0.18*bk);p.kickX=-2.6*bk;
+        p.legSwing=1.5*bk;p.hairLag=1.8*bk;p.airTrail=2.4*bk;
+        p.wx=-2.0*bk;p.wy=0.6*k-1.4*bk;p.wrot=-(0.10+0.16*bk);
+      }else{
+        p.state='fall';
+        p.sx=1+0.03*k;p.sy=1-0.035*k;p.lean=Math.max(-0.10,Math.min(0.18,vxLocal*0.00026))+0.04;
+        p.legSwing=1.4*k;p.wy=1.4*k;p.wrot=0.10*k;
+      }
     }
   }else if(f.crouch){
     p.state='crouch';
@@ -2040,6 +2063,15 @@ function animePose(f){
       const k=Math.min(1,-f.vy/740);
       p.footF={x:2.6*k,y:-3.2*k,rot:-0.22*k};   // 前足は膝を上げて tucked
       p.footB={x:-3.0*k,y:0.9*k,rot:0.20*k};    // 後ろ足は下へ伸ばして流す
+    }else if(p.state==='backjump'){
+      const bk=Math.min(1,-vxLocal/340),k=Math.min(1,-f.vy/740);
+      p.footF={x:5.2*bk,y:-1.8*k,rot:-0.34*bk}; // 前足を前へ蹴り出してバランスを取る
+      p.footB={x:-1.2*bk,y:-3.4*k,rot:0.30*bk};// 後ろ足は膝を畳んで引き上げる
+    }else if(p.state==='backfall'){
+      const bk=Math.min(1,-vxLocal/340),k=Math.min(1,Math.max(0,f.vy)/900);
+      const dang=Math.sin(t*6)*0.5*k;
+      p.footF={x:4.4*bk,y:0.8*k+dang,rot:-0.24*bk};
+      p.footB={x:-0.8*bk,y:-1.6*k-dang,rot:0.22*bk};
     }else if(p.state==='fall'){
       const k=Math.min(1,Math.max(0,f.vy)/900),dang=Math.sin(t*6)*0.5*k;
       p.footF={x:1.7*k,y:-0.7*k+dang,rot:-0.08*k};
@@ -2111,8 +2143,8 @@ function animeCol(p){
     const ph=((p.legPhase||0)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
     return 1+Math.floor(ph/(Math.PI*2)*8)%8;
   }
-  if(p.state==='jump'||p.state==='wall')return 9;
-  if(p.state==='fall'||p.state==='fastfall')return 10;
+  if(p.state==='jump'||p.state==='backjump'||p.state==='wall')return 9;
+  if(p.state==='fall'||p.state==='backfall'||p.state==='fastfall')return 10;
   if(p.state==='dash')return 11;
   if(p.state==='slide')return 12;
   return 0;
@@ -9382,7 +9414,7 @@ function drawCharHat(c,skin,anim){
 
 // アニメ風スキン：元の丸キャラの体に、髪・小さい目・衣装を乗せる。
 // 白目の大きな目は小さい画面で怖く見えるので、瞳だけの小さい目にする。
-function drawAnimeCharacter(c,skin,anim,legSwing,sliding){
+function drawAnimeCharacter(c,skin,anim,legSwing,sliding,airPose){
   if(!skin||!skin.anime)return;
   const hc=skin.hairColor||'#333333';
   const hd=skin.hairDark||'#1d1d2b';
@@ -9476,6 +9508,26 @@ function drawAnimeCharacter(c,skin,anim,legSwing,sliding){
     limb(-4,12,3,20.5,skin.dark||'#333344',6.4);
     ellipse(18,19.5,5,2.8,shoeColor);
     ellipse(4.5,21.5,4.6,2.6,shoeColor);
+  }else if(airPose==='backjump'||airPose==='backfall'){
+    // 後ろジャンプ: 前脚を前へ蹴り出し、後脚は膝を畳む（2026-12-26 追加）
+    const up=airPose==='backjump'?-2.5:0.5;
+    limb(5,12,15,17+up,skin.dark||'#333344',6.4);
+    limb(-4,12,-1,15+up,skin.dark||'#333344',6.4);
+    limb(-1,15+up,-3,20+up,skin.dark||'#333344',6.0);
+    ellipse(17,17.5+up,5,2.8,shoeColor);
+    ellipse(-3.5,21+up,4.6,2.6,shoeColor);
+  }else if(airPose==='jump'){
+    // 前ジャンプ: 前脚は膝を上げ、後脚は下へ流す
+    limb(5,12,11,15,skin.dark||'#333344',6.4);
+    limb(11,15,9,20,skin.dark||'#333344',6.0);
+    limb(-4,12,-8,20,skin.dark||'#333344',6.4);
+    ellipse(9.5,21,4.6,2.8,shoeColor);
+    ellipse(-8.5,21.5,4.6,2.6,shoeColor);
+  }else if(airPose==='fall'){
+    limb(5,12,9,20,skin.dark||'#333344',6.4);
+    limb(-4,12,-7,19,skin.dark||'#333344',6.4);
+    ellipse(10,21,4.6,2.8,shoeColor);
+    ellipse(-7.5,20.5,4.6,2.6,shoeColor);
   }else{
     limb(-5,12,-5+lp,20,skin.dark||'#333344',6.4);
     limb(6,12,6-lp,20,skin.dark||'#333344',6.4);
@@ -10217,6 +10269,12 @@ function drawFighter(f){
   ctx.save();ctx.translate(cx,cy);
   if(mode==='spectate'&&streamMode){ ctx.translate(0,-5);ctx.scale(1.20,1.20); } // 配信用だけ大きく（判定不変）
   const sliding=f.slideT>0;
+  // 後ろジャンプ判定（見た目だけ。向いている方向と逆へ空中移動中）
+  const vxLocalF=f.vx*f.face;
+  const airPose=(!f.ground&&!sliding&&f.dashT<=0&&f.strafeT<=0&&!f.wallSliding&&!f.fastFall)
+    ?(f.vy<-70?(vxLocalF<-60?'backjump':'jump'):(vxLocalF<-60?'backfall':'fall')):null;
+  const airLean=airPose==='backjump'?-0.20:airPose==='backfall'?-0.14:
+    airPose==='jump'?0.07:airPose==='fall'?0.05:0;
   const squash=f.ground?1+Math.sin(f.anim*6)*0.03:1+Math.max(-0.12,Math.min(0.16,-f.vy/4200));
   const run=f.ground&&Math.abs(f.vx)>40;
   const lp=run?Math.sin(f.anim*14)*8:3;
@@ -10255,11 +10313,13 @@ function drawFighter(f){
     ctx.translate(0,28.5);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（足元は新しい判定下端）
     ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
     if(sliding)ctx.rotate(-0.16+Math.sin(timeMs/55)*0.02); // 後ろへ倒れて滑る
-    drawAnimeCharacter(ctx,charSkin,f.anim,sliding?0:lp,sliding);
+    else if(airLean)ctx.rotate(airLean); // 後ろジャンプは後ろへ反らす
+    drawAnimeCharacter(ctx,charSkin,f.anim,sliding?0:lp,sliding,airPose);
   }else{
   ctx.translate(0,28.5);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（足元は新しい判定下端）
   ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
   if(sliding)ctx.rotate(-0.16+Math.sin(timeMs/55)*0.02); // 後ろへ倒れて滑る
+  else if(airLean)ctx.rotate(airLean); // 後ろジャンプは後ろへ反らす
   // legs + shoes（スライディング中は前脚を伸ばし後脚を畳む専用ポーズ）
   ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
   if(sliding){
@@ -10270,6 +10330,32 @@ function drawFighter(f){
     ctx.beginPath();ctx.ellipse(4.5,21.5,5,2.6,0,0,7);ctx.fill();
     ctx.fillStyle='rgba(255,255,255,.75)';
     ctx.fillRect(13.5,20.9,9,1.5);ctx.fillRect(0.5,22.9,8,1.5);
+  }else if(airPose==='backjump'||airPose==='backfall'){
+    // 後ろジャンプ: 前脚を前へ蹴り出し、後脚は膝を畳む（2026-12-26 追加）
+    const up=airPose==='backjump'?-2.5:0.5;
+    ctx.beginPath();ctx.moveTo(5,12);ctx.lineTo(15,17+up);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-4,12);ctx.lineTo(-1,15+up);ctx.lineTo(-3,20+up);ctx.stroke();
+    ctx.fillStyle=charSkin.accent||'#ffe259';
+    ctx.beginPath();ctx.ellipse(17,17.5+up,5.4,2.8,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(-3.5,21+up,5,2.6,0,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(13.5,19+up,9,1.5);ctx.fillRect(-7.5,22.4+up,8,1.5);
+  }else if(airPose==='jump'){
+    ctx.beginPath();ctx.moveTo(5,12);ctx.lineTo(11,15);ctx.lineTo(9,20);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-4,12);ctx.lineTo(-8,20);ctx.stroke();
+    ctx.fillStyle=charSkin.accent||'#ffe259';
+    ctx.beginPath();ctx.ellipse(9.5,21,5,2.8,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(-8.5,21.5,5,2.6,0,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(5.5,22.4,9,1.5);ctx.fillRect(-12.5,22.9,8,1.5);
+  }else if(airPose==='fall'){
+    ctx.beginPath();ctx.moveTo(5,12);ctx.lineTo(9,20);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-4,12);ctx.lineTo(-7,19);ctx.stroke();
+    ctx.fillStyle=charSkin.accent||'#ffe259';
+    ctx.beginPath();ctx.ellipse(10,21,5,2.8,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(-7.5,20.5,5,2.6,0,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(6,22.4,9,1.5);ctx.fillRect(-11.5,21.9,8,1.5);
   }else{
     ctx.beginPath();ctx.moveTo(-5,12);ctx.lineTo(-5+lp,21);ctx.stroke();
     ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(6-lp,21);ctx.stroke();
@@ -12249,6 +12335,7 @@ window.OneHitArena={
   ceilingY:CEILING_Y,
   camera:()=>({camTop,camScale,camLeft,camRight,camBottom,camCX,camCY,camFollow:settings.camFollow,viewWidth:camRight-camLeft,viewHeight:camBottom-camTop}),
   debugSet:(idx,patch)=>{ const f=idx===1?p2:p1; Object.assign(f,patch||{}); return true; },
+  poseState:()=>{const a=animePose(p1),b=animePose(p2);return {p1:{state:a.state,lean:+a.lean.toFixed(3),col:a.col,footF:a.footF,footB:a.footB},p2:{state:b.state,lean:+b.lean.toFixed(3),col:b.col}};},
   debugSetFightAge:(v)=>{ fightAge=v; return fightAge; },
   state:()=>({mode,roundState,winner:winner?winner.name:null,
     p1:{name:p1.name,score:p1.score,x:p1.x,y:p1.y,vx:p1.vx,vy:p1.vy,alive:p1.alive,jumpCount:p1.jumpCount,wallJumpCount:p1.wallJumpCount,dashStock:p1.dashStock,crouch:p1.crouch,slideT:p1.slideT,ground:p1.ground,fastFall:p1.fastFall,momentumT:p1.momentumT,strafeT:p1.strafeT,strafeCount:p1.strafeCount,dashReverseCount:p1.dashReverseCount||0,dashReverseWindowT:+(p1.dashReverseWindowT||0).toFixed(2),counterCd:p1.counterCd,counterT:p1.counterT,counterFxT:p1.counterFxT||0,counterCount:p1.counterCount,jumpBuf:+p1.jumpBuf.toFixed(2),dashBuf:+p1.dashBuf.toFixed(2),shootBuf:+p1.shootBuf.toFixed(2),strafeBufT:+p1.strafeBufT.toFixed(2)},
