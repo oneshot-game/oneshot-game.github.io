@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-clear';
+const BUILD_VERSION='v2026.12.26-no-afterimage';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1558,8 +1558,8 @@ function drawAnimeIllust(c,skin,anim,pose,rect){
   const col=(typeof p.col==='number')?p.col:animeCol(p);
   const r=rect||ANIME_HITBOX_RECT;
   const sx=col*ANIME_FRAME,sy=row*ANIME_FRAME;
-  // ダッシュ残像（本体より先に、薄く後ろへ）
-  if(p.ghost>0.15){
+  // ダッシュ残像（本体より先に、薄く後ろへ）。配信用は残像なし（2026-12-26 本人指示）
+  if(p.ghost>0.15&&!(mode==='spectate'&&streamMode)){
     for(let i=2;i>=1;i--){
       c.save();c.globalAlpha=0.15*p.ghost/i;
       c.drawImage(ANIME_ATLAS,sx,sy,ANIME_FRAME,ANIME_FRAME,r.x+p.ghostX*i,r.y+p.ghostY*i,r.size,r.size);
@@ -3487,7 +3487,6 @@ function startMatch(){
 }
 let streamMode=false; // 配信用CPU同士の見せプレイ観戦
 let streamMatches=0,streamAutoT=0; // 配信用: 試合数と次試合までの待ち
-let streamGhosts=[],streamGhostT=0; // 配信用: 高速移動の残像（見た目だけ）
 // 配信用の拮抗調整: 点差が開くほど、勝っている側は狙い・攻めが鈍り、
 // 負けている側は狙い・回避・カウンターが冴える。点数が競り合う形にする。
 function streamBalance(f,foe){
@@ -3527,7 +3526,7 @@ function streamGenome(kind){
 function startSpectate(stream,auto){
   streamMode=!!stream;
   if(streamMode)streamMatches=auto?streamMatches+1:1;
-  streamAutoT=0;streamGhosts=[];
+  streamAutoT=0;
   applyMatchSkins(null,true);
   mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p2.isCPU=true;
@@ -3535,10 +3534,11 @@ function startSpectate(stream,auto){
   if(streamMode){
     p1.name='アクロバット';p1.params=streamGenome('acrobat');
     p2.name='トリックスター';p2.params=streamGenome('trickster');
-    // 見た目も派手に: オーラ・軌跡・足元・キルは「なし」以外からランダム
+    // 見た目も派手に: オーラ・足元・キルは「なし」以外からランダム。
+    // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
     for(const f of [p1,p2]){
       const pick=(list)=>list[1+Math.floor(Math.random()*(list.length-1))].id;
-      f.skinAura=pick(AURA_SKINS);f.skinMotion=pick(MOTION_SKINS);
+      f.skinAura=pick(AURA_SKINS);f.skinMotion='none';f.motionHist=[];
       f.skinFoot=pick(FOOT_SKINS);f.skinKill=pick(KILL_SKINS);
       f.ai.trickCd=0.3+Math.random()*0.6;f.ai.trickQueue=null;f.ai.trickCount=0;
     }
@@ -8107,6 +8107,7 @@ function drawMotionRibbon(c,id,pts,head,baseColor,sc){
   c.globalAlpha=1;
 }
 function updateAndDrawMotionTrail(f){
+  if(mode==='spectate'&&streamMode){f.motionHist=[];return;} // 配信用は残像みたいな尾を描かない
   const id=f.skinMotion||'none';
   if(!Array.isArray(f.motionHist))f.motionHist=[];
   const cx=f.x+f.w/2,fy=f.y+f.h+1,now=timeMs; // 軌跡は体の中心ではなく足元から出す
@@ -8245,7 +8246,7 @@ function drawFighter(f){
     ctx.restore();
   }
   // dash trail（軌跡なしの時の従来表示）
-  if(f.dashT>0&&(!f.skinMotion||f.skinMotion==='none')){
+  if(f.dashT>0&&(!f.skinMotion||f.skinMotion==='none')&&!(mode==='spectate'&&streamMode)){
     ctx.globalAlpha=0.35;ctx.fillStyle=f.color;
     roundRect(f.x-f.vx*0.03,f.y+4,f.w,f.h-6,12);ctx.fill();ctx.globalAlpha=1;
   }
@@ -8659,35 +8660,6 @@ function draw(){
   for(const p of platforms)drawPlatform(p);
   for(const s of solids)drawSolid(s);
   drawPracticeTurret();
-  if(mode==='spectate'&&streamMode){
-    // 残像（高速移動の軌跡）
-    for(const g of streamGhosts){
-      const a=fxVal(0.34,0.19)*(1-g.t/g.life);
-      ctx.save();ctx.globalAlpha=a;ctx.fillStyle=g.color;
-      ctx.beginPath();ctx.ellipse(g.x+g.w/2,g.y+16,17,17,0,0,7);ctx.fill();
-      ctx.beginPath();ctx.ellipse(g.x+g.w/2,g.y+34,15,13,0,0,7);ctx.fill();
-      ctx.restore();
-    }
-    // 気のオーラ＋スピードライン（速いほど大きく・長く）
-    for(const f of [p1,p2])if(f.alive){
-      const spd=Math.hypot(f.vx,f.vy),cx=f.x+f.w/2,cy=f.y+f.h/2;
-      if(spd>260){
-        const r=(34+Math.min(46,spd*0.055))*fxVal(1,0.88),pulse=1+fxVal(0.10,0.055)*Math.sin(performance.now()*0.03+cx);
-        ctx.save();ctx.globalAlpha=fxVal(0.20,0.12)+Math.min(fxVal(0.22,0.13),spd*0.00028);
-        const gr=ctx.createRadialGradient(cx,cy,4,cx,cy,r*pulse);
-        gr.addColorStop(0,'#ffffff');gr.addColorStop(0.45,f.color);gr.addColorStop(1,'rgba(0,0,0,0)');
-        ctx.fillStyle=gr;ctx.beginPath();ctx.arc(cx,cy,r*pulse,0,7);ctx.fill();ctx.restore();
-        ctx.save();ctx.strokeStyle='rgba(255,255,255,'+fxVal(0.55,0.30)+')';ctx.lineWidth=fxVal(2.4,1.7);ctx.lineCap='round';
-        const ux=f.vx/(spd||1),uy=f.vy/(spd||1),px=-uy,py=ux;
-        for(let i=-2;i<=2;i++){
-          const ox=px*i*13,oy=py*i*13,len=(34+spd*0.10-Math.abs(i)*16)*fxVal(1,0.76);
-          ctx.beginPath();ctx.moveTo(cx+ox-ux*18,cy+oy-uy*18);
-          ctx.lineTo(cx+ox-ux*(18+len),cy+oy-uy*(18+len));ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
-  }
   drawFighter(p1);
   if(mode==='online'&&online.role==='host'&&p2.alive&&(roundState==='fight'||roundState==='count')){
     // ホスト画面の相手は入力が片道遅れて届くぶん過去の姿。速度で現在へ
@@ -8736,7 +8708,7 @@ function draw(){
   for(const b of bullets){
     const bRatio=clamp(((b.speed||Math.hypot(b.vx,b.vy))-BULLET_SPEED_START)/
       (BULLET_SPEED_MAX-BULLET_SPEED_START),0,1);
-    if(bRatio>0.05){ // 速い弾ほど黄色い残像が付く
+    if(bRatio>0.05&&!(mode==='spectate'&&streamMode)){ // 速い弾ほど黄色い残像が付く（配信用はなし）
       ctx.strokeStyle='rgba(255,226,89,'+(0.25+0.45*bRatio)+')';
       ctx.lineWidth=8+4*bRatio;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(b.x-b.vx*(0.045+0.025*bRatio),b.y-b.vy*(0.045+0.025*bRatio));
@@ -9634,7 +9606,7 @@ window.OneHitArena={
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
   startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,
   startStreamSpectate:()=>startSpectate(true),
-  streamState:()=>({streamMode,streamMatches,streamAutoT:+streamAutoT.toFixed(2),ghosts:streamGhosts.length,mode,p1:{name:p1.name,showy:!!p1.showy,tricks:p1.ai.trickCount||0,score:p1.score},
+  streamState:()=>({streamMode,streamMatches,streamAutoT:+streamAutoT.toFixed(2),ghosts:0,mode,p1:{name:p1.name,showy:!!p1.showy,tricks:p1.ai.trickCount||0,score:p1.score},
     p2:{name:p2.name,showy:!!p2.showy,tricks:p2.ai.trickCount||0,score:p2.score},roundState}),
   onlineState:()=>({mode,role:online.role,transport:online.transport,connectMs:online.connectMs||0,connected:online.connected,
     connecting:online.connecting,code:online.code,rtt:Math.round(online.rtt),jitter:Math.round(online.jitter||0),
@@ -9860,17 +9832,6 @@ function simStep(rawDt,now){
     streamAutoT-=rawDt;
     if(streamAutoT<=0)startSpectate(true,true); // 配信用は試合が終わったら自動で次の試合
   }
-  // 配信用: 高速移動の残像を残す（見た目だけ。判定・物理は不変）
-  if(mode==='spectate'&&streamMode&&roundState==='fight'){
-    streamGhostT-=rawDt;
-    if(streamGhostT<=0){ streamGhostT=0.028;
-      for(const f of [p1,p2])if(f.alive&&Math.hypot(f.vx,f.vy)>330)
-        streamGhosts.push({x:f.x,y:f.y,w:f.w,h:f.h,color:f.color,t:0,life:0.30});
-      if(streamGhosts.length>42)streamGhosts.splice(0,streamGhosts.length-42);
-    }
-  }
-  for(let i=streamGhosts.length-1;i>=0;i--){ streamGhosts[i].t+=rawDt;
-    if(streamGhosts[i].t>=streamGhosts[i].life)streamGhosts.splice(i,1); }
   for(let i=particles.length-1;i>=0;i--){
     const pt=particles[i]; pt.t+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=900*dt; pt.rot+=pt.vr*dt;
     if(pt.t>=pt.life)particles.splice(i,1);
