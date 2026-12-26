@@ -411,7 +411,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-roblox-ssr-kill';
+const BUILD_VERSION='v2026.12.26-real-distinct-sfx';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2322,7 +2322,7 @@ function habitProfile(){
 // ---------- sound: WebAudio合成の効果音（外部ファイルなし） ----------
 // 最初のタップ／クリック／キーでAudioContextを作って再開する。
 // 開始処理とは切り離し、失敗してもゲームは止まらない。
-let audioCtx=null,audioMaster=null,audioClean=null,audioAnalyser=null,sfxCount=0;
+let audioCtx=null,audioMaster=null,audioClean=null,audioAnalyser=null,audioVerbIn=null,sfxCount=0;
 let sfxBus=null;   // キル音だけ専用バスへ流すための切替（同期スケジュール中だけ有効）
 let killBus=null;  // 鳴っているキル音のバス。次が来たら前をフェードして重ねない
 function sfxOut(){ return sfxBus||audioMaster; }
@@ -2381,20 +2381,48 @@ function initAudio(force){
     comp.threshold.value=-16;comp.ratio.value=10;comp.attack.value=0.002;comp.release.value=0.16;
     audioMaster=audioCtx.createGain();
     audioMaster.gain.value=sfxBaseGain(); // 全体は控えめに（圧は低音と一瞬の無音で作る）
-    // ザクザク質感は薄く残す（リアル寄りの音を潰しすぎない）
+    // リアル寄り: 量子化のザクザクは廃止し、穏やかなアナログ飽和だけ残す
+    // （2026-12-26 本人指示「リアルなサウンドをいれて」）。
     const crush=audioCtx.createWaveShaper();
     const curve=new Float32Array(1024);
     for(let i=0;i<1024;i++){
       const x=i/511.5-1;
-      const q=Math.round(x*22)/22;
-      curve[i]=0.80*x+0.20*q;
+      curve[i]=Math.tanh(1.25*x)/Math.tanh(1.25);
     }
     crush.curve=curve;
     // 耳に刺さる高音（モスキート音）を出さないための天井
     const ceil=audioCtx.createBiquadFilter();
     ceil.type='lowpass';ceil.frequency.value=6800;ceil.Q.value=0.5;
-    audioClean=ceil; // キル音はザクザク歪み(crush)を通さず、ここへ直接入れる
+    audioClean=ceil; // キル音は飽和(crush)を通さず、ここへ直接入れる
     audioMaster.connect(crush);crush.connect(ceil);ceil.connect(comp);
+    // 畳み込み残響: 生成したステレオIR（初期反射＋指数減衰）で部屋の響きを付ける。
+    // 素材音源は使わず合成で寄せる（ライセンス不要）。ウェットは控えめで
+    // ピークを押し上げない量にし、キル音バスからも送れるよう入力を公開する。
+    try{
+      const verb=audioCtx.createConvolver();
+      const sr=audioCtx.sampleRate, len=Math.floor(sr*1.5);
+      const ir=audioCtx.createBuffer(2,len,sr);
+      for(let ch=0;ch<2;ch++){
+        const d=ir.getChannelData(ch); let lp=0;
+        for(let i=0;i<len;i++){
+          const t=i/sr, dec=Math.exp(-t*4.2);
+          const white=Math.random()*2-1;
+          lp+=0.32*(white-lp); // 高域を落として壁の吸音らしく
+          d[i]=lp*dec*0.9;
+        }
+        // 初期反射（左右で少しずらす）
+        for(const [ms,g] of [[11,0.35],[23,0.26],[37,0.18],[53,0.12]]){
+          const idx=Math.floor(sr*(ms+(ch?3:0))/1000);
+          if(idx<len)d[idx]+=(Math.random()<0.5?-1:1)*g;
+        }
+      }
+      verb.buffer=ir;
+      audioVerbIn=audioCtx.createGain(); audioVerbIn.gain.value=0.16;
+      const verbLp=audioCtx.createBiquadFilter();
+      verbLp.type='lowpass'; verbLp.frequency.value=4200;
+      audioVerbIn.connect(verb); verb.connect(verbLp); verbLp.connect(ceil);
+      audioMaster.connect(audioVerbIn);
+    }catch(e){ audioVerbIn=null; }
     audioAnalyser=audioCtx.createAnalyser();audioAnalyser.fftSize=2048;
     comp.connect(audioAnalyser);audioAnalyser.connect(audioCtx.destination);
     // 出力先の切替やタブ復帰で止まったら、その場で再開を試す
@@ -2423,11 +2451,18 @@ function sfxTone(type,f0,f1,dur,vol,delay){
   const t0=audioCtx.currentTime+(delay||0);
   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
   o.type=type;
+  o.detune.value=(Math.random()*2-1)*4; // 演奏の微妙な音程の揺らぎ（±4セント）
   o.frequency.setValueAtTime(Math.max(20,f0),t0);
   o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t0+dur);
   g.gain.setValueAtTime(vol,t0);
   g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
-  o.connect(g);g.connect(sfxOut());
+  o.connect(g);
+  // 定位の揺らぎ: 低音は中央、高音は少し左右へ散らして実空間の広がりにする
+  if(f0>=200&&audioCtx.createStereoPanner){
+    const pan=audioCtx.createStereoPanner();
+    pan.pan.value=(Math.random()*2-1)*0.22;
+    g.connect(pan);pan.connect(sfxOut());
+  }else g.connect(sfxOut());
   o.start(t0);o.stop(t0+dur+0.02);
 }
 let noiseBuf=null;
@@ -2435,16 +2470,14 @@ function getNoiseBuffer(){
   if(!noiseBuf){
     noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate*0.5,audioCtx.sampleRate);
     const d=noiseBuf.getChannelData(0);
-    // ノイズは細かい粒にし、時々小さな破砕スパイクを混ぜる（ザクザク）
-    let held=0,holdLeft=0;
+    // リアル寄り: 量子化した粒ではなく、白＋ピンク寄りの自然なノイズ。
+    // 風切り・破裂・摩擦が「素材の音」に聞こえる質感にする。
+    let pink=0,brown=0;
     for(let i=0;i<d.length;i++){
-      if(holdLeft--<=0){
-        held=Math.round((Math.random()*2-1)*12)/12;
-        holdLeft=1+Math.floor(Math.random()*3);
-      }
-      let v=held*0.75+(Math.random()*2-1)*0.25;
-      if(Math.random()<0.008)v+=(Math.random()<0.5?-1:1)*(0.4+Math.random()*0.4); // パチッ
-      d[i]=Math.max(-1,Math.min(1,v));
+      const white=Math.random()*2-1;
+      pink+=0.18*(white-pink);
+      brown=(brown+0.02*white)/1.02;
+      d[i]=Math.max(-1,Math.min(1,white*0.55+pink*0.85+brown*1.4));
     }
   }
   return noiseBuf;
@@ -2762,13 +2795,30 @@ function sfxKillImpact(){
 // 旋律・楽器の特色はこの後に置き、衝撃と帯域・時間を住み分ける。
 // opt: crack=クラック帯域Hz, body=ボディ音程Hz, weight=重さ0.6〜1.3, grit=破片量
 function sfxKillCore(opt){
+  // 素材(mat)ごとに衝撃の質感を分ける（2026-12-26「なんかおなじおと使われて」）。
+  // 骨格（0ms衝撃）は残すが、クラックの帯域・ボディの波形・破片の帯域・
+  // サブの有無を素材で変え、耳で同じ一撃に聞こえないようにする。
   const o=opt||{}, crack=o.crack||2600, body=o.body||210, w=o.weight||1, grit=o.grit==null?0.5:o.grit;
-  sfxNoise(0.028,0.30*w,'highpass',crack,crack*0.45,0);            // トランジェント
-  sfxNoise(0.070,0.20*w,'bandpass',Math.min(3200,crack*0.7),520,0.004); // 衝撃の芯
-  sfxTone('sine',body*1.7,body*0.42,0.20,0.30*w,0.008);            // ボディ（+8ms）
-  sfxTone('triangle',body*3.4,body*1.1,0.10,0.11*w,0.008);         // スマホ用の倍音
-  sfxSub(body*0.95,30,0.42,0.26*w,0.012);                          // サブの落下
-  if(grit>0)sfxGrain(0.30,0.055*grit,700,2600,0.02,Math.round(8+14*grit)); // 破片テール（小さい）
+  const mat=o.mat||'wood';
+  const M={
+    wood:    {cf:'highpass',bw:0.7, wave:'sine',    sub:1.0, glo:700, ghi:2600}, // 木の破裂
+    boom:    {cf:'lowpass', bw:1.0, wave:'sine',    sub:1.3, glo:300, ghi:1200}, // 爆発の圧
+    paper:   {cf:'bandpass',bw:1.0, wave:'triangle',sub:0.35,glo:1400,ghi:3200}, // 紙の破れ
+    soft:    {cf:'lowpass', bw:0.5, wave:'sine',    sub:0.7, glo:500, ghi:1400}, // 柔らかい衝撃
+    sakura:  {cf:'bandpass',bw:0.9, wave:'triangle',sub:0.9, glo:900, ghi:2800}, // 弦の張り
+    electric:{cf:'highpass',bw:1.2, wave:'square',  sub:0.8, glo:1600,ghi:3400}, // 放電
+    rainbow: {cf:'bandpass',bw:0.8, wave:'triangle',sub:0.7, glo:1000,ghi:3000}, // 光の柱
+    cosmic:  {cf:'bandpass',bw:0.6, wave:'sine',    sub:1.1, glo:600, ghi:2400}, // 宇宙の膨張
+    abyss:   {cf:'lowpass', bw:0.4, wave:'sine',    sub:1.25,glo:250, ghi:900},  // 深海の圧
+    holy:    {cf:'bandpass',bw:0.75,wave:'triangle',sub:1.0, glo:800, ghi:2200}, // 鐘の当たり
+    xmas:    {cf:'bandpass',bw:1.1, wave:'triangle',sub:0.5, glo:1200,ghi:3200}, // 箱のポップ
+  }[mat]||{cf:'highpass',bw:0.7,wave:'sine',sub:1,glo:700,ghi:2600};
+  sfxNoise(0.028,0.30*w,M.cf,crack,Math.max(120,crack*0.45),0);      // トランジェント
+  sfxNoise(0.070,0.20*w,'bandpass',Math.min(3200,crack*M.bw),520,0.004); // 衝撃の芯
+  sfxTone(M.wave,body*1.7,body*0.42,0.20,0.30*w,0.008);              // ボディ（+8ms）
+  sfxTone('triangle',body*3.4,body*1.1,0.10,0.11*w,0.008);           // スマホ用の倍音
+  if(M.sub>0)sfxSub(body*0.95,30,0.42,0.26*w*M.sub,0.012);           // サブの落下
+  if(grit>0)sfxGrain(0.30,0.055*grit,M.glo,M.ghi,0.02,Math.round(8+14*grit)); // 破片テール
 }
 
 // Roblox系カートゥーン素材（2026-12-26 本人指示「robloxとかのゲームのほうが
@@ -2785,11 +2835,16 @@ function sfxBoing(delay,vol,up){ // 跳ねる/落ちるピッチ（笑い・煽�
   else sfxTone('sine',880,180,0.26,vol,delay||0);
   sfxTone('triangle',up?640:1320,up?1470:270,0.14,vol*0.35,delay||0);
 }
-function sfxSparkle(delay,vol,n){ // キラキラの粒（報酬の締め）
-  const base=[1568,2093,2637,3136,2093];
-  for(let i=0;i<(n||4);i++)sfxGlass(base[i%base.length],(delay||0)+i*0.045,vol,0.45);
+function sfxSparkle(delay,vol,n,baseFq,step){ // キラキラの粒（音域と間隔でスキンごとに分ける）
+  const b=baseFq||1568, st=step||0.045;
+  const base=[b,b*1.335,b*1.682,b*2,b*1.335];
+  for(let i=0;i<(n||4);i++)sfxGlass(base[i%base.length],(delay||0)+i*st,vol,0.45);
 }
-function sfxSeq(seq,delay,step,fn,vol,dur){ seq.forEach((fq,i)=>{ if(fq)fn(fq,(delay||0)+i*(step||0.1),vol,dur); }); }
+function sfxSeq(seq,delay,step,fn,vol,dur){
+  // 人が弾いたような揺らぎ: 各音のタイミング±7ms・強弱±12%（機械的な一定感を消す）
+  seq.forEach((fq,i)=>{ if(fq)fn(fq,Math.max(0,(delay||0)+i*(step||0.1)+(Math.random()*2-1)*0.007),
+    vol*(0.88+Math.random()*0.24),dur); });
+}
 function sfxPiano(fq,delay,vol,dur){ // ピアノ: ハンマーの芯＋弦の倍音、長く減衰
   if(!audioCtx)return; const t0=audioCtx.currentTime+(delay||0),d=dur||0.9;
   const g=audioCtx.createGain(); g.gain.setValueAtTime(0.0001,t0);
@@ -2832,9 +2887,19 @@ function sfxGlass(fq,delay,vol,dur){ // ガラス／氷の鐘: 非整数倍音�
     o.connect(og);og.connect(g);o.start(t0);o.stop(t0+d+0.02);
   }
 }
-function sfxMusicBox(fq,delay,vol,dur){ // オルゴール: 金属の櫛を弾く小さく甘い音
-  sfxGlass(fq,delay,vol*0.9,dur||0.8);
-  sfxNoise(0.01,vol*0.22,'highpass',2600,1800,delay||0);
+function sfxMusicBox(fq,delay,vol,dur){ // オルゴール: 金属の櫛（ガラスとは別の倍音列・機械のクリック）
+  if(!audioCtx)return; const t0=audioCtx.currentTime+(delay||0),d=dur||0.8;
+  const g=audioCtx.createGain(); g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*0.66),t0+0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+d); g.connect(sfxOut());
+  for(const [mul,v,dd] of [[1,1,1],[4.18,0.22,0.28],[9.76,0.07,0.12]]){
+    const o=audioCtx.createOscillator(),og=audioCtx.createGain();
+    o.type='sine'; o.frequency.value=Math.min(6800,fq*mul);
+    og.gain.setValueAtTime(v,t0); og.gain.exponentialRampToValueAtTime(0.0001,t0+d*dd);
+    o.connect(og);og.connect(g);o.start(t0);o.stop(t0+d+0.02);
+  }
+  sfxNoise(0.008,vol*0.30,'highpass',3400,2200,delay||0); // 櫛を弾くクリック
+  sfxNoise(0.03,vol*0.10,'bandpass',900,600,(delay||0)+0.012); // ゼンマイの軋み
 }
 function sfxFlute(fq,delay,vol,dur){ // フルート: 息混じりの丸い笛（篠笛より洋風）
   if(!audioCtx)return; const t0=audioCtx.currentTime+(delay||0),d=dur||0.55;
@@ -2920,9 +2985,18 @@ function sfxCowbell(delay,vol){ // カウベル: 四角い金属のカンッ
   sfxTone('square',587,580,0.22,vol*0.55,delay||0);
   sfxTone('square',845,835,0.16,vol*0.38,delay||0);
 }
-function sfxSteelDrum(fq,delay,vol,dur){ // スチールドラム: 南国の明るい金属
-  sfxGlass(fq,delay,vol*0.85,dur||0.7);
-  sfxTone('sine',fq*2.99,fq*2.99,0.25,vol*0.18,delay||0);
+function sfxSteelDrum(fq,delay,vol,dur){ // スチールドラム: 調律された面の倍音（ガラスとは別）
+  if(!audioCtx)return; const t0=audioCtx.currentTime+(delay||0),d=dur||0.7;
+  const g=audioCtx.createGain(); g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol*0.78),t0+0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+d); g.connect(sfxOut());
+  for(const [mul,v,dd] of [[1,1,1],[2.0,0.42,0.6],[3.01,0.20,0.4],[4.16,0.10,0.25]]){
+    const o=audioCtx.createOscillator(),og=audioCtx.createGain();
+    o.type='sine'; o.frequency.value=Math.min(6800,fq*mul);
+    og.gain.setValueAtTime(v,t0); og.gain.exponentialRampToValueAtTime(0.0001,t0+d*dd);
+    o.connect(og);og.connect(g);o.start(t0);o.stop(t0+d+0.02);
+  }
+  sfxNoise(0.015,vol*0.22,'bandpass',Math.min(3200,fq*3.4),Math.min(3200,fq*2),delay||0); // ゴムマレット
 }
 function sfxTheremin(f0,f1,delay,vol,dur){ // テルミン／宇宙のうなり: 滑るサイン＋ビブラート
   if(!audioCtx)return; const t0=audioCtx.currentTime+(delay||0),d=dur||0.7;
@@ -3009,10 +3083,12 @@ function playSfx(name,opt){
         const pk=k*(1+sp*0.18);
         const wid=weaponSoundId(opt&&opt.weapon)||'standard';
         // 武器ごとの実測ピークを約0.26にそろえるゲイン（楽器モチーフの音量差を吸収）
-        const WEAPON_GAIN={standard:1.84,candy:2.20,neon:1.88,gold:1.82,ice:0.45,katana:1.80,mic:2.20,
-          void:1.28,dragon:0.72,wand:1.40,beam:1.70,cb01:1.00,star_ribbon:1.60,moon_witch:1.27,
-          melody_mic:2.30,hero_star:1.50,sailor_star:0.72,miko_bell:1.50,cat_paw:2.22,ninja_scroll:1.49,
-          ruby_flint:0.75,rei_revolver:1.60,sora_raygun:2.68,kon_wa_pistol:1.74,xmas_snowman:1.38,trophy:1.34};
+        // 2026-12-26 実測で再調整: 武器間で最大約14倍あった音量差をそろえた
+        // （アイスが極端に小さく、ムーンウィッチ／ヒーロースターが大きかった）。
+        const WEAPON_GAIN={standard:3.96,candy:1.81,neon:2.52,gold:1.73,ice:1.80,katana:1.66,mic:2.58,
+          void:1.05,dragon:1.26,wand:1.65,beam:3.07,cb01:1.06,star_ribbon:2.50,moon_witch:0.55,
+          melody_mic:2.56,hero_star:0.85,sailor_star:0.68,miko_bell:2.04,cat_paw:3.40,ninja_scroll:1.42,
+          ruby_flint:0.87,rei_revolver:1.31,sora_raygun:2.00,kon_wa_pistol:1.91,xmas_snowman:2.24,trophy:0.88};
         const wBus=audioCtx.createGain(); wBus.gain.value=WEAPON_GAIN[wid]||1;
         wBus.connect(audioMaster); sfxBus=wBus;
         const bang=(v,lo,at)=>{ // 発砲の芯（武器ごとに重さ・鋭さを変える）
@@ -3023,65 +3099,65 @@ function playSfx(name,opt){
         switch(wid){
           case 'candy': // キャンディ: マリンバの甘いポップ＋跳ねる音
             bang(0.115*k,420); sfxPop(660*pk,1180*pk,0.01,0.075*k);
-            sfxSeq([1047,1319,1568],0.03,0.055,(fq,at,v,d)=>sfxMarimba(fq*pk,at,v,d),0.085*k,0.34); break;
+            sfxSeq([880,1175,880,1568],0.03,0.06,(fq,at,v,d)=>sfxMarimba(fq*pk,at,v,d),0.085*k,0.34); break; // 跳ねる五音（他と違う輪郭）
           case 'neon': // ネオンブラスター: シンセの電子ザップ
             sfxSynthLead(1568*pk,0,0.085*k,0.16); sfxSynthLead(2093*pk,0.05,0.070*k,0.14);
             sfxTone('square',2637*pk,880*pk,0.18,0.045*k,0.02); bang(0.105*k,300); break;
           case 'gold': // ゴールドガン: コインの金属＋金管スタブ
             bang(0.140*k,260); sfxCoin(0.02,0.075*k);
-            sfxBrass(784*pk,0.05,0.075*k,0.30); sfxBrass(1047*pk,0.11,0.060*k,0.32); break;
+            sfxBrass(659*pk,0.05,0.075*k,0.30); sfxBrass(988*pk,0.11,0.060*k,0.32); break;
           case 'ice': // アイスブラスター: 氷の割れ＋ガラスの高音
             bang(0.110*k,520); sfxIceCrack(0.01,0.085*k);
             sfxSeq([2093,2637,3136],0.04,0.05,(fq,at,v,d)=>sfxGlass(fq*pk,at,v,d),0.055*k,0.55); break;
           case 'katana': // 刀ブラスター: 抜刀のシャキーン＋三味線
             sfxBlade(0,0.105*k); bang(0.095*k,380,0.05);
-            sfxShamisen(587*pk,0.07,0.085*k,0.32); sfxShamisen(880*pk,0.15,0.070*k,0.30); break;
+            sfxShamisen(392*pk,0.07,0.090*k,0.38); break; // 一閃の一音（忍者の速弾きと分ける）
           case 'mic': // アイドルマイク: 手拍子＋ポップなピアノ
             bang(0.105*k,360); sfxHandclap(0.02,0.085*k);
-            sfxSeq([1047,1319,1568,2093],0.03,0.055,(fq,at,v,d)=>sfxPiano(fq*pk,at,v,d),0.075*k,0.5); break;
+            sfxSeq([784,988,1175,988],0.03,0.065,(fq,at,v,d)=>sfxPiano(fq*pk,at,v,d),0.075*k,0.5); break; // ポップな往復
           case 'void': // ヴォイドキャノン: 吸い込み＋低い合唱＋沈む鐘
             sfxNoise(0.15,0.060*k,'bandpass',320*pk,1800*pk);
-            sfxChoir(196*pk,0.02,0.075*k,0.55); bang(0.150*k,150,0.05);
-            sfxBell(392*pk,0.08,0.045*k,0.8); sfxTheremin(880*pk,220*pk,0.06,0.035*k,0.4); break;
+            sfxChoir(98*pk,0.02,0.075*k,0.55); bang(0.150*k,150,0.05);
+            sfxBell(294*pk,0.08,0.045*k,0.8); sfxNoise(0.30,0.040*k,'bandpass',2400*pk,300,0.10); break; // 吸い込まれる風（深淵キルと分ける）
           case 'dragon': // ドラゴンブラスター: 咆哮ギター＋和太鼓＋炎
-            sfxGuitar(147*pk,0,0.110*k,0.42); sfxGuitar(196*pk,0.06,0.090*k,0.38);
+            sfxGuitar(110*pk,0,0.110*k,0.42); sfxGuitar(165*pk,0.06,0.090*k,0.38); // 低い咆哮
             sfxDrum(98,0.02,0.130*k,0.5); bang(0.145*k,180,0.03);
             sfxNoise(0.32,0.055*k,'bandpass',760*pk,240,0.06); break;
           case 'wand': // 魔法のステッキ: ハープのグリッサンド＋星の鐘
             bang(0.110*k,420);
-            sfxSeq([784,988,1175,1568,2093],0.02,0.045,(fq,at,v,d)=>sfxHarp(fq*pk,at,v,d),0.075*k,0.65);
+            sfxSeq([988,1319,1568,2093,2637],0.02,0.045,(fq,at,v,d)=>sfxHarp(fq*pk,at,v,d),0.075*k,0.65);
             sfxGlass(2637*pk,0.16,0.045*k,0.7); break;
           case 'beam': // ヒーロービーム: レーザー下降＋金管の決め
             sfxTone('square',1900*pk,420*pk,0.17,0.055*k);
             sfxTheremin(2350*pk,1180*pk,0.01,0.040*k,0.16); bang(0.100*k,340);
             sfxBrass(1047*pk,0.10,0.060*k,0.28); break;
           case 'cb01': // CB-01: 電子チャージ＋シンセリード
-            sfxSynthLead(620*pk,0,0.055*k,0.08); sfxSynthLead(1240*pk,0.05,0.060*k,0.10);
+            sfxSynthLead(740*pk,0,0.055*k,0.08); sfxSynthLead(1480*pk,0.05,0.060*k,0.10);
             bang(0.145*k,280,0.07);
-            sfxSeq([1319,1760,2637],0.11,0.05,(fq,at,v,d)=>sfxSynthLead(fq*pk,at,v,d),0.055*k,0.24); break;
+            sfxSeq([1760,1319,2349],0.11,0.06,(fq,at,v,d)=>sfxSynthLead(fq*pk,at,v,d),0.055*k,0.24); break; // チャージ→落として跳ねる
           case 'star_ribbon': // スターリボン: グロッケン＋ハープのきらめき
             bang(0.115*k,400);
-            sfxSeq([1568,2093,2637,3136],0.02,0.05,(fq,at,v,d)=>sfxGlass(fq*pk,at,v,d),0.060*k,0.65);
-            sfxHarp(1047*pk,0.03,0.060*k,0.55); break;
+            sfxSeq([1175,1568,2349],0.02,0.07,(fq,at,v,d)=>sfxGlass(fq*pk,at,v,d),0.060*k,0.65);
+            sfxHarp(880*pk,0.03,0.060*k,0.55); sfxHarp(1319*pk,0.10,0.050*k,0.5); break; // 星の跳躍
           case 'moon_witch': // ムーンウィッチ: クラリネットの短調＋低い鐘
             bang(0.120*k,260);
             sfxSeq([784,659,523,392],0.03,0.07,(fq,at,v,d)=>sfxClarinet(fq*pk,at,v,d),0.085*k,0.42);
             sfxBell(523*pk,0.05,0.040*k,0.8); break;
           case 'melody_mic': // メロディマイク: ピアノの跳ねる旋律＋タンバリン
             bang(0.105*k,380); sfxTambourine(0.03,0.055*k);
-            sfxSeq([1047,1319,1047,1568],0.02,0.06,(fq,at,v,d)=>sfxPiano(fq*pk,at,v,d),0.080*k,0.55); break;
+            sfxSeq([1319,1047,880,1319],0.02,0.075,(fq,at,v,d)=>sfxPiano(fq*pk,at,v,d),0.080*k,0.55); break; // 下がって戻る旋律
           case 'hero_star': // ヒーロースター: 金管ファンファーレ
             bang(0.140*k,260);
-            sfxSeq([523,659,784,1047],0.03,0.065,(fq,at,v,d)=>sfxBrass(fq*pk,at,v,d),0.085*k,0.38);
-            sfxDrum(131,0.03,0.090*k,0.4); break;
+            sfxSeq([392,587,784,587],0.03,0.07,(fq,at,v,d)=>sfxBrass(fq*pk,at,v,d),0.085*k,0.38);
+            sfxDrum(98,0.03,0.090*k,0.4); break; // 低い英雄の呼び声（トロフィーと分ける）
           case 'sailor_star': // セーラースター: フルート＋星の鐘
             bang(0.110*k,400);
-            sfxSeq([1047,1319,1568],0.03,0.065,(fq,at,v,d)=>sfxFlute(fq*pk,at,v,d),0.085*k,0.42);
-            sfxGlass(2093*pk,0.14,0.045*k,0.6); break;
+            sfxSeq([1568,1319,1760],0.03,0.08,(fq,at,v,d)=>sfxFlute(fq*pk,at,v,d),0.085*k,0.42);
+            sfxGlass(2349*pk,0.16,0.045*k,0.6); break; // 高い笛の山なり
           case 'miko_bell': // 神楽鈴: 鈴の束＋篠笛＋琴
             bang(0.110*k,340); sfxSleighBell(0.01,0.075*k);
-            sfxShinobue(880*pk,0.04,0.070*k,0.45);
-            sfxKoto(587*pk,0.05,0.080*k,0.7); sfxKoto(880*pk,0.13,0.065*k,0.65); break;
+            sfxShinobue(1109*pk,0.04,0.070*k,0.45);
+            sfxKoto(740*pk,0.05,0.080*k,0.7); sfxKoto(1109*pk,0.13,0.065*k,0.65); break; // 神楽の高い調べ
           case 'cat_paw': // ねこ肉球: 柔らかいポップ＋ウッドブロック＋にゃーん風ピッチ
             sfxPop(520*pk,980*pk,0,0.095*k); bang(0.085*k,480,0.02);
             sfxTheremin(880*pk,1320*pk,0.04,0.045*k,0.22);
@@ -3093,14 +3169,14 @@ function playSfx(name,opt){
           case 'ruby_flint': // フリントロック: 火打石＋火薬＋アコーディオンの船唄
             sfxWoodblock(2400*pk,0,0.070*k); sfxNoise(0.03,0.110*k,'highpass',2700*pk,1500*pk);
             bang(0.155*k,200,0.05);
-            sfxSeq([587,740,880],0.09,0.07,(fq,at,v,d)=>sfxAccordion(fq*pk,at,v,d),0.075*k,0.42); break;
+            sfxSeq([440,587,740],0.09,0.08,(fq,at,v,d)=>sfxAccordion(fq*pk,at,v,d),0.075*k,0.42); // 船唄は低く break;
           case 'rei_revolver': // 真鍮リボルバー: 回転金属＋乾いた破裂＋ノワールピアノ
             sfxGrain(0.08,0.055*k,1900,3200,0,6); sfxCowbell(0.01,0.045*k);
             bang(0.150*k,260,0.04);
-            sfxSeq([659,587,494],0.08,0.075,(fq,at,v,d)=>sfxPiano(fq*pk,at,v,d),0.075*k,0.65); break;
+            sfxSeq([587,466,392],0.08,0.085,(fq,at,v,d)=>sfxPiano(fq*pk,at,v,d),0.075*k,0.65); // 短調の沈み break;
           case 'sora_raygun': // レトロSF: テルミンのピュン＋宇宙の鐘
             sfxTheremin(2093*pk,523*pk,0,0.075*k,0.26); bang(0.095*k,420,0.02);
-            sfxSeq([1047,1568,2093],0.05,0.055,(fq,at,v,d)=>sfxGlass(fq*pk,at,v,d),0.050*k,0.6); break;
+            sfxSeq([784,1175,1760],0.05,0.065,(fq,at,v,d)=>sfxSteelDrum(fq*pk,at,v,d),0.055*k,0.6); break; // 宇宙の金属板
           case 'kon_wa_pistol': // 和風ピストル: 木の破裂＋琴＋鈴
             sfxWoodblock(900*pk,0,0.085*k); bang(0.130*k,300,0.02);
             sfxKoto(880*pk,0.05,0.085*k,0.75); sfxKoto(659*pk,0.13,0.070*k,0.7);
@@ -3108,7 +3184,7 @@ function playSfx(name,opt){
           case 'xmas_snowman': // 雪だるま: 雪の破裂＋そりの鈴＋グロッケン
             sfxNoise(0.16,0.085*k,'lowpass',1800*pk,300,0); bang(0.115*k,340,0.02);
             sfxSleighBell(0.02,0.080*k);
-            sfxSeq([1047,1319,1568],0.04,0.06,(fq,at,v,d)=>sfxGlass(fq*pk,at,v,d),0.060*k,0.7); break;
+            sfxSeq([1319,1047,1568,1175],0.04,0.07,(fq,at,v,d)=>sfxGlass(fq*pk,at,v,d),0.060*k,0.7); break; // 鈴に合わせた波型
           case 'trophy': // トロフィーキャノン: 大砲＋金管＋コイン＋紙吹雪
             bang(0.165*k,200); sfxDrum(98,0.02,0.120*k,0.55);
             sfxSeq([523,659,784,1047],0.05,0.07,(fq,at,v,d)=>sfxBrass(fq*pk,at,v,d),0.090*k,0.42);
@@ -3136,25 +3212,25 @@ function playSfx(name,opt){
         sfxSub(300*cp,32,0.44,0.220,0.035);                       // 体に来る圧
         sfxSub(180*cp,44,0.30,0.110,0.16);                        // 遅れて来る二発目の圧
         sfxGrain(0.38,0.075,650*cp,3000*cp,0.045,30);
-        sfxMelody([[523,1],[659,1],[784,1],[1047,1],[1319,2]],0.04,0.055,0.38,0.055); // 弾き返しの上昇メロディ
-        sfxChord([523,659,784],0.30,0.018,0.75);sfxBell(2093,0.32,0.034,0.8);break;       // 破片のザクザク
+        sfxMelody([[880,1],[1175,1],[880,1],[1568,2]],0.04,0.055,0.38,0.055); // 弾き返しの跳ね返り
+        sfxChord([440,587,880],0.30,0.018,0.75);sfxBell(1760,0.32,0.034,0.8);break;       // 破片のザクザク
       case 'jump': // 踏み切り＋衣擦れの風
         sfxNoise(0.06,0.038+sp*0.020,'lowpass',820,240);
         sfxNoise(0.15,0.030+sp*0.022,'bandpass',480+sp*350,1150+sp*650,0.015);
         sfxGrain(0.08,0.016+sp*0.010,600,1300,0,5);
-        sfxNote(523*cp,0,0.022+sp*0.010,0.18);sfxNote(784*cp,0.06,0.020+sp*0.010,0.20);break;
+        sfxNote(440*cp,0,0.022+sp*0.010,0.18);sfxNote(660*cp,0.06,0.020+sp*0.010,0.20);break; // ジャンプは低い踏み切り
       case 'doubleJump': // 空気を蹴る風圧
         sfxNoise(0.18,0.046+sp*0.030,'bandpass',(620+sp*380)*cp,(2100+sp*750)*cp);
         sfxNoise(0.10,0.032+sp*0.020,'lowpass',1200,320,0.01);
         sfxSub(150*cp,88,0.10,0.035+sp*0.020);
         sfxGrain(0.10,0.020+sp*0.014,800*cp,1900*cp,0,7);
-        [659,880,1175].forEach((fq,i)=>sfxNote(fq*cp,i*0.05,0.028+sp*0.012,0.22));break;
+        [740,988,1319].forEach((fq,i)=>sfxNote(fq*cp,i*0.05,0.028+sp*0.012,0.22));break; // 二段は高く
       case 'wallJump': // 壁を蹴る衝撃＋擦れ
         sfxNoise(0.06,0.075+sp*0.034,'lowpass',980,210);
         sfxSub(190,58,0.14,0.085+sp*0.035);
         sfxNoise(0.16,0.034+sp*0.024,'bandpass',620*cp,1950*cp,0.02);
         sfxGrain(0.11,0.034,500*cp,1800*cp,0,9);
-        sfxNote(587*cp,0,0.032,0.20);sfxNote(880*cp,0.06,0.030,0.22);sfxBell(1319*cp,0.10,0.016,0.35);break;
+        sfxNote(494*cp,0,0.032,0.20);sfxNote(740*cp,0.06,0.030,0.22);sfxBell(988*cp,0.10,0.016,0.35);break; // 壁蹴りは中音域
       case 'dash': // 風切り（速いほど強く）
         sfxNoise(0.22,0.054+sp*0.044,'bandpass',(380+sp*600)*cp,(2250+sp*1100)*cp);
         sfxNoise(0.15,0.026+sp*0.020,'highpass',1500,2800,0.01);
@@ -3192,8 +3268,8 @@ function playSfx(name,opt){
         sfxNoise(0.12,0.030,'bandpass',2950*cp,720,0.075);        // 通り過ぎて落ちる
         sfxSub(210*cp,82,0.13,0.060,0.020);
         sfxGrain(0.13,0.026,1100*cp,2500*cp,0.02,8);
-        sfxMelody([[659,1],[784,1],[988,1],[1319,2]],0.02,0.045,0.34,0.05); // ギリギリ回避の緊張メロディ
-        sfxBell(1568,0.24,0.030,0.6);sfxSub(120,48,0.22,0.085,0.16);break; // 心臓のドクン
+        sfxMelody([[740,1],[880,1],[740,1],[1109,2]],0.02,0.045,0.34,0.05); // ギリギリ回避の緊張メロディ
+        sfxBell(1480,0.24,0.030,0.6);sfxSub(120,48,0.22,0.085,0.16);break; // 心臓のドクン
       case 'hit': // ワンパン: 破裂＋衝撃＋破片
         sfxDuck(0.05,0.045);                                      // 短い無音
         sfxNoise(0.05,0.175,'highpass',1700,750,0.045);           // 衝撃の頭
@@ -3201,8 +3277,8 @@ function playSfx(name,opt){
         sfxSub(250,30,0.48,0.200,0.045);                          // サブベースの圧
         sfxSub(120,38,0.30,0.090,0.16);                           // 遅れて来る二発目の圧
         sfxGrain(0.38,0.068,650,2600,0.055,23);
-        sfxMelody([[523,1],[659,1],[784,1],[1047,2],[784,1],[1047,3]],0.10,0.065,0.46,0.09); // 決着ファンファーレ
-        sfxChord([523,659,784,1047],0.55,0.022,1.0);sfxBell(2093,0.58,0.038,0.9);
+        sfxMelody([[659,1],[784,1],[1047,3]],0.10,0.065,0.46,0.10); // 決着の三音（優勝メロディと分ける）
+        sfxChord([659,784,1047],0.55,0.022,1.0);sfxBell(2637,0.58,0.038,0.9);
         sfxSub(150,34,0.40,0.120,0.45);sfxGrain(0.60,0.036,1200,3000,0.20,22);break;
       case 'killMotion':{ // キルモーション専用音（2026-12-26 作り直し: 楽器・旋律・リズムを
         // スキンごとに大きく変え、音だけで判別できる形。共通の一撃は廃止し、
@@ -3226,34 +3302,35 @@ function playSfx(name,opt){
         // 歪み水準を超えないよう合計倍率に上限1.20（下げる方向はそのまま効く）。
         killBus.gain.value=0.58*Math.min(sfxVolumeMul()*killVolumeMul(),1.20)*(KILL_NORM[kid]||0.70);
         killBus.connect(audioClean||audioMaster);
+        if(audioVerbIn)killBus.connect(audioVerbIn); // 部屋の響きも付ける
         sfxBus=killBus;
         if(kid==='none'){ // スタンダード: キル芯＋和太鼓＋金管の短い決め（素のキル）
-          sfxKillCore({crack:2400,body:196,weight:1.0,grit:0.4});
+          sfxKillCore({crack:2400,body:196,weight:1.0,grit:0.4,mat:'wood'});
           sfxDrum(110,0.01,0.130,0.55);
-          sfxSeq([523,659,784],0.09,0.09,(fq,at,v,d)=>sfxBrass(fq,at,v,d),0.085,0.42);
-          sfxBrass(1047,0.38,0.080,0.55);
+          sfxSeq([440,587,880],0.09,0.10,(fq,at,v,d)=>sfxBrass(fq,at,v,d),0.085,0.42);
+          sfxBrass(880,0.40,0.080,0.55); // 四度跳躍の決め（紙吹雪と分ける）
         }else if(kid==='explosion'){ // 爆発: 0msで爆発＋ティンパニ連打＋金管の下降
-          sfxKillCore({crack:2000,body:147,weight:1.3,grit:1.0});
+          sfxKillCore({crack:2000,body:147,weight:1.3,grit:1.0,mat:'boom'});
           sfxNoise(0.55,0.110,'lowpass',2800,90,0.01);
           sfxDrum(73,0.02,0.170,0.8); sfxDrum(65,0.26,0.150,0.75); sfxDrum(55,0.52,0.140,0.85);
           sfxSeq([880,740,587,440],0.10,0.13,(fq,at,v,d)=>sfxBrass(fq,at,v,d),0.080,0.45);
           sfxCowbell(0.14,0.045); sfxGrain(0.55,0.032,420,1600,0.28,16);
         }else if(kid==='confetti'){ // 紙吹雪: キル芯＋ポップ→ファンファーレ＋タンバリン
-          sfxKillCore({crack:3000,body:262,weight:0.9,grit:0.7});
+          sfxKillCore({crack:3000,body:262,weight:0.9,grit:0.7,mat:'paper'});
           sfxPop(500,1100,0.01,0.090);
           sfxSeq([523,659,784,1047,784,1047],0.09,0.11,(fq,at,v,d)=>sfxBrass(fq,at,v,d),0.090,0.42);
           [0.09,0.31,0.53,0.75].forEach(at=>sfxTambourine(at,0.055));
-          sfxSeq([523,659,784,988,1175,1319,1568,2093],0.58,0.045,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.065,0.65);
+          sfxSeq([784,1047,1319,1047,1568,2093],0.58,0.055,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.065,0.65); // 跳ね上がる紙吹雪
           sfxHandclap(0.75,0.075); sfxGrain(0.70,0.028,1300,3000,0.14,22);
         }else if(kid==='heart'){ // ハート: 柔らかいキル芯＋鼓動→オルゴールの子守唄
-          sfxKillCore({crack:1800,body:220,weight:0.75,grit:0.15});
+          sfxKillCore({crack:1800,body:220,weight:0.75,grit:0.15,mat:'soft'});
           sfxSub(150,62,0.20,0.100,0.02); sfxSub(140,58,0.18,0.080,0.24);
           sfxPop(650,1250,0.10,0.080);
           sfxSeq([659,784,988,1319,1175,988,784,988],0.16,0.13,(fq,at,v,d)=>sfxMusicBox(fq,at,v,d),0.095,0.9);
           sfxSeq([392,494,587,784],0.16,0.26,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.058,0.95);
           sfxChoir(784,0.55,0.042,0.85);
         }else if(kid==='sakura'){ // 桜吹雪: 琴＋三味線＋篠笛＋和太鼓（和楽器合奏）
-          sfxKillCore({crack:2800,body:175,weight:1.05,grit:0.5});
+          sfxKillCore({crack:2800,body:175,weight:1.05,grit:0.5,mat:'sakura'});
           sfxDrum(98,0.01,0.160,0.68);
           sfxKoto(147,0,0.135,1.10);sfxKoto(293,0,0.125,1.05);
           sfxKoto(440,0.005,0.098,0.95);sfxKoto(587,0.010,0.082,0.90);
@@ -3278,7 +3355,7 @@ function playSfx(name,opt){
           sfxNoise(0.80,0.024,'bandpass',520,2100,0.08);
           sfxGrain(0.80,0.020,1100,2500,0.14,18);
         }else if(kid==='lightning'){ // 雷落とし: 0msで落雷＋ギターリフ＋和太鼓
-          sfxKillCore({crack:3400,body:165,weight:1.2,grit:0.9});
+          sfxKillCore({crack:3400,body:165,weight:1.2,grit:0.9,mat:'electric'});
           sfxTone('sawtooth',2000,165,0.24,0.065,0.01);
           sfxDrum(82,0.02,0.160,0.75);
           sfxSeq([220,220,262,220,330,392],0.09,0.11,(fq,at,v,d)=>sfxGuitar(fq,at,v,d),0.115,0.34);
@@ -3286,22 +3363,22 @@ function playSfx(name,opt){
           sfxNoise(0.75,0.055,'lowpass',640,80,0.22);
           sfxGrain(0.45,0.038,800,3100,0.12,18);
         }else if(kid==='rainbow'){ // 虹の柱: キル芯→マリンバの虹色音階＋スチールドラム
-          sfxKillCore({crack:2900,body:247,weight:0.9,grit:0.5});
+          sfxKillCore({crack:2900,body:247,weight:0.9,grit:0.5,mat:'rainbow'});
           sfxNoise(0.40,0.035,'bandpass',560,3000,0.05);
           sfxSeq([523,587,659,784,880,988,1047,1175],0.09,0.085,(fq,at,v,d)=>sfxMarimba(fq,at,v,d),0.105,0.55);
           sfxSeq([1047,1175,1319,1568],0.78,0.09,(fq,at,v,d)=>sfxSteelDrum(fq,at,v,d),0.080,0.8);
-          sfxSeq([784,988,1175,1568,2093],0.35,0.05,(fq,at,v,d)=>sfxHarp(fq,at,v,d),0.065,0.8);
+          sfxSeq([659,880,1175,1568],0.35,0.06,(fq,at,v,d)=>sfxHarp(fq,at,v,d),0.065,0.8); // 虹は四音の弧
           sfxSub(196,44,0.4,0.120,0.10); sfxSub(262,48,0.45,0.120,0.78);
           sfxShaker(0.4,0.035,0.3); sfxShaker(0.85,0.035,0.3);
         }else if(kid==='galaxy'){ // 銀河爆発 SSR: 宇宙スウープ＋ガラス4音＋コイン（Roblox編）
-          sfxKillCore({crack:2600,body:131,weight:1.15,grit:0.7});
+          sfxKillCore({crack:2600,body:131,weight:1.15,grit:0.7,mat:'cosmic'});
           sfxTheremin(392,1568,0.01,0.05,0.30);
           sfxDrum(65,0.02,0.15,0.6);
-          sfxSeq([587,880,1175,1568],0.10,0.085,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.095,0.7);
-          [392,587].forEach(fq=>sfxPad(fq,0.10,0.03,0.65));
-          sfxCoin(0.48,0.065); sfxSparkle(0.50,0.045,4);
+          sfxSeq([740,1109,880,1480],0.10,0.09,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.095,0.7); // 全音階の浮遊
+          [370,554].forEach(fq=>sfxPad(fq,0.10,0.03,0.65));
+          sfxCoin(0.48,0.065); sfxSparkle(0.50,0.040,4,1175,0.07); // 低くゆっくりの星屑
         }else if(kid==='void'){ // 深淵 SSR: 落ちるブーン＋低い合唱2音＋沈む鐘（Roblox編・短く暗く）
-          sfxKillCore({crack:1700,body:110,weight:1.2,grit:0.5});
+          sfxKillCore({crack:1700,body:110,weight:1.2,grit:0.5,mat:'abyss'});
           sfxBoing(0.01,0.11,false);
           sfxTheremin(740,110,0.01,0.055,0.38);
           sfxChoir(147,0.05,0.09,0.65); sfxChoir(220,0.05,0.065,0.65);
@@ -3309,14 +3386,14 @@ function playSfx(name,opt){
           sfxSeq([440,349,262],0.16,0.10,(fq,at,v,d)=>sfxClarinet(fq,at,v,d),0.085,0.42);
           sfxBell(196,0.42,0.055,0.7); sfxDrum(55,0.24,0.14,0.6);
         }else if(kid==='xmas'){ // 聖夜のプレゼント SSR: 箱ポップ＋グロッケン5音＋そりの鈴（Roblox編）
-          sfxKillCore({crack:3100,body:262,weight:0.8,grit:0.35});
-          sfxPop(700,1500,0.01,0.095); sfxBonk(0.02,0.09,660);
-          sfxSeq([784,1047,988,1175,1568],0.07,0.085,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.11,0.68);
+          sfxKillCore({crack:3100,body:262,weight:0.8,grit:0.35,mat:'xmas'});
+          sfxPop(700,1500,0.01,0.095); sfxWoodblock(1400,0.02,0.085); // 箱の蓋（神罰のボンクと分ける）
+          sfxSeq([1047,784,1319,1175,1568],0.07,0.085,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.11,0.68); // 跳ねる聖夜の輪郭
           sfxSeq([523,659,784],0.05,0.02,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.06,0.65);
-          [0.02,0.20,0.38,0.54].forEach(at=>sfxSleighBell(at,0.06));
-          sfxSparkle(0.52,0.05,4);
+          [0.02,0.30].forEach(at=>sfxSleighBell(at,0.065));
+          sfxSparkle(0.52,0.045,4,2093,0.04); // 高く速い雪の粒
         }else if(kid==='divine'){ // 神罰 LEGEND: 鐘ボンク＋弦楽/金管3打＋合唱（Roblox編・特別枠で少し長め）
-          sfxKillCore({crack:2200,body:123,weight:1.2,grit:0.45});
+          sfxKillCore({crack:2200,body:123,weight:1.2,grit:0.45,mat:'holy'});
           sfxBonk(0.01,0.13,262);
           [0,0.22,0.44].forEach((at,i)=>{
             sfxDrum(i===1?82:65,at,0.15,0.5);
@@ -3325,8 +3402,8 @@ function playSfx(name,opt){
             [220,330].forEach(fq=>sfxBrass(fq,at+0.015,0.032,0.34));
           });
           sfxOrgan(55,0,0.032,0.95); sfxChoir(523,0.48,0.035,0.55);
-          sfxSeq([880,1047,1319],0.46,0.07,(fq,at,v,d)=>sfxHarp(fq,at,v,d),0.05,0.55);
-          sfxSparkle(0.66,0.045,3);
+          sfxSeq([659,988,1319],0.46,0.09,(fq,at,v,d)=>sfxHarp(fq,at,v,d),0.05,0.55); // 天の階段はゆっくり
+          sfxHarp(1760,0.66,0.045,0.7); // 締めは天のハープ一音（キラキラ使い回し廃止）
         }
         sfxBus=null;
         break;}
@@ -3347,8 +3424,8 @@ function playSfx(name,opt){
         sfxSub(210,34,0.30,0.170,0.030);
         sfxNoise(0.26,0.040,'bandpass',700,2100,0.05);            // 駆け上がるざわめき
         sfxGrain(0.24,0.034,800,2300,0.06,12);
-        sfxMelody([[523,1],[659,1],[784,1],[1047,2]],0.03,0.060,0.40,0.06); // GOのファンファーレ
-        sfxChord([523,659,784],0.28,0.020,0.8);sfxBell(2093,0.30,0.034,0.8);break;
+        sfxMelody([[587,1],[587,1],[880,2]],0.03,0.060,0.40,0.07); // GOの号砲（同音連打→跳躍）
+        sfxChord([587,740,880],0.28,0.020,0.8);sfxBell(2349,0.30,0.034,0.8);break;
       case 'win': // 衝撃のアクセント＋ざわめきっぽいノイズの盛り上がり
         sfxDuck(0.14,0.035);
         sfxNoise(0.05,0.140,'highpass',1600,800,0.035);
@@ -3370,7 +3447,7 @@ function playSfx(name,opt){
         sfxNoise(0.025,0.055,'highpass',2200,1500);
         sfxTone('sine',320,170,0.035,0.022);
         sfxGrain(0.04,0.014,900,1600,0,3);
-        sfxNote(880,0,0.028,0.14);sfxNote(1319,0.045,0.024,0.16);break;
+        sfxNote(740,0,0.028,0.14);sfxNote(1109,0.045,0.024,0.16);break;
       case 'streak':{ // 連勝ジングル（連勝数が増えるほど高く派手に）
         const st=clamp((opt&&opt.streak)||2,2,5),d0=(opt&&opt.delay)||0.38;
         const base=[523,587,659,784,880][st-2]||784;
@@ -3381,9 +3458,9 @@ function playSfx(name,opt){
       case 'matchPoint':{ // MATCH POINTの緊張ジングル
         const d0=(opt&&opt.delay)||0.38;
         sfxSub(130,44,0.24,0.130,d0);sfxSub(130,44,0.24,0.110,d0+0.28); // 心臓の鼓動
-        sfxMelody([[523,1],[622,1],[784,1],[1047,2]],d0+0.05,0.055,0.42,0.11);
+        sfxMelody([[466,1],[622,1],[466,1],[932,2]],d0+0.05,0.055,0.42,0.11); // 不穏な往復
         sfxChord([262,311,392,523],d0+0.30,0.020,1.0);
-        sfxBell(1568,d0+0.42,0.030,0.8);break;}
+        sfxBell(1865,d0+0.42,0.030,0.8);break;}
     }
   }catch(e){ /* 音の失敗でゲームを止めない */ }
 }
