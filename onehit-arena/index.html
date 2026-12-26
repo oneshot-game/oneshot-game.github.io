@@ -322,7 +322,8 @@
       <div id="lobbyHead">
         <h2>ONE SHOT ロビー</h2>
         <div class="lobbyMeta">
-          <span class="lobbyPill" id="lobbyCoins">コイン ∞</span>
+          <span class="lobbyPill hidden" id="devBadge" style="border-color:#ff8ad8;color:#ffd6ff">DEV</span>
+          <span class="lobbyPill" id="lobbyCoins">コイン 300</span>
           <span class="lobbyPill green" id="lobbyPreregCount">事前登録 … 人</span>
           <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-oneshot-randomcpu</div>
         </div>
@@ -518,8 +519,8 @@
     <div id="lockerPanel" class="hidden">
       <h2>スキンロッカー／ショップ</h2>
       <button id="lockerCloseTopBtn">閉じる</button>
-      <div id="lockerCoins">コイン ∞</div>
-      <div id="lockerNote">今はコイン無限。全部のスキンを買えるよ。</div>
+      <div id="lockerCoins">コイン 300</div>
+      <div id="lockerNote">対戦と、試合の合間の報酬広告でコインを稼げるよ。</div>
       <div class="btnRow">
         <button class="smallBtn lockerTab" data-cat="setpack" style="border-color:#ffd23d">一式パック</button>
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
@@ -591,7 +592,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-server-auth';
+const BUILD_VERSION='v2026.12.26-server-auth-dev';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2120,9 +2121,31 @@ function sanitizeSkins(){
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
-// コイン無限（2026-12-25 21:01 本人指示で戻した）。全部のスキンを買える。
-// 報酬広告・広告なしパックの仕組みはそのまま残してある。
-const COINS_INFINITE=true;
+// devモード（2026-12-26 本人指示「今のモードをdevで俺だけのモードにできる？」）:
+// コイン無限・全部買える状態は、本人の端末だけ有効なdevモードにする。
+// ?dev=1 で入ってその端末に保存され、?dev=0 で出る。ロビーの版表示を
+// 7回タップでも切り替わる（隠し切替）。通常プレイヤーにはコイン無限は見えない。
+const DEV_MODE_KEY='onehit-dev-mode';
+let devMode=(()=>{ try{
+  const q=new URLSearchParams(location.search).get('dev');
+  if(q==='1'){ localStorage.setItem(DEV_MODE_KEY,'1');return true; }
+  if(q==='0'){ localStorage.removeItem(DEV_MODE_KEY);return false; }
+  return localStorage.getItem(DEV_MODE_KEY)==='1';
+}catch(e){ return false; } })();
+function coinsInfinite(){ return devMode; }
+function setDevMode(on){
+  devMode=!!on;
+  try{ if(devMode)localStorage.setItem(DEV_MODE_KEY,'1');else localStorage.removeItem(DEV_MODE_KEY); }catch(e){}
+  syncDevBadge();syncRewardedButtons();
+  if(typeof refreshLobby==='function')refreshLobby();
+  if(typeof renderLocker==='function'&&typeof lockerOpen!=='undefined'&&lockerOpen)renderLocker();
+}
+function syncDevBadge(){
+  const b=document.getElementById('devBadge');
+  if(b)b.classList.toggle('hidden',!devMode);
+  const bv=document.getElementById('buildVersion');
+  if(bv)bv.textContent=BUILD_VERSION+(devMode?' DEV':'');
+}
 const REWARDED_COINS=100; // 報酬広告1回・広告なし特典1回でもらえるコイン
 const NO_ADS_PRICE_LABEL='500円'; // Google Play側でも同じ価格で登録する
 let rewardedBusy=false;          // 広告表示・購入処理中
@@ -2148,8 +2171,8 @@ function syncRewardedButtons(){
     nb.disabled=!!settings.noAds||rewardedBusy;
   }
   const note=document.getElementById('lockerNote');
-  if(note)note.textContent=COINS_INFINITE
-    ?'今はコイン無限。全部のスキンを買えるよ。'
+  if(note)note.textContent=coinsInfinite()
+    ?'DEVモード：コイン無限。全部のスキンを買えるよ。'
     :settings.noAds
     ?'広告なし購入済み。試合の合間に動画なしでコインを受け取れるよ。'
     :'対戦と、試合の合間の報酬広告でコインを稼げるよ。';
@@ -2216,7 +2239,7 @@ window.__oneShotNoAdsResult=function(owned,error,priceLabel){
   else if(owned)setRewardedStatus('広告なしが有効だよ。試合の合間に動画なしでコインを受け取れる。');
   syncRewardedButtons();
 };
-function coinsLabel(){ return COINS_INFINITE?'コイン ∞':'コイン '+settings.coins; }
+function coinsLabel(){ return coinsInfinite()?'コイン ∞':'コイン '+settings.coins; }
 function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,bullet:settings.skins.bullet||'standard',aura:'none',motion:'none',foot:'none',kill:settings.skins.kill,bg:settings.skins.bg}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
@@ -10713,11 +10736,11 @@ function renderSetPacks(){
   }
 }
 function buySetPack(pack){
-  if(!COINS_INFINITE&&settings.coins<pack.price){
+  if(!coinsInfinite()&&settings.coins<pack.price){
     setRewardedStatus('コインが足りない（あと'+(pack.price-settings.coins)+'コイン）。');
     playSfx('ui');return;
   }
-  if(!COINS_INFINITE)settings.coins-=pack.price;
+  if(!coinsInfinite())settings.coins-=pack.price;
   for(const [cat,id] of Object.entries(pack.items)){
     if(!settings.ownedSkins[cat].includes(id))settings.ownedSkins[cat].push(id);
     settings.skins[cat]=id;
@@ -10727,7 +10750,7 @@ function buySetPack(pack){
   lockerPreview=Object.assign({},settings.skins,pack.items);
   renderLocker();syncRewardedButtons();
   if(typeof lobbyOpen!=='undefined'&&lobbyOpen)refreshLobby();
-  setRewardedStatus(pack.label+'を装備したよ（'+pack.price.toLocaleString()+'コイン'+(COINS_INFINITE?'／今はコイン無限':'')+'）。');
+  setRewardedStatus(pack.label+'を装備したよ（'+pack.price.toLocaleString()+'コイン'+(coinsInfinite()?'／DEV・コイン無限':'')+'）。');
   playSfx('ui');
 }
 document.getElementById('rewardedLockerBtn').addEventListener('pointerdown',e=>{
@@ -10779,7 +10802,17 @@ applyCamFollowSetting();
 applyPracticeDelaySetting();
 applyDopaModeSetting();
 applyMatchSkins(p1);
-{ const bv=document.getElementById('buildVersion');if(bv)bv.textContent=BUILD_VERSION; }
+{ const bv=document.getElementById('buildVersion');
+  if(bv){ let devTaps=0,devTapAt=0;
+    bv.addEventListener('pointerdown',()=>{ const now=performance.now();
+      if(now-devTapAt>2500)devTaps=0; devTapAt=now; devTaps++;
+      if(devTaps>=7){ devTaps=0;setDevMode(!devMode);
+        onlineSetStatus(devMode?'DEVモード ON（この端末だけコイン無限）':'DEVモード OFF','');
+        if(devMode)onlineOpenPanel('menu'); }
+    });
+  }
+  syncDevBadge();
+}
 updateLearnInfo();
 
 
@@ -11044,7 +11077,7 @@ function drawLockerPreview(){
       const equipped=setPackEquipped(pack),owned=setPackOwned(pack);
       btn.disabled=equipped;
       btn.textContent=equipped?'一式装備中':owned?'一式を装備する':
-        COINS_INFINITE?'購入して一式装備（1,000コイン／コイン無限）':'購入して一式装備（1,000コイン）';
+        coinsInfinite()?'購入して一式装備（DEV・コイン無限）':'購入して一式装備（1,000コイン）';
     }
   }else{
     const item=skinItem(lockerTab,combo[lockerTab]);
@@ -11054,9 +11087,9 @@ function drawLockerPreview(){
     if(btn){
       const owned=settings.ownedSkins[lockerTab].includes(item.id);
       const equipped=settings.skins[lockerTab]===item.id;
-      btn.disabled=equipped||(!owned&&item.reward&&!COINS_INFINITE);
+      btn.disabled=equipped||(!owned&&item.reward&&!coinsInfinite());
       btn.textContent=equipped?'装備中':owned?'装備する':
-        COINS_INFINITE?'購入して装備（コイン無限）':
+        coinsInfinite()?'購入して装備（DEV・コイン無限）':
         item.reward?item.reward+'（未入手）':'購入して装備（'+item.price+'コイン）';
     }
   }
@@ -11311,12 +11344,12 @@ function lockerAction(){
   const st=document.getElementById('lockerStatus');
   const owned=settings.ownedSkins[lockerTab].includes(item.id);
   if(!owned){
-    if(item.reward&&!COINS_INFINITE){ if(st)st.textContent=item.reward+'スキンだよ。'+(item.reward==='バトルパス報酬'?'バトルパスで入手できるよ。':'大会で入手できる予定。');return; }
-    if(!COINS_INFINITE&&settings.coins<item.price){
+    if(item.reward&&!coinsInfinite()){ if(st)st.textContent=item.reward+'スキンだよ。'+(item.reward==='バトルパス報酬'?'バトルパスで入手できるよ。':'大会で入手できる予定。');return; }
+    if(!coinsInfinite()&&settings.coins<item.price){
       if(st)st.textContent='コインが足りない（あと'+(item.price-settings.coins)+'コイン）。対戦か報酬広告で稼ごう。';
       return;
     }
-    if(!COINS_INFINITE)settings.coins-=item.price;
+    if(!coinsInfinite())settings.coins-=item.price;
     settings.ownedSkins[lockerTab].push(item.id);
     if(st)st.textContent=item.label+'を購入したよ！';
   }else if(st)st.textContent=item.label+'を装備したよ。';
@@ -11390,7 +11423,8 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,openLobby,closeLobby,refreshLobby,lobbyState:()=>({open:lobbyOpen,rank:document.getElementById('lobbyRank').textContent,coins:document.getElementById('lobbyCoins').textContent,prereg:document.getElementById('lobbyPreregCount').textContent,equip:document.getElementById('lobbyEquipList').textContent}),setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
-    skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
+    devMode:()=>devMode,setDevMode:(on)=>{setDevMode(on);return devMode;},
+    skinState:()=>({coins:settings.coins,coinsInfinite:coinsInfinite(),devMode,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
