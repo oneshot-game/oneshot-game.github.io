@@ -246,7 +246,7 @@
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <div id="preregPanel" class="hidden">
       <h2>ONE SHOT 事前登録</h2>
-      <p>アプリ公開時に、<b>事前登録限定スキンのコード</b>をメールで送るよ。</p>
+      <p>アプリ公開時に、<b>事前登録限定スキンのコード</b>をメールで送るよ。<br>登録すると<b>認証メール</b>が届くから、リンクを開いて確定してね。</p>
       <div id="preregCount">現在 … 人が事前登録中</div>
       <div>
         <input id="preregEmail" type="email" placeholder="メールアドレス" autocomplete="email" inputmode="email">
@@ -263,7 +263,7 @@
       <div class="privacy">
         <b>プライバシーポリシー</b><br>
         ・集めるのはメールアドレスだけです。名前などは聞きません。<br>
-        ・使い道は、アプリ公開のお知らせと限定スキンのコード送付だけです。それ以外の目的には使いません。<br>
+        ・使い道は、登録確認の認証メール、アプリ公開のお知らせ、限定スキンのコード送付だけです。認証が済むまで登録人数には数えず、未認証のアドレスは24時間で削除されます。それ以外の目的には使いません。<br>
         ・メールアドレスを公開したり、第三者に渡したりしません。画面に出るのは登録人数だけです。<br>
         ・配信停止（登録解除）は、この画面でメールアドレスを入れて「登録を解除する」を押せばいつでもできます。解除するとアドレスは削除されます。
       </div>
@@ -401,7 +401,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-christmas';
+const BUILD_VERSION='v2026.12.26-prereg-confirm';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -9255,8 +9255,12 @@ async function preregSend(path){
     if(r.ok&&d.ok){
       if(typeof d.count==='number')preregSetCount(d.count);
       if(path==='/register'){
-        msg.textContent=d.already?'そのアドレスは登録済みだよ。公開をお楽しみに！':'事前登録完了！公開時に限定スキンのコードを送るね';
-        try{localStorage.setItem('oneshot-prereg','1');}catch(e){}
+        if(d.status==='pending'){
+          msg.textContent='認証メールを送ったよ！メール内のリンクを開いて「登録を確定する」を押してね（24時間有効）';
+        }else{
+          msg.textContent=d.already?'そのアドレスは登録済みだよ。公開をお楽しみに！':'事前登録完了！公開時に限定スキンのコードを送るね';
+          try{localStorage.setItem('oneshot-prereg','1');}catch(e){}
+        }
       }else{
         msg.textContent='登録を解除したよ。アドレスは削除済み';
         try{localStorage.removeItem('oneshot-prereg');}catch(e){}
