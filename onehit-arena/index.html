@@ -362,7 +362,7 @@
       </div>
       <div id="lobbyMain">
         <div class="lobbyCard">
-          <div id="lobbyProfileName">あなた</div>
+          <div id="lobbyProfileName">ゲスト</div>
           <div id="lobbyLevel">プレイヤーLv1</div>
           <div id="lobbyRank">ランク ブロンズ 1000</div>
           <div id="lobbyBpLevel">バトルパスLv1（最大20）</div>
@@ -625,7 +625,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-account-fix';
+const BUILD_VERSION='v2026.12.26-username-banner';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2234,6 +2234,8 @@ async function accountFetch(path,opts){
   if(!res.ok)throw new Error(data.error||('通信エラー '+res.status));
   return data;
 }
+function myDisplayName(){ return accountName||'ゲスト'; }
+function cleanDisplayName(v){ return (typeof v==='string'&&/^[\p{L}\p{N}_-]{3,16}$/u.test(v))?v:'ゲスト'; }
 function accountSyncUi(){
   const el=document.getElementById('lobbyAccountName');
   if(el)el.textContent=accountName?('ログイン中: '+accountName+(accountDev?'（DEV）':'')):'';
@@ -2241,6 +2243,9 @@ function accountSyncUi(){
   if(lo)lo.classList.toggle('hidden',!accountName);
   const btn=document.getElementById('lobbyAccountBtn');
   if(btn)btn.textContent=accountName?('アカウント: '+accountName):'アカウント';
+  const pn=document.getElementById('lobbyProfileName');
+  if(pn)pn.textContent=accountName||'ゲスト';
+  if(typeof refreshLobby==='function')refreshLobby();
 }
 async function accountAfterAuth(data){
   accountName=data.name;accountDev=!!data.dev;
@@ -4885,7 +4890,7 @@ const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // オンライン遅延対策モード: replay=入力タイムライン+リプレイ調停（本命）、
 // adaptive=適応補正のみ、old=従来。?netmode= で切替（計測・切り分け用）。
 const ONLINE_NET_MODE=(()=>{ try{ return new URLSearchParams(location.search).get('netmode')||'replay'; }catch(e){ return 'replay'; } })();
-const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,oppLevel:null,oppRatingKnown:false,ratingApplied:false,matchmaking:false,
+const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,oppLevel:null,oppName:null,oppRatingKnown:false,ratingApplied:false,matchmaking:false,
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
   lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
   pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,peerLegacy:false,rttMin:9999,
@@ -5380,7 +5385,7 @@ function onlineOnData(data){
     online.serverAuth=!!msg.server;
     online.transport=msg.server?(msg.bot?'bot':'server'):(online.transport==='direct'?'direct':(online.ws?'relay':online.transport));
     online.peerLegacy=!msg.v;
-    if(isFinite(msg.rating)){online.oppRating=msg.rating;online.oppRatingKnown=true;} if(isFinite(msg.level))online.oppLevel=msg.level;
+    if(isFinite(msg.rating)){online.oppRating=msg.rating;online.oppRatingKnown=true;} if(isFinite(msg.level))online.oppLevel=msg.level; online.oppName=cleanDisplayName(msg.name);
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(msg.mapId)applyMap(msg.mapId);
     const epochChanged=msg.epoch&&msg.epoch!==online.epoch;
@@ -5388,16 +5393,16 @@ function onlineOnData(data){
     else if(msg.epoch)online.epoch=msg.epoch;
     if(mode!=='online')startOnlineMatch(online.role||'guest');
     if(msg.skins)applySkinsToFighter(onlineOpp(),msg.skins); // 相手のスキン
-    if(!msg.server)onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+    if(!msg.server)onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
   }else if(msg.t==='ready'&&online.role==='host'){
     online.peerLegacy=!msg.v;
     // 遮蔽物マップを知らない旧版ゲストとは、そのマップを使わず
     // スタンダードで対戦する（相手の画面と食い違わせない）。
     if((msg.v||0)<(MAP_MIN_VERSION[currentMap.id]||0)){
       applyMap('arena');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
     }
-    if(isFinite(msg.rating)){online.oppRating=msg.rating;online.oppRatingKnown=true;} if(isFinite(msg.level))online.oppLevel=msg.level;
+    if(isFinite(msg.rating)){online.oppRating=msg.rating;online.oppRatingKnown=true;} if(isFinite(msg.level))online.oppLevel=msg.level; online.oppName=cleanDisplayName(msg.name);
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(mode!=='online')startOnlineMatch('host');
     if(msg.skins)applySkinsToFighter(p2,msg.skins); // ゲストのスキン（旧版は申告なし）
@@ -5460,11 +5465,11 @@ function onlineWireConn(conn,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
     }
   });
   conn.on('close',()=>{
@@ -5514,7 +5519,7 @@ function onlineStartRelayMatch(){
   online.rtcState=null;online.transport='relay';
   onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
   startOnlineMatch('host');
-  onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+  onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
   onlineSend(onlineSnapshot());
 }
 function onlineHostPeerArrived(){
@@ -5541,15 +5546,15 @@ function onlineWireDirectChannel(dc,role){
       // 対戦中に直接接続が開いた: 送信経路だけ切り替える（試合はそのまま）
       onlineSetStatus('直接接続に切り替えたよ。','');
       if(role==='host')onlineSend(onlineSnapshot());
-      else onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      else onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
     }else if(role==='host'){
       onlineSetStatus('直接接続できた！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('直接接続できた！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -5676,7 +5681,7 @@ function onlineTryRelay(role,code){
         // サーバー権威: 両者とも入力だけを送る。readyでスキン等を申告し、
         // 2人そろったらサーバーが試合を始める（直接接続交渉はしない）。
         const sendReady=()=>onlineRelaySend({t:'ready',v:5,mapId:currentMap.id,
-          rating:online.myRating||loadRating().rating,level:playerLevel(),
+          rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),
           ranked:online.ranked,skins:localSkinPayload(),
           skinIdx:skinIdxArr(onlineSelf())});
         if(role==='host'){
@@ -6067,11 +6072,11 @@ function onlineWireDataChannel(dc,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。','');
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),name:myDisplayName(),ranked:online.ranked,skins:localSkinPayload()});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -9906,7 +9911,9 @@ function drawVsBanner(){
     ctx.textAlign='center';
     ctx.font='bold 34px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
-    ctx.strokeText(f.name,sd.x,128);ctx.fillText(f.name,sd.x,128);
+    { const isSelfName=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
+      const dispName=isSelfName?myDisplayName():(mode==='online'?(online.oppName||'ゲスト'):f.name);
+      ctx.strokeText(dispName,sd.x,128);ctx.fillText(dispName,sd.x,128); }
     ctx.font='bold 17px sans-serif';ctx.fillStyle='#ffe9a8';
     ctx.fillText(cs.label,sd.x,156);
     ctx.font='14px sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';
