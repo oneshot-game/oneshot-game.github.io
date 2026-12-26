@@ -459,6 +459,12 @@
       <p>名前＋パスワードで登録・ログインできるよ。コイン・スキン・レベル・レートがアカウントに保存されて、端末が変わっても引き継げる。パスワードはサーバーでハッシュ化して保存する（平文では保存しない）。</p>
       <div><input id="accountName" maxlength="16" placeholder="名前（3〜16文字）" autocomplete="username"></div>
       <div><input id="accountPassword" type="password" maxlength="72" placeholder="パスワード（6文字以上）" autocomplete="current-password"></div>
+      <div id="accountChangePassword" class="hidden">
+        <p style="margin-top:10px">パスワード変更（ログイン中だけ）</p>
+        <div><input id="accountCurrentPassword" type="password" maxlength="72" placeholder="今のパスワード" autocomplete="current-password"></div>
+        <div><input id="accountNewPassword" type="password" maxlength="72" placeholder="新しいパスワード（6文字以上）" autocomplete="new-password"></div>
+        <div class="btnRow"><button class="smallBtn" id="accountChangePasswordBtn" style="border-color:#8df5ff;background:rgba(80,200,255,.25)">パスワードを変更する</button></div>
+      </div>
       <div id="accountStatus"></div>
       <div class="btnRow">
         <button class="smallBtn" id="accountRegisterBtn" style="border-color:#8dffb0;background:rgba(80,255,160,.25)">登録する</button>
@@ -744,7 +750,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-pc-layout';
+const BUILD_VERSION='v2026.12.26-password-change';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2351,6 +2357,8 @@ function accountSyncUi(){
   if(el)el.textContent=accountName?('ログイン中: '+accountName+(accountDev?'（DEV）':'')):'';
   const lo=document.getElementById('accountLogoutBtn');
   if(lo)lo.classList.toggle('hidden',!accountName);
+  const cp=document.getElementById('accountChangePassword');
+  if(cp)cp.classList.toggle('hidden',!accountName);
   const btn=document.getElementById('lobbyAccountBtn');
   if(btn)btn.textContent=accountName?('アカウント: '+accountName):'アカウント';
   const pn=document.getElementById('lobbyProfileName');
@@ -2405,6 +2413,21 @@ function openAccount(){
   document.getElementById('accountPanel').classList.remove('hidden');
   accountSyncUi();
   if(accountName)accountSetStatus(accountName+' でログイン中だよ。'+(accountDev?'開発者アカウント（DEV有効）。':''));
+}
+async function accountChangePassword(){
+  if(!accountName){ accountSetStatus('ログインしてから変更してね。');return; }
+  const currentPassword=document.getElementById('accountCurrentPassword').value||'';
+  const newPassword=document.getElementById('accountNewPassword').value||'';
+  if(newPassword.length<6){ accountSetStatus('新しいパスワードは6文字以上だよ。');return; }
+  accountSetStatus('パスワードを変更してるよ…');
+  try{
+    await accountFetch('/account/change-password',{method:'POST',
+      body:JSON.stringify({currentPassword,newPassword})});
+    document.getElementById('accountCurrentPassword').value='';
+    document.getElementById('accountNewPassword').value='';
+    document.getElementById('accountPassword').value='';
+    accountSetStatus('パスワードを変更したよ。次から新しいパスワードでログインしてね。');
+  }catch(e){ accountSetStatus(e.message||'変更できなかったよ'); }
 }
 function closeAccount(){ document.getElementById('accountPanel').classList.add('hidden'); }
 setInterval(()=>{ accountSaveNow(false); },5000);
@@ -2950,6 +2973,7 @@ bindOnlineTap('lobbyAccountBtn',()=>openAccount());
 bindOnlineTap('accountCloseBtn',()=>closeAccount());
 bindOnlineTap('accountRegisterBtn',()=>accountRegisterOrLogin('register'));
 bindOnlineTap('accountLoginBtn',()=>accountRegisterOrLogin('login'));
+bindOnlineTap('accountChangePasswordBtn',()=>accountChangePassword());
 bindOnlineTap('accountLogoutBtn',async()=>{
   try{ await accountFetch('/account/logout',{method:'POST',body:'{}'}); }catch(e){}
   try{ localStorage.removeItem(ACCOUNT_TOKEN_KEY);localStorage.removeItem(ACCOUNT_NAME_KEY); }catch(e){}
