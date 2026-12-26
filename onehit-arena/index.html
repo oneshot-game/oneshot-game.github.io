@@ -63,7 +63,7 @@
   /* 配置編集中、非表示設定の操作は半透明で見せて再表示・調整できるようにする */
   #game.layoutEditing .touch.layoutHidden { opacity:.32; filter:grayscale(1); outline-color:rgba(255,90,90,.95); outline-style:dotted; }
   #game.layoutEditing .touch.layoutHidden.selected { outline-color:#8df5ff; outline-style:solid; }
-  #overlay { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; background:rgba(5,8,25,.72); border-radius:10px; color:#fff; text-align:center; padding:10px 16px; }
+  #overlay { position:absolute; inset:0; z-index:22; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; touch-action:pan-y; -webkit-overflow-scrolling:touch; background:#050819; border-radius:10px; color:#fff; text-align:center; padding:10px 16px; }
   #overlay h1 { font-size:min(6vw,38px); font-size:clamp(20px,4cqw,38px); letter-spacing:.14em; margin-bottom:2px; text-shadow:0 3px 0 #243b8f,0 6px 18px rgba(0,0,0,.6); }
   #overlay p { font-size:min(3vw,13px); font-size:clamp(9px,1.55cqw,13px); line-height:1.38; color:#cfdcff; }
   #startBtn { margin-top:6px; padding:8px 32px; font-size:16px; font-weight:bold; color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 0 #b96a1e,0 10px 24px rgba(0,0,0,.5); }
@@ -104,7 +104,7 @@
   #titleHelp[open] summary { margin-bottom:5px; }
   #fullscreenBtn { position:absolute; z-index:11; right:10px; top:10px; padding:7px 14px; font-size:12px; font-weight:bold; color:#fff; background:rgba(10,16,44,.78); border:2px solid rgba(141,245,255,.65); border-radius:999px; cursor:pointer; }
   #fullscreenBtn:active { background:rgba(80,200,255,.45); }
-  #iosGuide { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,90%); padding:18px; text-align:center; color:#fff; background:rgba(10,16,44,.96); border:2px solid rgba(141,245,255,.7); border-radius:18px; font-size:15px; line-height:1.7; }
+  #iosGuide { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px,90%); padding:18px; text-align:center; color:#fff; background:#0a102c; border:2px solid rgba(141,245,255,.7); border-radius:18px; font-size:15px; line-height:1.7; }
   #iosGuide b { color:#ffe259; }
   #iosGuide button { margin-top:10px; padding:8px 28px; font-size:14px; font-weight:bold; color:#08122e; background:#ffe259; border:none; border-radius:999px; cursor:pointer; }
   #stopBtn { position:absolute; z-index:8; left:50%; top:13.5%; transform:translateX(-50%); padding:8px 14px; font-size:13px; font-weight:bold; color:#fff; background:rgba(10,16,44,.72); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; }
@@ -132,7 +132,7 @@
   #practiceCenterControls { position:absolute; z-index:8; left:50%; bottom:12px; transform:translateX(-50%); display:flex; gap:10px; justify-content:center; align-items:center; }
   #practiceTurretBtn { padding:10px 18px; min-height:44px; font-size:14px; font-weight:bold; color:#fff; background:rgba(10,16,44,.78); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; white-space:nowrap; }
   #practiceDelayBtn { padding:10px 18px; min-height:44px; font-size:14px; font-weight:bold; color:#ffe9a8; background:rgba(10,16,44,.78); border:2px solid rgba(255,226,89,.55); border-radius:999px; cursor:pointer; white-space:nowrap; }
-  #onlinePanel { width:min(620px,96%); margin-top:6px; padding:10px 12px; background:rgba(10,16,44,.92); border:2px solid rgba(141,245,255,.55); border-radius:16px; }
+  #onlinePanel { width:min(620px,96%); margin-top:6px; padding:10px 12px; background:#0a102c; border:2px solid rgba(141,245,255,.55); border-radius:16px; }
   #onlinePanel h2 { font-size:clamp(15px,2.4cqw,20px); margin-bottom:4px; }
   #onlineCode { font-size:clamp(22px,4cqw,32px); font-weight:bold; letter-spacing:.18em; color:#ffe259; min-height:1.2em; }
   #onlineStatus { min-height:2.6em; margin-top:4px; font-size:clamp(10px,1.6cqw,12px); line-height:1.45; color:#cfdcff; }
@@ -164,16 +164,16 @@
   #onlineWaitCancelBtn { font-size:14px; padding:9px 34px; border-color:#ff8a8a; background:rgba(255,90,90,.25); }
   #onlineJoinCode { width:150px; padding:7px 10px; font-size:16px; font-weight:bold; text-align:center; letter-spacing:.14em; text-transform:uppercase; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; }
   #onlineManualText { width:96%; height:64px; margin-top:6px; padding:7px; font-size:10px; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:10px; resize:none; }
-  #settingsPanel { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(620px,96%); max-height:96%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,245,255,.7); border-radius:18px; }
+  #settingsPanel { position:absolute; z-index:24; left:50%; top:50%; transform:translate(-50%,-50%); width:min(620px,96%); max-height:96%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:#0a102c; border:2px solid rgba(141,245,255,.7); border-radius:18px; }
   #settingsPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:6px; }
   #settingsPanel h3 { font-size:13px; color:#ffe9a8; margin:10px 0 2px; }
   .volRow { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:6px; font-size:13px; font-weight:bold; }
   .volRow label { min-width:86px; text-align:right; }
   .volRow input[type=range] { width:min(280px,46%); accent-color:#ffe259; }
   .volRow .volVal { min-width:44px; text-align:left; color:#ffe9a8; }
-  #battlePassPanel{position:absolute;inset:0;z-index:21;display:flex;align-items:center;justify-content:center;background:rgba(8,12,28,.55)}
+  #battlePassPanel{position:absolute;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:#050819}
   #battlePassPanel.hidden{display:none}
-  #battlePassBox{width:min(680px,94%);max-height:94%;overflow:auto;background:linear-gradient(160deg,rgba(26,32,68,.97),rgba(14,18,40,.97));border:2px solid rgba(255,214,90,.65);border-radius:16px;padding:12px 16px;color:#fff;box-shadow:0 14px 44px rgba(0,0,0,.55)}
+  #battlePassBox{width:min(680px,94%);max-height:94%;overflow:auto;background:linear-gradient(160deg,#1a2044,#0e1228);border:2px solid rgba(255,214,90,.65);border-radius:16px;padding:12px 16px;color:#fff;box-shadow:0 14px 44px rgba(0,0,0,.55)}
   #battlePassBox h2{margin:0;font-size:22px;letter-spacing:.1em;color:#ffe9a8}
   #bpHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   #bpLevel{font-size:15px;font-weight:bold}
@@ -189,14 +189,14 @@
   .bpClaim:disabled{background:rgba(255,255,255,.2);cursor:default}
   #bpNote{font-size:12px;color:#cfe0ff;margin-top:8px;line-height:1.5}
   #bpCloseBtn{margin-top:10px;border:0;border-radius:10px;padding:9px 22px;background:rgba(255,255,255,.16);color:#fff;font-weight:bold;cursor:pointer}
-  #preregPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(520px,96%); max-height:96%; overflow-y:auto; padding:16px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,255,176,.75); border-radius:18px; }
+  #preregPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(520px,96%); max-height:96%; overflow-y:auto; padding:16px 18px; text-align:center; color:#fff; background:#0a102c; border:2px solid rgba(141,255,176,.75); border-radius:18px; }
   #preregPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:6px; }
   #preregPanel p { font-size:13px; line-height:1.6; color:#e6eeff; margin:6px 0; }
   #preregCount { font-size:16px; font-weight:bold; color:#8dffb0; margin:8px 0; }
   #preregEmail { width:min(340px,90%); padding:10px 14px; font-size:16px; text-align:center; color:#08122e; background:#fff; border:2px solid #8dffb0; border-radius:999px; }
   #preregMsg { min-height:20px; font-size:13px; font-weight:bold; color:#ffe9a8; margin:8px 0; }
   #preregPanel .privacy { font-size:11px; color:#aebadd; line-height:1.6; text-align:left; margin-top:10px; }
-  #lockerPanel { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(680px,97%); max-height:97%; overflow-y:auto; padding:12px 14px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(255,226,89,.75); border-radius:18px; }
+  #lockerPanel { position:absolute; z-index:24; left:50%; top:50%; transform:translate(-50%,-50%); width:min(680px,97%); max-height:97%; overflow-y:auto; padding:12px 14px; text-align:center; color:#fff; background:#0a102c; border:2px solid rgba(255,226,89,.75); border-radius:18px; }
   #lockerPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:2px; }
   #lockerCloseTopBtn { position:absolute; right:12px; top:10px; padding:6px 14px; font-size:12px; font-weight:bold; color:#fff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.4); border-radius:999px; cursor:pointer; }
   #lockerCoins { color:#ffe259; font-weight:bold; font-size:14px; }
@@ -215,7 +215,7 @@
   .skinCard.selected { border-color:#ffe259; background:rgba(255,226,89,.18); }
   .skinCard .price { color:#ffe259; }
   .skinCard .owned { color:#8dffb0; }
-  #keyBindPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(560px,94%); max-height:94%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,245,255,.7); border-radius:18px; }
+  #keyBindPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(560px,94%); max-height:94%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:#0a102c; border:2px solid rgba(141,245,255,.7); border-radius:18px; }
   #keyBindPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:2px; }
   #keyBindPanel p { font-size:clamp(10px,1.7cqw,13px); color:#cfdcff; line-height:1.45; }
   #keyBindGrid { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; margin-top:10px; text-align:left; }
@@ -288,13 +288,18 @@
   #lobbyModes #trainCountRow span { font-size:10px !important; white-space:nowrap; }
   #lobbyFoot .smallBtn { font-size:12px; min-height:28px; padding:3px 12px; }
 
-  /* ボタン重なり対策（2026-12-26 本人「ボタンが重なって押されるバグ」）:
-     設定／ロッカー／事前登録／キー設定／iPhoneガイドを開いている間は、
-     パネルの外にはみ出して見えるロビーのボタンとタッチ操作・全画面ボタンを
-     押せないようにする（パネル外のタップで裏の対戦モードが始まらない）。 */
-  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #lobbyPanel { pointer-events:none; }
-  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) .touch,
-  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #fullscreenBtn { visibility:hidden; pointer-events:none; }
+  /* パネル表示中は裏を完全に隠す（2026-12-26 本人実機動画「裏のロビーが
+     透けて見え、ボタンが重なって押されてしまう」）。
+     ロビー・タッチ操作・全画面ボタンは見えなくし、一切押せない。
+     パネル自体も不透明＋周囲を不透明の影で覆う。 */
+  #settingsPanel,#lockerPanel,#preregPanel,#keyBindPanel,#iosGuide {
+    box-shadow:0 0 0 100vmax #050819; }
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #lobbyPanel {
+    visibility:hidden; pointer-events:none; }
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) .touch,
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #fullscreenBtn,
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #stopBtn {
+    visibility:hidden; pointer-events:none; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -595,7 +600,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-instant-match-no-motion';
+const BUILD_VERSION='v2026.12.26-panel-opaque';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
