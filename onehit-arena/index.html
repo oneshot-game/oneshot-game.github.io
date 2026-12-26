@@ -166,6 +166,37 @@
   .keyBindRow { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; font-weight:bold; }
   .keyBindBtn { min-width:118px; padding:6px 10px; font-size:12px; font-weight:bold; color:#08122e; background:#ffe259; border:2px solid #ffe259; border-radius:999px; cursor:pointer; }
   .keyBindBtn.listening { background:#8df5ff; border-color:#8df5ff; }
+
+  /* ロビー画面（2026-12-26 本人指示「ロビーは」）タイトルの次、装備と対戦モードの入口 */
+  #lobbyPanel { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; gap:6px; padding:7px 12px; color:#fff; background:linear-gradient(180deg,#0a1234,#050819); border-radius:10px; overflow-y:auto; touch-action:pan-y; }
+  #lobbyHead { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  #lobbyHead h2 { font-size:clamp(17px,2.6cqw,24px); letter-spacing:.12em; text-shadow:0 3px 0 #243b8f; }
+  #lobbyHead .lobbyMeta { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  .lobbyPill { padding:6px 14px; font-size:clamp(11px,1.6cqw,14px); font-weight:bold; color:#ffe259; background:rgba(255,226,89,.14); border:2px solid rgba(255,226,89,.55); border-radius:999px; white-space:nowrap; }
+  .lobbyPill.green { color:#8dffb0; background:rgba(80,255,160,.14); border-color:rgba(141,255,176,.55); }
+  #lobbyMain { flex:1; display:grid; grid-template-columns:22% 37% 1fr; gap:10px; align-items:stretch; min-height:0; }
+  .lobbyCard { background:rgba(255,255,255,.07); border:2px solid rgba(141,245,255,.35); border-radius:16px; padding:10px 12px; }
+  #lobbyProfileName { font-size:clamp(16px,2.4cqw,22px); font-weight:bold; }
+  #lobbyRank { margin-top:2px; font-size:clamp(12px,1.8cqw,16px); font-weight:bold; color:#ffe9a8; }
+  #lobbyEquipList { margin-top:6px; display:flex; flex-direction:column; gap:4px; font-size:clamp(11px,1.55cqw,14px); line-height:1.35; }
+  #lobbyEquipList b { color:#8df5ff; }
+  #lobbyCenter { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; }
+  #lobbyPreview { width:min(100%,300px); height:auto; aspect-ratio:500/340; background:linear-gradient(180deg,#16265e,#0b1026); border:2px solid rgba(141,245,255,.5); border-radius:16px; }
+  #lobbyCharName { font-size:clamp(13px,2cqw,18px); font-weight:bold; color:#ffe9a8; text-align:center; }
+  #lobbyModes { display:grid; grid-template-columns:1fr 1fr; gap:5px; align-content:start; } #lobbyModes h3,#lobbyCpuBtn,#lobbyDiffRow { grid-column:1/-1; }
+  #lobbyModes h3 { font-size:clamp(13px,1.9cqw,17px); color:#cfdcff; }
+  .lobbyModeBtn { min-height:40px; padding:5px 9px; font-size:clamp(13px,1.9cqw,17px); font-weight:bold; color:#fff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.4); border-radius:14px; cursor:pointer; text-align:left; }
+  .lobbyModeBtn small { display:block; font-size:clamp(10px,1.35cqw,12px); font-weight:bold; color:#cfdcff; margin-top:1px; }
+  .lobbyModeBtn:active { background:rgba(255,255,255,.32); }
+  #lobbyCpuBtn { color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; }
+  #lobbyCpuBtn small { color:#5a3a10; }
+  #lobbyQuickBtn { border-color:#ffe259; background:rgba(255,226,89,.20); }
+  #lobbyRankedBtn { border-color:#ff8ad8; background:rgba(255,80,180,.22); }
+  #lobbyRoomBtn { border-color:#8df5ff; background:rgba(80,200,255,.20); }
+  #lobbyDiffRow { display:flex; gap:6px; }
+  #lobbyDiffRow .diffBtn { flex:1; padding:5px 4px; font-size:clamp(11px,1.5cqw,13px); }
+  #lobbyFoot { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  #lobbyFoot .smallBtn { font-size:clamp(12px,1.7cqw,15px); padding:6px 18px; min-height:36px; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -235,12 +266,55 @@
         <button class="smallBtn hidden" id="trainStopBtn">鍛錬を止める</button>
       </div>
       <div class="btnRow">
+        <button class="smallBtn" id="lobbyBtn" style="font-size:14px;padding:8px 26px;border-color:#8df5ff;background:rgba(80,200,255,.30)">ロビーへ</button>
         <button class="smallBtn" id="settingsBtn" style="font-size:13px;padding:7px 22px">設定</button>
         <button class="smallBtn" id="lockerBtn" style="font-size:13px;padding:7px 22px;border-color:#ffe259;background:rgba(255,226,89,.22)">スキン／ショップ</button>
         <button class="smallBtn" id="preregBtn" style="font-size:13px;padding:7px 22px;border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
       </div>
       <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
       <div id="trainStatus"></div>
+    </div>
+
+    <div id="lobbyPanel" class="hidden">
+      <div id="lobbyHead">
+        <h2>ONE SHOT ロビー</h2>
+        <div class="lobbyMeta">
+          <span class="lobbyPill" id="lobbyCoins">コイン ∞</span>
+          <span class="lobbyPill green" id="lobbyPreregCount">事前登録 … 人</span>
+          <button class="smallBtn" id="lobbyBackBtn" style="font-size:13px;padding:7px 18px">タイトルへ</button>
+        </div>
+      </div>
+      <div id="lobbyMain">
+        <div class="lobbyCard">
+          <div id="lobbyProfileName">あなた</div>
+          <div id="lobbyRank">ブロンズ 1000</div>
+          <div id="lobbyEquipList"></div>
+        </div>
+        <div id="lobbyCenter">
+          <canvas id="lobbyPreview" width="500" height="340"></canvas>
+          <div id="lobbyCharName"></div>
+        </div>
+        <div id="lobbyModes">
+          <h3>対戦モード</h3>
+          <button class="lobbyModeBtn" id="lobbyCpuBtn">CPU戦<small>通常／癖を学ぶ／最強CPUと対戦</small></button>
+          <div id="lobbyDiffRow">
+            <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
+            <button class="smallBtn diffBtn" data-diff="learn">癖を学ぶCPU</button>
+            <button class="smallBtn diffBtn" data-diff="strongest">最強CPU</button>
+          </div>
+          <button class="lobbyModeBtn" id="lobbyQuickBtn">クイックマッチ<small>オンラインですぐ対戦</small></button>
+          <button class="lobbyModeBtn" id="lobbyRankedBtn">ランクマッチ<small>レートをかけて対戦</small></button>
+          <button class="lobbyModeBtn" id="lobbyRoomBtn">ルームコード<small>部屋／コード参加</small></button>
+          <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
+          <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
+        </div>
+      </div>
+      <div id="lobbyFoot">
+        <button class="smallBtn" id="lobbyLockerBtn" style="border-color:#ffe259;background:rgba(255,226,89,.22)">スキン／ショップ</button>
+        <button class="smallBtn" id="lobbySettingsBtn">設定</button>
+        <button class="smallBtn" id="lobbyPreregBtn" style="border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
+        <button class="smallBtn" id="lobbyStreamBtn" style="border-color:#ff8ad8;background:rgba(255,80,180,.25)">配信用CPU同士</button>
+      </div>
     </div>
     <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
@@ -412,7 +486,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-generated-illust-frames';
+const BUILD_VERSION='v2026.12.26-lobby';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -9957,6 +10031,8 @@ const PREREG_API='https://onehit-prereg.yopiki44ki04.workers.dev';
 function preregSetCount(n){
   const el=document.getElementById('preregCount');
   if(el)el.textContent='現在 '+Number(n).toLocaleString('ja-JP')+' 人が事前登録中';
+  const lb=document.getElementById('lobbyPreregCount');
+  if(lb)lb.textContent='事前登録 '+Number(n).toLocaleString('ja-JP')+' 人';
 }
 async function preregFetchCount(){
   try{
@@ -10097,6 +10173,7 @@ addEventListener('keydown',e=>{
   }
   if(lockerOpen&&e.code==='Escape'){ closeLocker();return; }
   if(settingsOpen&&e.code==='Escape'){ closeSettings();return; }
+  if(typeof lobbyOpen!=='undefined'&&lobbyOpen&&e.code==='Escape'){ closeLobby();return; }
   if(e.code==='Escape'&&mode==='online')onlineLeave();
   else if(e.code==='Escape'&&(mode==='spectate'||mode==='practice'))stopToTitle();
 });
@@ -10484,10 +10561,110 @@ function openLocker(){
 }
 function closeLocker(){
   lockerOpen=false;
+  if(typeof lobbyOpen!=='undefined'&&lobbyOpen)refreshLobby();
   if(lockerAnimTimer){clearInterval(lockerAnimTimer);lockerAnimTimer=null;}
   document.getElementById('lockerPanel').classList.add('hidden');
   playSfx('ui');
 }
+
+// ---------- ロビー画面（2026-12-26 本人指示「ロビーは」） ----------
+// タイトルの次に来る入口。装備中のキャラを大きく見せ、対戦モードと
+// スキン／ショップ・設定・事前登録へ進める。既存のタイトル画面のボタンはそのまま残す。
+let lobbyOpen=false,lobbyAnimTimer=null;
+function drawLobbyPreview(){
+  const cv2=document.getElementById('lobbyPreview');if(!cv2)return;
+  const c=cv2.getContext('2d'),W2=cv2.width,H2=cv2.height;
+  const combo=settings.skins;
+  c.clearRect(0,0,W2,H2);
+  const bgTh=BG_SKIN_THEMES[combo.bg]||BG_THEMES.arena;
+  const gr=c.createLinearGradient(0,0,0,H2);
+  gr.addColorStop(0,bgTh.sky[0]);gr.addColorStop(0.55,bgTh.sky[1]);gr.addColorStop(1,bgTh.sky[2]);
+  c.fillStyle=gr;c.fillRect(0,0,W2,H2);
+  drawBgPreviewDecor(c,W2,H2,combo.bg||'fantasy',bgTh);
+  const glow=c.createRadialGradient(190,H2-95,8,190,H2-95,170);
+  glow.addColorStop(0,'rgba(255,226,89,.34)');glow.addColorStop(1,'rgba(255,226,89,0)');
+  c.fillStyle=glow;c.fillRect(0,0,W2,H2);
+  c.fillStyle='rgba(141,245,255,.20)';
+  c.beginPath();c.ellipse(190,H2-48,120,16,0,0,7);c.fill();
+  c.fillStyle='#3f7d4e';roundRectOn(c,40,H2-52,W2-80,18,8);c.fill();
+  c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
+  const cs=skinItem('char',combo.char);
+  const charX=cs.img?175:(cs.anime?185:200);
+  const charY=H2-(cs.img?122:(cs.anime?165:172));
+  const charScale=cs.img?2.2:(cs.anime?4.7:5.0);
+  drawPreviewChar(c,charX,charY,charScale,combo);
+  // 弾道＋玉のサンプル（音なし）
+  const trailY=H2-(cs.anime?112:105);
+  drawTrailShape(c,290,trailY,452,trailY-30,combo.trail,3,cs.color||'#22c8f5',9);
+  drawBulletShape(c,458,trailY-31,combo.bullet||'standard',-0.17,performance.now()/700,11,cs.color||'#22c8f5');
+  // キルモーションのループ再生
+  if(combo.kill&&combo.kill!=='none'){
+    const kp=(performance.now()/1500)%1;
+    drawKillFxShape(c,combo.kill,428,H2-118,kp,42,cs.color||'#22c8f5',0.92);
+  }
+}
+function refreshLobby(){
+  const r=loadRating();
+  const rankEl=document.getElementById('lobbyRank');
+  if(rankEl)rankEl.textContent=rankName(r.rating)+' '+r.rating+'（'+r.wins+'勝'+r.losses+'敗）';
+  const coinsEl=document.getElementById('lobbyCoins');
+  if(coinsEl)coinsEl.textContent=coinsLabel();
+  const rows=[['キャラ','char'],['武器','weapon'],['玉','bullet'],['弾道','trail'],['キル','kill'],['背景','bg']];
+  const list=document.getElementById('lobbyEquipList');
+  if(list)list.innerHTML=rows.map(([label,cat])=>{
+    const item=skinItem(cat,settings.skins[cat]);
+    const rar=skinRarity(item);
+    return '<div><b>'+label+'</b> '+(rar?'【'+rar+'】':'')+item.label+'</div>';
+  }).join('');
+  const nameEl=document.getElementById('lobbyCharName');
+  if(nameEl){
+    const cs=skinItem('char',settings.skins.char),ws=skinItem('weapon',settings.skins.weapon);
+    nameEl.textContent=cs.label+' ＋ '+ws.label;
+  }
+  document.querySelectorAll('#lobbyDiffRow .diffBtn').forEach(btn=>{
+    btn.classList.toggle('active',btn.dataset.diff===cpuDifficulty);
+  });
+  drawLobbyPreview();
+}
+function openLobby(){
+  lobbyOpen=true;
+  document.getElementById('lobbyPanel').classList.remove('hidden');
+  if(!lobbyAnimTimer)lobbyAnimTimer=setInterval(()=>{ if(lobbyOpen)drawLobbyPreview(); },50);
+  refreshLobby();
+  preregFetchCount();
+  playSfx('ui');
+}
+function closeLobby(){
+  lobbyOpen=false;
+  if(lobbyAnimTimer){clearInterval(lobbyAnimTimer);lobbyAnimTimer=null;}
+  document.getElementById('lobbyPanel').classList.add('hidden');
+}
+function lobbyToOnlinePanel(){
+  closeLobby();
+  document.getElementById('overlay').classList.remove('hidden');
+  document.getElementById('onlinePanel').classList.remove('hidden');
+  updateRankInfo();
+}
+bindTitleTap('lobbyBtn',()=>openLobby());
+bindTitleTap('lobbyBackBtn',()=>{ closeLobby();playSfx('ui'); });
+bindTitleTap('lobbyCpuBtn',()=>{ if(training)return;closeLobby();startMatch(); });
+bindTitleTap('lobbyQuickBtn',()=>{ lobbyToOnlinePanel();onlineMatchmake(false); });
+bindTitleTap('lobbyRankedBtn',()=>{ lobbyToOnlinePanel();onlineMatchmake(true); });
+bindTitleTap('lobbyRoomBtn',()=>{
+  lobbyToOnlinePanel();
+  onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。まず直接接続を試して、ダメならサーバー経由に自動で切り替わる。','');
+});
+bindTitleTap('lobbyPracticeBtn',()=>{ if(training)return;closeLobby();startPractice(); });
+bindTitleTap('lobbySpectateBtn',async()=>{
+  if(training)return;
+  closeLobby();
+  if(champion.generation<=0)await trainChampion(100);
+  startSpectate();
+});
+bindTitleTap('lobbyStreamBtn',()=>{ if(training)return;closeLobby();startSpectate(true); });
+bindTitleTap('lobbyLockerBtn',()=>openLocker());
+bindTitleTap('lobbySettingsBtn',()=>openSettings());
+bindTitleTap('lobbyPreregBtn',()=>openPrereg());
 function lockerAction(){
   const item=skinItem(lockerTab,lockerPreview[lockerTab]);
   const st=document.getElementById('lockerStatus');
@@ -10568,7 +10745,7 @@ window.OneHitArena={
     playing:!!(bgmAudio&&!bgmAudio.paused), fileMissing:bgmFileMissing,
     mp3Track:bgmAudioTrack,mp3Time:bgmAudio?+bgmAudio.currentTime.toFixed(2):0,
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
-  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
+  toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,openLobby,closeLobby,refreshLobby,lobbyState:()=>({open:lobbyOpen,rank:document.getElementById('lobbyRank').textContent,coins:document.getElementById('lobbyCoins').textContent,prereg:document.getElementById('lobbyPreregCount').textContent,equip:document.getElementById('lobbyEquipList').textContent}),setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
     skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
