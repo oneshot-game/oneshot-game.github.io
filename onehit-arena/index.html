@@ -52,6 +52,12 @@
   #streamVolPanel .streamVolBtns { display:flex; gap:8px; margin-top:10px; }
   #streamVolPanel .streamVolBtns button { flex:1; padding:8px 10px; font-size:12px; font-weight:bold; color:#eaf1ff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.35); border-radius:999px; cursor:pointer; }
   #streamVolPanel .streamVolBtns button.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
+  /* 配信用の宣伝バナー: 画面下に小さく出す（操作は邪魔しない） */
+  #streamPromo { display:none; position:absolute; z-index:20; left:50%; bottom:8px; transform:translateX(-50%); max-width:92%; padding:7px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.82); border:2px solid rgba(255,226,89,.75); border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden; }
+  body.streamPreset #streamPromo:not(.hidden) { display:block; }
+  #streamPromo b { color:#ffe259; letter-spacing:.08em; }
+  #streamPromo .promoMsg { font-weight:bold; font-size:clamp(11px,1.6cqw,16px); }
+  #streamPromo .promoUrl { color:#8df5ff; font-size:clamp(9px,1.25cqw,13px); margin-left:10px; }
   #stickBase { width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); border-radius:50%; background:rgba(255,255,255,.06); border:2px solid rgba(255,255,255,.22); left:6.5%; top:88.5%; }
   #stickKnob { width:43.3%; height:43.3%; border-radius:50%; background:rgba(255,255,255,.35); border:2px solid rgba(255,255,255,.5); position:absolute; left:28.3%; top:28.3%; pointer-events:none; }
   .btn { width:clamp(52px,6.67cqw,68px); height:clamp(52px,6.67cqw,68px); border-radius:50%; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.35); color:#fff; font-size:clamp(10px,1.25cqw,12px); font-weight:bold; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15; }
@@ -584,11 +590,21 @@
         <input type="range" id="streamSfxVolumeRange" min="0" max="150" step="5" value="100">
         <span class="volVal" id="streamSfxVolumeVal">100%</span>
       </div>
+      <div class="volRow">
+        <label for="streamKeyboardVolumeRange">キーボード音</label>
+        <input type="range" id="streamKeyboardVolumeRange" min="0" max="150" step="5" value="80">
+        <span class="volVal" id="streamKeyboardVolumeVal">80%</span>
+      </div>
+      <div class="streamVolBtns">
+        <button id="streamKeyboardToggle">キーボード音：オン</button>
+        <button id="streamBannerToggle">宣伝バナー：オン</button>
+      </div>
       <div class="streamVolBtns">
         <button id="streamMuteToggle">ミュート：オフ</button>
         <button id="streamVolCloseBtn">閉じる</button>
       </div>
     </div>
+    <div id="streamPromo" aria-hidden="true"><span class="promoMsg"><b>ONE SHOT</b>　<span id="streamPromoMsg">弾1発即死の1v1シューティング</span></span><span class="promoUrl">oneshot-game.github.io/onehit-arena</span></div>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <div id="battlePassPanel" class="hidden">
       <div id="battlePassBox">
@@ -782,7 +798,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-longfight';
+const BUILD_VERSION='v2026.12.26-stream-keyboard-banner';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1600,7 +1616,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,keyboardOn:true,keyboardVolume:80,streamBanner:true,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
@@ -1614,6 +1630,9 @@ settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):
 settings.gunVolume=isFinite(settings.gunVolume)?clamp(settings.gunVolume,0,150):100; // 銃声だけの音量（既定100%）
 settings.killVolume=isFinite(settings.killVolume)?clamp(settings.killVolume,0,150):100; // キルモーション音だけの音量（既定100%）
 settings.footstepVolume=isFinite(settings.footstepVolume)?clamp(settings.footstepVolume,0,150):100; // 足音だけの音量（既定100%）
+settings.keyboardVolume=isFinite(settings.keyboardVolume)?clamp(settings.keyboardVolume,0,150):80; // 配信用キーボード音の音量
+settings.keyboardOn=settings.keyboardOn!==false;
+settings.streamBanner=settings.streamBanner!==false;
 settings.camFollow=isFinite(settings.camFollow)?clamp(settings.camFollow,0,150):100; // 視点の寄せ（既定100%、0で固定視点）
 if(typeof settings.muted!=='boolean')settings.muted=false;
 if(typeof settings.dopaMode!=='boolean')settings.dopaMode=false; // 既定は目に優しい弱め演出。オンで従来の強い演出
@@ -2771,6 +2790,16 @@ function applyVolumeSetting(){
   if(ssv)ssv.textContent=settings.sfxVolume+'%';
   if(smt){ smt.textContent='ミュート：'+(settings.muted?'オン':'オフ');
     smt.classList.toggle('active',!!settings.muted); }
+  const skr=document.getElementById('streamKeyboardVolumeRange'),skv=document.getElementById('streamKeyboardVolumeVal');
+  const skt=document.getElementById('streamKeyboardToggle'),sbt=document.getElementById('streamBannerToggle');
+  if(skr)skr.value=settings.keyboardVolume;
+  if(skv)skv.textContent=settings.keyboardVolume+'%';
+  if(skt){ skt.textContent='キーボード音：'+(settings.keyboardOn?'オン':'オフ');
+    skt.classList.toggle('active',!!settings.keyboardOn); }
+  if(sbt){ sbt.textContent='宣伝バナー：'+(settings.streamBanner?'オン':'オフ');
+    sbt.classList.toggle('active',!!settings.streamBanner); }
+  const promo=document.getElementById('streamPromo');
+  if(promo)promo.classList.toggle('hidden',!settings.streamBanner);
   if(br)br.value=settings.bgmVolume;
   if(bv)bv.textContent=settings.bgmVolume+'%';
   if(sr)sr.value=settings.sfxVolume;
@@ -2793,7 +2822,7 @@ function applyVolumeSetting(){
 }
 function setVolume(kind,val){
   const v=clamp(Math.round(val),0,150);
-  if(kind==='bgm')settings.bgmVolume=v;else if(kind==='gun')settings.gunVolume=v;else if(kind==='kill')settings.killVolume=v;else if(kind==='foot')settings.footstepVolume=v;else settings.sfxVolume=v;
+  if(kind==='bgm')settings.bgmVolume=v;else if(kind==='gun')settings.gunVolume=v;else if(kind==='kill')settings.killVolume=v;else if(kind==='foot')settings.footstepVolume=v;else if(kind==='keyboard')settings.keyboardVolume=v;else settings.sfxVolume=v;
   storageSet(SETTINGS_KEY,settings);
   applyVolumeSetting();
 }
@@ -7264,6 +7293,39 @@ function upwardActionUnsafe(f,par,vyAfter){
   return f.y-rise+f.h<CEILING_Y+margin;
 }
 
+// ---------- 配信用キーボード音 ----------
+// 素材は使わずWebAudio合成（ライセンス不要）。CPUの入力の切り替わりに合わせて
+// キーを叩くような短い打鍵音を鳴らす。左右のCPUで音程を少し変える。
+let streamKbCount=0;const streamKbPrev=[null,null],streamKbLast=[0,0];
+function playKeyboardClick(kind,side){
+  if(!settings.keyboardOn||settings.muted||!settings.soundOn)return;
+  if(!audioCtx||audioCtx.state!=='running')return;
+  const now=performance.now();
+  if(now-streamKbLast[side]<42)return; // 連打でも耳障りにならない間隔
+  streamKbLast[side]=now;streamKbCount++;
+  const vol=0.34*(settings.keyboardVolume/100);
+  const base=(side?1750:1450)*(0.92+Math.random()*0.16);
+  const f=kind==='shoot'?base*1.25:kind==='counter'?base*0.72:kind==='dash'?base*1.08:base;
+  sfxNoise(0.028,vol*0.55,'bandpass',f,f*0.55,0);       // キーのカチッという芯
+  sfxTone('triangle',f*0.42,f*0.30,0.045,vol*0.5,0);   // キーボード筐体の低いうなり
+  if(kind==='shoot'||kind==='counter')sfxNoise(0.02,vol*0.3,'highpass',2600,1800,0.012);
+}
+function streamKeyboardFromInputs(in1,in2){
+  if(!(mode==='spectate'&&streamMode))return;
+  const ins=[in1,in2];
+  for(let side=0;side<2;side++){
+    const inp=ins[side],prev=streamKbPrev[side];
+    if(prev){
+      if(inp.shoot&&!prev.shoot)playKeyboardClick('shoot',side);
+      else if(inp.counter&&!prev.counter)playKeyboardClick('counter',side);
+      else if(inp.dash&&!prev.dash)playKeyboardClick('dash',side);
+      else if(inp.jump&&!prev.jump)playKeyboardClick('jump',side);
+      else if(Math.sign(inp.x)!==Math.sign(prev.x)&&inp.x!==0)playKeyboardClick('move',side);
+      else if(Math.sign(inp.y)!==Math.sign(prev.y)&&inp.y!==0)playKeyboardClick('move',side);
+    }
+    streamKbPrev[side]={x:inp.x,y:inp.y,jump:inp.jump,dash:inp.dash,shoot:inp.shoot,counter:inp.counter};
+  }
+}
 // ---------- CPU AI ----------
 function cpuInput(f,foe,dt){
   const ai=f.ai; ai.t-=dt;
@@ -11039,6 +11101,24 @@ document.getElementById('streamVolCloseBtn').addEventListener('click',()=>{
   document.getElementById('streamVolPanel').classList.add('hidden');
 });
 document.getElementById('streamMuteToggle').addEventListener('click',()=>toggleMute());
+document.getElementById('streamKeyboardVolumeRange').addEventListener('input',e=>setVolume('keyboard',Number(e.target.value)));
+document.getElementById('streamKeyboardVolumeRange').addEventListener('change',()=>{ initAudio();playKeyboardClick('shoot',0); });
+document.getElementById('streamKeyboardToggle').addEventListener('click',()=>{
+  settings.keyboardOn=!settings.keyboardOn;storageSet(SETTINGS_KEY,settings);applyVolumeSetting();
+  if(settings.keyboardOn){ initAudio();playKeyboardClick('shoot',0); }
+});
+document.getElementById('streamBannerToggle').addEventListener('click',()=>{
+  settings.streamBanner=!settings.streamBanner;storageSet(SETTINGS_KEY,settings);applyVolumeSetting();
+});
+// 宣伝バナーの文言を順に切り替える（実在する内容だけ・誇張なし）
+const STREAM_PROMO_MSGS=['弾1発即死の1v1シューティング','ブラウザですぐ遊べる','事前登録受付中','カウンターで弾き返せ','5本先取の読み合いバトル'];
+let streamPromoIdx=0;
+setInterval(()=>{
+  const el=document.getElementById('streamPromoMsg');
+  if(!el||!document.body.classList.contains('streamPreset'))return;
+  streamPromoIdx=(streamPromoIdx+1)%STREAM_PROMO_MSGS.length;
+  el.textContent=STREAM_PROMO_MSGS[streamPromoIdx];
+},4000);
 document.getElementById('camFollowRange').addEventListener('input',e=>setCamFollow(Number(e.target.value)));
 document.getElementById('stickSensitivityRange').addEventListener('input',e=>setStickSensitivity(Number(e.target.value)));
 bindTitleTap('muteToggle',()=>toggleMute());
@@ -11817,7 +11897,7 @@ window.OneHitArena={
       shaped:{'0.1':+shapedStickMagnitude(0.1).toFixed(3),'0.25':+shapedStickMagnitude(0.25).toFixed(3),
         '0.5':+shapedStickMagnitude(0.5).toFixed(3),'0.75':+shapedStickMagnitude(0.75).toFixed(3),
         '1':+shapedStickMagnitude(1).toFixed(3)}}),
-    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,gunVolume:settings.gunVolume,killVolume:settings.killVolume,footstepVolume:settings.footstepVolume,camFollow:settings.camFollow,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
+    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,gunVolume:settings.gunVolume,killVolume:settings.killVolume,footstepVolume:settings.footstepVolume,keyboardOn:settings.keyboardOn,keyboardVolume:settings.keyboardVolume,streamBanner:settings.streamBanner,keyboardClicks:streamKbCount,camFollow:settings.camFollow,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   sfxState:()=>Object.assign({},lastSfx,{count:sfxCount,audioState:audioCtx?audioCtx.state:'none',masterGain:audioMaster?+audioMaster.gain.value.toFixed(3):null,baseGain:+sfxBaseGain().toFixed(3),soundOn:settings.soundOn,muted:settings.muted,sfxVolume:settings.sfxVolume}),
   weaponSoundId:(id)=>weaponSoundId(id),
@@ -11940,6 +12020,7 @@ function simStep(rawDt,now){
     if(mode==='spectate'){
       try{
         const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt);
+        streamKeyboardFromInputs(in1,in2);
         updateFighter(p1,p2,in1,dt);
         if(roundState==='fight')updateFighter(p2,p1,in2,dt);
       }finally{
