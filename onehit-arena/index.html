@@ -136,6 +136,32 @@
   #onlinePanel h2 { font-size:clamp(15px,2.4cqw,20px); margin-bottom:4px; }
   #onlineCode { font-size:clamp(22px,4cqw,32px); font-weight:bold; letter-spacing:.18em; color:#ffe259; min-height:1.2em; }
   #onlineStatus { min-height:2.6em; margin-top:4px; font-size:clamp(10px,1.6cqw,12px); line-height:1.45; color:#cfdcff; }
+  /* 即開始（2026-12-26 本人指示「クイックマッチはボタン押したらすぐ開始
+     同じくランクとプリベも」）: 押したモードの待機画面だけを出し、
+     余計なボタンは出さない。失敗した時だけメニュー（再試行）に戻る。 */
+  #onlineWaitSpinner { display:none; width:34px; height:34px; margin:8px auto 2px; border-radius:50%;
+    border:4px solid rgba(141,245,255,.25); border-top-color:#8df5ff; animation:onlineSpin .8s linear infinite; }
+  @keyframes onlineSpin { to { transform:rotate(360deg); } }
+  #onlinePanel[data-mode="quick"] #onlineWaitSpinner,
+  #onlinePanel[data-mode="ranked"] #onlineWaitSpinner,
+  #onlinePanel[data-mode="private"] #onlineWaitSpinner,
+  #onlinePanel[data-mode="bot"] #onlineWaitSpinner { display:block; }
+  #onlinePanel[data-mode="quick"] .onlineMenuRow,
+  #onlinePanel[data-mode="ranked"] .onlineMenuRow,
+  #onlinePanel[data-mode="bot"] .onlineMenuRow,
+  #onlinePanel[data-mode="private"] .onlineMenuRow { display:none; }
+  #onlinePanel[data-mode="private"] #onlineRoomRow { display:flex; }
+  #onlineWaitCancelRow { display:none; }
+  #onlinePanel[data-mode="quick"] #onlineWaitCancelRow,
+  #onlinePanel[data-mode="ranked"] #onlineWaitCancelRow,
+  #onlinePanel[data-mode="private"] #onlineWaitCancelRow,
+  #onlinePanel[data-mode="bot"] #onlineWaitCancelRow { display:flex; }
+  #onlinePanel[data-mode="quick"] #onlineIntro,
+  #onlinePanel[data-mode="ranked"] #onlineIntro,
+  #onlinePanel[data-mode="private"] #onlineIntro,
+  #onlinePanel[data-mode="bot"] #onlineIntro { display:none; }
+  #onlinePanel[data-mode="private"] #onlineCancelBtn { display:none; }
+  #onlineWaitCancelBtn { font-size:14px; padding:9px 34px; border-color:#ff8a8a; background:rgba(255,90,90,.25); }
   #onlineJoinCode { width:150px; padding:7px 10px; font-size:16px; font-weight:bold; text-align:center; letter-spacing:.14em; text-transform:uppercase; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; }
   #onlineManualText { width:96%; height:64px; margin-top:6px; padding:7px; font-size:10px; color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:10px; resize:none; }
   #settingsPanel { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(620px,96%); max-height:96%; overflow-y:auto; padding:14px 16px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,245,255,.7); border-radius:18px; }
@@ -282,26 +308,30 @@
     <div id="btnDash" class="touch btn">ダッシュ</div>
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay" class="hidden">
-      <div id="onlinePanel" class="hidden">
-        <h2>オンライン対戦（1v1）</h2>
-        <p>部屋を作った人がホスト（青・左）、参加した人がゲスト（ピンク・右）。判定はホスト側で行う。マップはホストの設定になる。</p>
-        <div class="btnRow">
+      <div id="onlinePanel" class="hidden" data-mode="menu">
+        <h2 id="onlineTitle">オンライン対戦（1v1）</h2>
+        <p id="onlineIntro">部屋を作った人がホスト（青・左）、参加した人がゲスト（ピンク・右）。判定はホスト側で行う。マップはホストの設定になる。</p>
+        <div class="btnRow onlineMenuRow">
           <button class="smallBtn" id="onlineQuickBtn" style="font-size:13px;padding:7px 16px;border-color:#ffe259;background:rgba(255,226,89,.22)">クイックマッチ</button>
           <button class="smallBtn" id="onlineRankedBtn" style="font-size:13px;padding:7px 16px;border-color:#ff8ad8;background:rgba(255,80,180,.22)">ランクマッチ</button>
           <span id="rankInfo" style="font-size:12px;color:#ffe9a8;font-weight:bold"></span>
         </div>
-        <div class="btnRow">
+        <div class="btnRow onlineMenuRow">
           <button class="smallBtn" id="onlineBotBtn" style="font-size:13px;padding:7px 16px;border-color:#8dffb0;background:rgba(80,255,160,.20)">日本サーバーボット（ラグ検証）</button>
         </div>
-        <div class="btnRow">
-          <button class="smallBtn" id="onlineCreateBtn">部屋を作る</button>
+        <div class="btnRow onlineMenuRow" id="onlineRoomRow">
+          <button class="smallBtn" id="onlineCreateBtn">部屋を作り直す</button>
           <input id="onlineJoinCode" maxlength="6" placeholder="コード" autocomplete="off" autocapitalize="characters">
           <button class="smallBtn" id="onlineJoinBtn">コードで参加</button>
           <button class="smallBtn" id="onlineCancelBtn">ロビーへ戻る</button>
         </div>
+        <div id="onlineWaitSpinner"></div>
         <div id="onlineCode"></div>
         <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。まず直接接続を試して、ダメならサーバー経由に自動で切り替わる。</div>
-        <div class="btnRow">
+        <div class="btnRow" id="onlineWaitCancelRow">
+          <button class="smallBtn" id="onlineWaitCancelBtn">キャンセルしてロビーへ</button>
+        </div>
+        <div class="btnRow onlineMenuRow">
           <button class="smallBtn" id="onlineManualToggle">つながらない場合：手動コード交換</button>
         </div>
         <div id="onlineManual" class="hidden">
@@ -347,9 +377,9 @@
             <button class="smallBtn diffBtn" data-diff="learn">癖を学ぶCPU</button>
             <button class="smallBtn diffBtn" data-diff="strongest">最強CPU</button>
           </div>
-          <button class="lobbyModeBtn" id="lobbyQuickBtn">クイックマッチ<small>オンラインですぐ対戦</small></button>
-          <button class="lobbyModeBtn" id="lobbyRankedBtn">ランクマッチ<small>レートをかけて対戦</small></button>
-          <button class="lobbyModeBtn" id="lobbyRoomBtn">ルームコード<small>部屋／コード参加</small></button>
+          <button class="lobbyModeBtn" id="lobbyQuickBtn">クイックマッチ<small>押すとすぐ相手を探す</small></button>
+          <button class="lobbyModeBtn" id="lobbyRankedBtn">ランクマッチ<small>押すとすぐ相手を探す・レート戦</small></button>
+          <button class="lobbyModeBtn" id="lobbyRoomBtn">プライベート<small>押すとすぐ部屋作成／コード参加</small></button>
           <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
           <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
           <button class="lobbyModeBtn" id="lobbyBattlePassBtn">バトルパス<small id="lobbyBpSub">試合で経験値を貯めよう</small></button>
@@ -500,7 +530,6 @@
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
         <button class="smallBtn lockerTab" data-cat="bullet">玉スキン</button>
-        <button class="smallBtn lockerTab" data-cat="motion">軌跡</button>
         <button class="smallBtn lockerTab" data-cat="kill">キルモーション</button>
         <button class="smallBtn lockerTab" data-cat="bg">背景</button>
       </div>
@@ -566,7 +595,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-setpack-level-rank';
+const BUILD_VERSION='v2026.12.26-instant-match-no-motion';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1574,7 +1603,9 @@ const BG_SKINS=[
 ];
 // オーラ・足元は2026-12-26 本人指示でカテゴリ削除。AURA_SKINS/FOOT_SKINS配列は
 // オンライン同期のindex位置（a[3]/a[5]）互換のためだけに残し、表示・装備はしない。
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,bullet:BULLET_SKINS,motion:MOTION_SKINS,kill:KILL_SKINS,bg:BG_SKINS};
+// 軌跡も2026-12-26 本人指示「軌跡いらない」でカテゴリ削除。MOTION_SKINS配列は
+// オンライン同期のindex位置（a[4]）互換のためだけに残し、表示・装備はしない。
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,bullet:BULLET_SKINS,kill:KILL_SKINS,bg:BG_SKINS};
 // サイバージャケット＋設定画4体＋新キャラ4体（ルビー/レイ/ソラ/コン）の13コマを埋め込み。
 // 新キャラ4体は足アニメーションをコマごとに描き分け済み（2026-12-26 10:35 本人指示
 // 「足のアニメーション分けて描いて」）。待機はイラストそのまま、走り8コマと
@@ -2089,7 +2120,7 @@ function sanitizeSkins(){
     if(!settings.ownedSkins[cat].includes(defId))settings.ownedSkins[cat].push(defId);
     if(!settings.ownedSkins[cat].includes(settings.skins[cat]))settings.skins[cat]=defId;
   }
-  settings.skins.aura='none';settings.skins.foot='none'; // 削除済みカテゴリは装備解除
+  settings.skins.aura='none';settings.skins.foot='none';settings.skins.motion='none'; // 削除済みカテゴリは装備解除
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
@@ -2190,7 +2221,7 @@ window.__oneShotNoAdsResult=function(owned,error,priceLabel){
   syncRewardedButtons();
 };
 function coinsLabel(){ return COINS_INFINITE?'コイン ∞':'コイン '+settings.coins; }
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,bullet:settings.skins.bullet||'standard',aura:'none',motion:settings.skins.motion,foot:'none',kill:settings.skins.kill,bg:settings.skins.bg}; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,bullet:settings.skins.bullet||'standard',aura:'none',motion:'none',foot:'none',kill:settings.skins.kill,bg:settings.skins.bg}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
@@ -2199,7 +2230,7 @@ function applySkinsToFighter(f,skins){
   f.skinTrail=skinItem('trail',sk.trail).id;
   f.skinBullet=skinItem('bullet',sk.bullet).id;
   f.skinAura='none'; // オーラ削除済み（相手の申告があっても表示しない）
-  f.skinMotion=skinItem('motion',sk.motion).id;
+  f.skinMotion='none';f.motionHist=[]; // 軌跡削除済み（相手の申告があっても表示しない）
   f.skinFoot='none'; // 足元削除済み（相手の申告があっても表示しない）
   f.skinKill=skinItem('kill',sk.kill).id;
   f.skinBg=skinItem('bg',sk.bg).id;
@@ -2623,10 +2654,10 @@ function bindOnlineTap(id,fn){
     try{
       const r=fn(e);
       if(r&&r.catch)r.catch(err=>{
-        try{ onlineOpenPanel();onlineSetStatus('エラーが出たよ（'+(err&&err.message||err)+'）。もう一度押すか、手動コード交換を使ってね。',''); }catch(e2){}
+        try{ onlineOpenPanel('menu');onlineSetStatus('エラーが出たよ（'+(err&&err.message||err)+'）。もう一度押すか、手動コード交換を使ってね。',''); }catch(e2){}
       });
     }catch(err){
-      try{ onlineOpenPanel();onlineSetStatus('エラーが出たよ（'+(err&&err.message||err)+'）。もう一度押すか、手動コード交換を使ってね。',''); }catch(e2){}
+      try{ onlineOpenPanel('menu');onlineSetStatus('エラーが出たよ（'+(err&&err.message||err)+'）。もう一度押すか、手動コード交換を使ってね。',''); }catch(e2){}
     }
   };
   el.addEventListener('pointerdown',handler);
@@ -2647,6 +2678,12 @@ bindOnlineTap('onlineBotBtn',()=>onlineBotMatch());
 bindOnlineTap('onlineCreateBtn',()=>onlineCreateRoom(0));
 bindOnlineTap('onlineJoinBtn',()=>onlineJoinRoom());
 bindOnlineTap('onlineCancelBtn',()=>{ onlineLeave(); });
+bindOnlineTap('onlineWaitCancelBtn',()=>{ onlineLeave(); });
+{ const joinInput=document.getElementById('onlineJoinCode');
+  if(joinInput)joinInput.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault();onlineJoinRoom(); }
+    e.stopPropagation();
+  }); }
 bindOnlineTap('onlineManualToggle',()=>{
   document.getElementById('onlineManual').classList.toggle('hidden');
 });
@@ -4691,7 +4728,18 @@ function onlineSetStatus(msg,code){
   const st=onlineEl('onlineStatus'); if(st)st.textContent=msg;
   if(code!==undefined){ const c=onlineEl('onlineCode'); if(c)c.textContent=code; }
 }
-function onlineOpenPanel(){
+const ONLINE_PANEL_TITLES={menu:'オンライン対戦（1v1）',quick:'クイックマッチ',ranked:'ランクマッチ',
+  private:'プライベート',bot:'日本サーバーボット'};
+function onlineSetPanelMode(mode){
+  const panel=onlineEl('onlinePanel'); if(!panel)return;
+  panel.dataset.mode=mode||'menu';
+  const t=onlineEl('onlineTitle'); if(t)t.textContent=ONLINE_PANEL_TITLES[panel.dataset.mode]||ONLINE_PANEL_TITLES.menu;
+  if(panel.dataset.mode==='menu'){ const m=onlineEl('onlineManual'); }
+  else { const m=onlineEl('onlineManual'); if(m)m.classList.add('hidden'); }
+}
+function onlineOpenPanel(mode){
+  if(mode)onlineSetPanelMode(mode);
+  document.getElementById('overlay').classList.remove('hidden');
   onlineEl('onlinePanel').classList.remove('hidden');
   onlineEl('onlinePanel').scrollIntoView({block:'nearest'});
 }
@@ -4752,13 +4800,14 @@ function onlineFail(msg,showManual){
   const wasInMatch=(mode==='online');
   onlineCleanup();
   if(wasInMatch)stopToTitle();
-  onlineOpenPanel();
+  onlineOpenPanel('menu'); // 失敗時だけ再試行メニューを出す
   if(showManual){
     const m=onlineEl('onlineManual'); if(m)m.classList.remove('hidden');
   }
   onlineSetStatus(msg,'');
 }
 function onlineShowManual(){
+  onlineSetPanelMode('menu');
   const m=onlineEl('onlineManual'); if(m)m.classList.remove('hidden');
 }
 // 接続中の段階表示（ICEの状態を1秒ごとに見て伝える）
@@ -5435,7 +5484,7 @@ function onlineTryRelay(role,code){
         clearTimeout(timer);
         online.transport='relay';
         if(role==='host'){
-          onlineSetStatus('部屋を作ったよ。このコードを相手に伝えてね。相手が参加したら、まず直接接続を試すよ。',code);
+          onlineSetStatus('部屋を作ったよ。このコードを相手に伝えてね。相手が参加したら自動で始まるよ。相手のコードで参加する場合は上の欄に入れてね。',code);
           done(true);
         }else if(msg.peers>=1){
           onlineSetStatus('サーバー経由でつながった！ホストの開始を待ってるよ。','');
@@ -5542,7 +5591,7 @@ function applyRankedResult(){
 // 役割（host/guest）をもらってリレー部屋へ入る。サーバー未デプロイなら
 // その旨を表示してルームコード対戦へ誘導する。
 function onlineMatchmake(ranked){
-  onlineCleanup();onlineOpenPanel();
+  onlineCleanup();onlineOpenPanel(ranked?'ranked':'quick');
   online.matchmaking=true;online.ranked=!!ranked;online.connecting=true;
   const gen=online.gen;
   const myRating=loadRating().rating;online.myRating=myRating;
@@ -5600,7 +5649,7 @@ function onlineMatchmake(ranked){
 // 自分はゲストとして通常のオンライン経路で参加するので、ping・ジッタ表示と
 // 体感を国内サーバー相手に安定して測れる。マップは今の設定になる。
 function onlineBotMatch(){
-  onlineCleanup();onlineOpenPanel();
+  onlineCleanup();onlineOpenPanel('bot');
   online.ranked=false;online.connecting=true;online.role='guest';
   const gen=online.gen;
   onlineSetStatus('日本サーバーのボットにつないでるよ…','');
@@ -5663,7 +5712,7 @@ function loadPeerJs(){
 async function onlineCreateRoom(retry,keepCode,skipRelay){
   if(!retry)online.ranked=false;
   retry=retry||0;
-  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';online.reconnects=0;
+  onlineCleanup();onlineOpenPanel('private');online.connecting=true;online.role='host';online.reconnects=0;
   const gen=online.gen;
   if(!skipRelay){
     const code0=keepCode||onlineMakeCode();online.code=code0;
@@ -5725,11 +5774,11 @@ async function onlineJoinRoom(attempt,skipRelay){
   attempt=attempt||0;
   const raw=(onlineEl('onlineJoinCode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(!/^[A-Z0-9]{6}$/.test(raw)){
-    onlineOpenPanel();
+    onlineOpenPanel('private');
     onlineSetStatus('コードは6文字だよ。相手の画面のコードをそのまま入れてね。','');
     return;
   }
-  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='guest';
+  onlineCleanup();onlineOpenPanel('private');online.connecting=true;online.role='guest';
   online.code=raw;online.joinAttempt=attempt;online.reconnects=0;
   const gen=online.gen;
   if(!skipRelay&&attempt===0){
@@ -5793,7 +5842,7 @@ function onlineLeave(){
   if(mode==='online')stopToTitle(); // ロビーへ戻る
   else { document.getElementById('overlay').classList.add('hidden');
     document.getElementById('onlinePanel').classList.add('hidden');openLobby(); }
-  onlineSetStatus('オンラインを出たよ。部屋を作るか、相手の6文字コードを入れて参加しよう。','');
+  onlineSetStatus('オンラインを出たよ。','');
 }
 // --- 手動コード交換（ブローカー不要の予備） ---
 function onlineEncodeSdp(obj){
@@ -5849,7 +5898,7 @@ function onlineNewPeerConnection(role,iceServers){
   return pc;
 }
 async function onlineManualHost(){
-  onlineCleanup();onlineOpenPanel();online.connecting=true;online.role='host';online.manualRole='host';
+  onlineCleanup();onlineOpenPanel('menu');online.connecting=true;online.role='host';online.manualRole='host';
   onlineSetStatus('招待コードを作ってるよ…','');
   try{
     const pc=onlineNewPeerConnection('host',await onlineIceServers());
@@ -5862,7 +5911,7 @@ async function onlineManualHost(){
   }catch(e){ onlineFail('招待コードを作れなかったよ。このブラウザではWebRTCが使えないかもしれない。'); }
 }
 async function onlineManualGuest(){
-  onlineOpenPanel();
+  onlineOpenPanel('menu');
   let offer;
   try{ offer=onlineDecodeSdp(onlineEl('onlineManualText').value); }
   catch(e){ onlineSetStatus('招待コードが読めなかったよ。ホストのコードを全部貼ってね。','');return; }
@@ -9247,7 +9296,7 @@ function drawMotionRibbon(c,id,pts,head,baseColor,sc){
   c.globalAlpha=1;
 }
 function updateAndDrawMotionTrail(f){
-  if(mode==='spectate'&&streamMode){f.motionHist=[];return;} // 配信用は残像みたいな尾を描かない
+  f.motionHist=[];return; // 軌跡削除済み（2026-12-26 本人指示「軌跡いらない」）
   const id=f.skinMotion||'none';
   if(!Array.isArray(f.motionHist))f.motionHist=[];
   const cx=f.x+f.w/2,fy=f.y+f.h+1,now=timeMs; // 軌跡は体の中心ではなく足元から出す
@@ -9379,11 +9428,6 @@ function drawFighter(f){
   const cx=f.x+f.w/2, cy=f.y+f.h/2;
   // 軌跡スキン（移動・ダッシュの光の尾。体の後ろに描く）
   updateAndDrawMotionTrail(f);
-  // dash trail（軌跡なしの時の従来表示）
-  if(f.dashT>0&&(!f.skinMotion||f.skinMotion==='none')&&!(mode==='spectate'&&streamMode)){
-    ctx.globalAlpha=0.35;ctx.fillStyle=f.color;
-    roundRect(f.x-f.vx*0.03,f.y+4,f.w,f.h-6,12);ctx.fill();ctx.globalAlpha=1;
-  }
   // タップストレイフ中は水色の弧で曲がっていることを見せる
   if(f.strafeT>0){
     ctx.save();
@@ -10958,21 +11002,9 @@ function drawLockerPreview(){
   c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
   const combo=lockerPreview||settings.skins;
   const hasAura=combo.aura&&combo.aura!=='none';
-  const charX=(combo.motion&&combo.motion!=='none')?(hasAura?185:180):hasAura?165:(skinItem('char',combo.char).img?140:(skinItem('char',combo.char).anime?150:165));
+  const charX=hasAura?165:(skinItem('char',combo.char).img?140:(skinItem('char',combo.char).anime?150:165));
   const charY=H2-(hasAura?118:(skinItem('char',combo.char).img?122:(skinItem('char',combo.char).anime?165:172))); // 足元をプラットフォーム上面にそろえる
   const charScale=(skinItem('char',combo.char).img?2.2:(skinItem('char',combo.char).anime?4.7:5.0))*(hasAura?0.86:1); // 高さ約226pxで全キャラそろえる
-  // 軌跡サンプル: 左から地面すれすれに弧を描いてキャラの足元へつながる尾
-  if(combo.motion&&combo.motion!=='none'){
-    const mx=charX,my=charY+23*charScale; // 足元
-    const mpts=[];
-    for(let i=0;i<14;i++){
-      const t=i/14,ph=performance.now()/700;
-      mpts.push({x:mx-150+t*150,y:my+Math.sin(t*4.2-ph)*13*(1-t)+10*(1-t),
-        face:1,slide:false,crouch:false,age01:1-t});
-    }
-    drawMotionTrailShape(c,combo.motion,mpts,{x:mx,y:my},
-      skinItem('char',combo.char).color||'#22c8f5',1.7);
-  }
   drawPreviewChar(c,charX,charY,charScale,combo);
   // キルモーションのプレビュー: 右側の的にループ再生で見せる
   if(lockerTab!=='weapon'&&combo.kill&&combo.kill!=='none'){
@@ -11243,21 +11275,18 @@ function closeLobby(){
   if(lobbyAnimTimer){clearInterval(lobbyAnimTimer);lobbyAnimTimer=null;}
   document.getElementById('lobbyPanel').classList.add('hidden');
 }
-function lobbyToOnlinePanel(){
+function lobbyToOnlinePanel(mode){
   closeLobby();
   document.getElementById('overlay').classList.remove('hidden');
-  document.getElementById('onlinePanel').classList.remove('hidden');
+  onlineOpenPanel(mode||'menu');
   updateRankInfo();
 }
 bindTitleTap('lobbyBtn',()=>openLobby());
 bindTitleTap('lobbyFullscreenBtn',()=>{ toggleFullscreen(); });
 bindTitleTap('lobbyCpuBtn',()=>{ if(training)return;closeLobby();startMatch(); });
-bindTitleTap('lobbyQuickBtn',()=>{ lobbyToOnlinePanel();onlineMatchmake(false); });
-bindTitleTap('lobbyRankedBtn',()=>{ lobbyToOnlinePanel();onlineMatchmake(true); });
-bindTitleTap('lobbyRoomBtn',()=>{
-  lobbyToOnlinePanel();
-  onlineSetStatus('部屋を作るか、相手の6文字コードを入れて参加しよう。まず直接接続を試して、ダメならサーバー経由に自動で切り替わる。','');
-});
+bindTitleTap('lobbyQuickBtn',()=>{ lobbyToOnlinePanel('quick');onlineMatchmake(false); }); // 押したらすぐ開始
+bindTitleTap('lobbyRankedBtn',()=>{ lobbyToOnlinePanel('ranked');onlineMatchmake(true); }); // 押したらすぐ開始
+bindTitleTap('lobbyRoomBtn',()=>{ lobbyToOnlinePanel('private');onlineCreateRoom(0); }); // プライベートも押したらすぐ部屋作成
 bindTitleTap('lobbyPracticeBtn',()=>{ if(training)return;closeLobby();startPractice(); });
 bindTitleTap('lobbySpectateBtn',async()=>{
   if(training)return;
