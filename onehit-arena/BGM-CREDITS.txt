@@ -16,3 +16,4 @@ Let's Rock by Alex-Productions | https://onsound.eu/ / Royalty Free Music by htt
 Synth BGM: original, generated with WebAudio.
 
 Keyboard sound (stream): OtoLogic "PC-Keyboard06" https://otologic.jp/ / CC BY 4.0
+Mouse sound (stream): OtoLogic "PC-Mouse06" https://otologic.jp/ / CC BY 4.0
