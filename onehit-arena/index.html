@@ -42,11 +42,11 @@
   #stickKnob { width:43.3%; height:43.3%; border-radius:50%; background:rgba(255,255,255,.35); border:2px solid rgba(255,255,255,.5); position:absolute; left:28.3%; top:28.3%; pointer-events:none; }
   .btn { width:clamp(52px,6.67cqw,68px); height:clamp(52px,6.67cqw,68px); border-radius:50%; background:rgba(255,255,255,.10); border:2px solid rgba(255,255,255,.35); color:#fff; font-size:clamp(10px,1.25cqw,12px); font-weight:bold; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.15; }
   .btn:active { background:rgba(255,255,255,.35); }
-  #btnShoot { left:95.5%; top:80%; width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); background:rgba(255,80,80,.10); border-color:rgba(255,120,120,.55); font-size:clamp(11px,1.46cqw,14px); }
+  #btnShoot { left:93.5%; top:80%; width:clamp(84px,12.5cqw,120px); height:clamp(84px,12.5cqw,120px); background:rgba(255,80,80,.10); border-color:rgba(255,120,120,.55); font-size:clamp(11px,1.46cqw,14px); }
   #shootKnob { width:43.3%; height:43.3%; border-radius:50%; background:rgba(255,90,90,.45); border:2px solid rgba(255,150,150,.8); position:absolute; left:28.3%; top:28.3%; pointer-events:none; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:bold; }
-  #btnJump { left:86.5%; top:91.5%; background:rgba(80,200,255,.20); border-color:rgba(120,220,255,.7); }
-  #btnDash { left:96%; top:60%; background:rgba(255,210,80,.20); border-color:rgba(255,220,120,.7); }
-  #btnBlock { left:86%; top:76%; background:rgba(140,255,160,.18); border-color:rgba(150,255,170,.7); }
+  #btnJump { left:85%; top:92.5%; background:rgba(80,200,255,.20); border-color:rgba(120,220,255,.7); }
+  #btnDash { left:94.5%; top:58%; background:rgba(255,210,80,.20); border-color:rgba(255,220,120,.7); }
+  #btnBlock { left:83.5%; top:75%; background:rgba(140,255,160,.18); border-color:rgba(150,255,170,.7); }
   /* ボタン配置設定: 編集中は実物のボタンをドラッグできる */
   #game.layoutEditing .touch { z-index:16; outline:2px dashed rgba(255,226,89,.9); outline-offset:3px; cursor:grab; }
   #game.layoutEditing .touch.dragging { outline-style:solid; background-color:rgba(255,226,89,.28); }
@@ -117,6 +117,14 @@
   #rewardedBtn:disabled { opacity:.55; cursor:default; }
   #rewardedStatus { position:absolute; left:50%; top:calc(100% + 10px); transform:translateX(-50%); white-space:nowrap; font-size:14px; font-weight:bold; color:#8dffb0; text-shadow:0 2px 8px rgba(0,0,0,.85); }
   #rewardedLockerBtn { border-color:#8dffb0; background:rgba(46,230,107,.22); }
+  #coinPackBox { margin-top:10px; padding:10px 12px; background:rgba(255,210,61,.10); border:2px solid rgba(255,210,61,.55); border-radius:14px; }
+  #coinPackBox h3 { font-size:14px; color:#ffe9a8; margin-bottom:2px; }
+  #coinPackNote { font-size:11px; color:#cfdcff; margin-bottom:7px; }
+  #coinPackGrid { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+  .coinPackBtn { display:flex; flex-direction:column; align-items:center; gap:1px; padding:8px 4px; color:#fff; background:rgba(255,255,255,.10); border:2px solid rgba(255,210,61,.6); border-radius:12px; cursor:pointer; font-size:12px; font-weight:bold; }
+  .coinPackBtn b { font-size:15px; color:#ffe259; }
+  .coinPackPrice { color:#ffe9a8; }
+  .coinPackSoon { font-size:10px; color:#9fb4e8; }
   #noAdsBtn { border-color:#ffd6ff; background:rgba(176,107,255,.25); }
   #practiceCenterControls { position:absolute; z-index:8; left:50%; bottom:12px; transform:translateX(-50%); display:flex; gap:10px; justify-content:center; align-items:center; }
   #practiceTurretBtn { padding:10px 18px; min-height:44px; font-size:14px; font-weight:bold; color:#fff; background:rgba(10,16,44,.78); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; white-space:nowrap; }
@@ -231,6 +239,13 @@
   #lobbyModes #trainCountRow span { font-size:10px !important; white-space:nowrap; }
   #lobbyFoot .smallBtn { font-size:12px; min-height:28px; padding:3px 12px; }
 
+  /* ボタン重なり対策（2026-12-26 本人「ボタンが重なって押されるバグ」）:
+     設定／ロッカー／事前登録／キー設定／iPhoneガイドを開いている間は、
+     パネルの外にはみ出して見えるロビーのボタンとタッチ操作・全画面ボタンを
+     押せないようにする（パネル外のタップで裏の対戦モードが始まらない）。 */
+  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #lobbyPanel { pointer-events:none; }
+  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) .touch,
+  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #fullscreenBtn { visibility:hidden; pointer-events:none; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -313,7 +328,6 @@
           <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
           <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
       <div class="btnRow" id="trainCountRow">
-        <span style="font-size:13px;color:#ffe9a8;font-weight:bold">鍛錬</span>
         <button class="smallBtn trainCountBtn" data-count="100">100試合</button>
         <button class="smallBtn trainCountBtn" data-count="1000">1000試合</button>
         <button class="smallBtn" id="trainBtn">鍛える（100試合）</button>
@@ -326,8 +340,8 @@
       <div id="lobbyFoot">
         <button class="smallBtn" id="lobbyLockerBtn" style="border-color:#ffe259;background:rgba(255,226,89,.22)">スキン／ショップ</button>
         <button class="smallBtn" id="lobbySettingsBtn">設定</button>
+        <button class="smallBtn" id="lobbyCoinPackBtn" style="border-color:#ffd23d;background:rgba(255,210,61,.25)">コインパック</button>
         <button class="smallBtn" id="lobbyPreregBtn" style="border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
-        <button class="smallBtn" id="lobbyStreamBtn" style="border-color:#ff8ad8;background:rgba(255,80,180,.25)">配信用CPU同士</button>
         <button class="smallBtn" id="lobbyFullscreenBtn">全画面</button>
       </div>
     </div>
@@ -379,6 +393,11 @@
         <label for="killVolumeRange">キルモーション音量</label>
         <input type="range" id="killVolumeRange" min="0" max="150" step="5" value="100">
         <span class="volVal" id="killVolumeVal">100%</span>
+      </div>
+      <div class="volRow">
+        <label for="footstepVolumeRange">足音音量</label>
+        <input type="range" id="footstepVolumeRange" min="0" max="150" step="5" value="100">
+        <span class="volVal" id="footstepVolumeVal">100%</span>
       </div>
       <h3>スティック感度</h3>
       <div class="volRow">
@@ -457,6 +476,16 @@
         </div>
         <div id="lockerGrid"></div>
       </div>
+      <div id="coinPackBox">
+        <h3>コインパック</h3>
+        <div id="coinPackNote">購入は準備中だよ。1,000コイン（1,000円）でSSR一式が揃うぐらいの価格だよ。今はコイン無限で全部買えるよ。</div>
+        <div id="coinPackGrid">
+          <button class="coinPackBtn" data-pack="small"><b>小</b><span>500コイン</span><span class="coinPackPrice">500円</span><span class="coinPackSoon">準備中</span></button>
+          <button class="coinPackBtn" data-pack="medium"><b>中</b><span>1,000コイン</span><span class="coinPackPrice">1,000円</span><span class="coinPackSoon">準備中</span></button>
+          <button class="coinPackBtn" data-pack="large"><b>大</b><span>3,000コイン</span><span class="coinPackPrice">2,700円</span><span class="coinPackSoon">準備中</span></button>
+          <button class="coinPackBtn" data-pack="xlarge"><b>特大</b><span>10,000コイン</span><span class="coinPackPrice">8,000円</span><span class="coinPackSoon">準備中</span></button>
+        </div>
+      </div>
       <div class="btnRow" style="margin-top:8px">
         <button class="smallBtn" id="rewardedLockerBtn">広告を見て +100コイン</button>
         <button class="smallBtn" id="noAdsBtn">広告なしパック 500円</button>
@@ -509,7 +538,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-xmas-quieter';
+const BUILD_VERSION='v2026.12.26-coin-pack';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -804,7 +833,7 @@ addEventListener('pointerdown',e=>{
   }
   // UIボタン・パネル・タッチ操作の上でのクリックは射撃にしない
   if(e.target&&e.target.closest&&
-     e.target.closest('button,select,input,textarea,#overlay,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,.touch'))return;
+     e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
   const code='Mouse'+e.button;
   pressCode(code,false);
   // 左クリック射撃（左ボタンが別アクションに割り当て済みの場合はそちら優先）。
@@ -841,7 +870,7 @@ addEventListener('pointerdown',e=>{
   if(typeof mode==='undefined'||mode==='spectate')return;
   if(typeof overlayEl!=='undefined'&&overlayEl&&!overlayEl.classList.contains('hidden'))return;
   if(e.target&&e.target.closest&&
-     e.target.closest('button,select,input,textarea,#overlay,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,.touch'))return;
+     e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
   if(updateTapAim(e)){ tapAim.pointerId=e.pointerId;tapAim.held=true;touch.shootQueued=true; }
 },true);
 addEventListener('pointermove',e=>{
@@ -1311,9 +1340,9 @@ const LAYOUT_CONTROLS=[
   {id:'btnBlock',key:'block',label:'カウンター',base:58,min:48,max:62}]; // keyは保存済み配置互換のため'block'のまま
 // 初期位置は画面の端・角へ寄せ、指でキャラや弾が隠れにくくする。
 // 視点を広げた分ステージの周りに余白があるので、端の指と重なりにくい。
-const DEFAULT_LAYOUT={
-  stick:{x:0.065,y:0.885},shoot:{x:0.955,y:0.800},jump:{x:0.865,y:0.915},
-  dash:{x:0.960,y:0.600},block:{x:0.860,y:0.760}};
+const DEFAULT_LAYOUT={ // 右下クラスタは円同士が重ならない間隔（2026-12-26 ボタン重なり修正）
+  stick:{x:0.065,y:0.885},shoot:{x:0.935,y:0.800},jump:{x:0.850,y:0.925},
+  dash:{x:0.945,y:0.580},block:{x:0.835,y:0.750}};
 function sanitizeLayout(raw){
   const out={};
   for(const c of LAYOUT_CONTROLS){
@@ -1327,7 +1356,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
@@ -1340,6 +1369,7 @@ settings.bgmVolume=isFinite(settings.bgmVolume)?clamp(settings.bgmVolume,0,150):
 settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):100;
 settings.gunVolume=isFinite(settings.gunVolume)?clamp(settings.gunVolume,0,150):100; // 銃声だけの音量（既定100%）
 settings.killVolume=isFinite(settings.killVolume)?clamp(settings.killVolume,0,150):100; // キルモーション音だけの音量（既定100%）
+settings.footstepVolume=isFinite(settings.footstepVolume)?clamp(settings.footstepVolume,0,150):100; // 足音だけの音量（既定100%）
 settings.camFollow=isFinite(settings.camFollow)?clamp(settings.camFollow,0,150):100; // 視点の寄せ（既定100%、0で固定視点）
 if(typeof settings.muted!=='boolean')settings.muted=false;
 if(typeof settings.dopaMode!=='boolean')settings.dopaMode=false; // 既定は目に優しい弱め演出。オンで従来の強い演出
@@ -1354,157 +1384,157 @@ else settings.practiceDelayMs=Number(settings.practiceDelayMs);
 // 「近日公開」枠だけ置く。見た目だけが変わり、性能・判定は変わらない。
 const CHAR_SKINS=[
  {id:'standard',label:'スタンダード',price:0,color:null,dark:null,accent:'#ffe259',pattern:'none',hat:'none'},
- {id:'mint',label:'ミントキャップ',price:100,color:'#3fe0a8',dark:'#0e7a5c',accent:'#ffffff',pattern:'dots',hat:'cap'},
- {id:'sunset',label:'サンセット',price:150,color:'#ff9a3d',dark:'#b34a12',accent:'#ffe259',pattern:'stripes',hat:'band'},
- {id:'grape',label:'グレープスター',price:200,color:'#b06bff',dark:'#5b2ea6',accent:'#ffd6ff',pattern:'stars',hat:'antenna'},
- {id:'gold',label:'ゴールドクラウン',price:400,color:'#ffd23d',dark:'#a8740a',accent:'#fff3b0',pattern:'shine',hat:'crown'},
- {id:'shadow',label:'シャドウホーン',price:600,color:'#3a3f5c',dark:'#14172b',accent:'#ff4f6d',pattern:'flame',hat:'horns'},
- {id:'ninja',label:'ニンジャ',price:250,color:'#1f6f6b',dark:'#0c2f33',accent:'#ff4f6d',pattern:'stripes',hat:'mask'},
- {id:'panda',label:'パンダ',price:300,color:'#f7f7f7',dark:'#2b2b33',accent:'#2b2b33',pattern:'dots',hat:'ears'},
+ {id:'mint',label:'ミントキャップ',price:80,rarity:'N',color:'#3fe0a8',dark:'#0e7a5c',accent:'#ffffff',pattern:'dots',hat:'cap'},
+ {id:'sunset',label:'サンセット',price:80,rarity:'N',color:'#ff9a3d',dark:'#b34a12',accent:'#ffe259',pattern:'stripes',hat:'band'},
+ {id:'grape',label:'グレープスター',price:120,rarity:'R',color:'#b06bff',dark:'#5b2ea6',accent:'#ffd6ff',pattern:'stars',hat:'antenna'},
+ {id:'gold',label:'ゴールドクラウン',price:200,rarity:'SR',color:'#ffd23d',dark:'#a8740a',accent:'#fff3b0',pattern:'shine',hat:'crown'},
+ {id:'shadow',label:'シャドウホーン',price:300,rarity:'SSR',color:'#3a3f5c',dark:'#14172b',accent:'#ff4f6d',pattern:'flame',hat:'horns'},
+ {id:'ninja',label:'ニンジャ',price:120,rarity:'R',color:'#1f6f6b',dark:'#0c2f33',accent:'#ff4f6d',pattern:'stripes',hat:'mask'},
+ {id:'panda',label:'パンダ',price:120,rarity:'R',color:'#f7f7f7',dark:'#2b2b33',accent:'#2b2b33',pattern:'dots',hat:'ears'},
  {id:'champion',label:'チャンピオン',price:null,reward:'大会報酬',color:'#f5f7ff',dark:'#8a93b8',accent:'#ffd23d',pattern:'shine',hat:'laurel'},
  // アニメ風（定番モチーフのオリジナル。既存indexをずらさないよう末尾に追加）
- {id:'seifuku',label:'セーラー制服',price:300,color:'#3a4f8a',dark:'#22315e',accent:'#ff4f6d',pattern:'none',hat:'none',anime:1,hair:'long',hairColor:'#51321f',hairDark:'#2c1a12',hairLight:'#9a683f',eye:'#8a4a1d',outfit:'sailor'},
- {id:'mahou',label:'魔法少女',price:450,color:'#ff8fc7',dark:'#c94f8f',accent:'#ffe259',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#ff6fae',hairDark:'#c93d7d',hairLight:'#ffc0da',eye:'#ff4f8f',outfit:'dress'},
- {id:'hero',label:'ヒーロー',price:400,color:'#2f6bff',dark:'#173a8a',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#ff8a2a',hairDark:'#9a4a08',hairLight:'#ffc46b',eye:'#2f6bff',outfit:'hero'},
- {id:'maid',label:'メイド',price:350,color:'#333344',dark:'#171724',accent:'#ffffff',pattern:'none',hat:'none',anime:1,hair:'bob',hairColor:'#7a4630',hairDark:'#462619',hairLight:'#c0835c',eye:'#9a5a24',outfit:'maid'},
- {id:'idol',label:'アイドル',price:400,color:'#54d8ff',dark:'#1b7fb8',accent:'#ff7ac8',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#35c8f2',hairDark:'#1283b3',hairLight:'#a8ecff',eye:'#1599c9',outfit:'idol'},
- {id:'witch',label:'魔女っ子',price:380,color:'#7b4dff',dark:'#3d1f8a',accent:'#ffb03d',pattern:'stars',hat:'none',anime:1,hair:'long',hairColor:'#a66cff',hairDark:'#6730b8',hairLight:'#d9bdff',eye:'#7b4dff',outfit:'witch'},
- {id:'gakuran',label:'学ラン',price:320,color:'#2e3440',dark:'#14181f',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#252a36',hairDark:'#10131c',hairLight:'#68758e',eye:'#334155',outfit:'gakuran'},
- {id:'miko',label:'巫女',price:360,color:'#ffffff',dark:'#cfd2dd',accent:'#e33b3b',pattern:'none',hat:'none',anime:1,hair:'hime',hairColor:'#211d28',hairDark:'#0f0d15',hairLight:'#655a78',eye:'#b92f3d',outfit:'miko'},
+ {id:'seifuku',label:'セーラー制服',price:120,rarity:'R',color:'#3a4f8a',dark:'#22315e',accent:'#ff4f6d',pattern:'none',hat:'none',anime:1,hair:'long',hairColor:'#51321f',hairDark:'#2c1a12',hairLight:'#9a683f',eye:'#8a4a1d',outfit:'sailor'},
+ {id:'mahou',label:'魔法少女',price:200,rarity:'SR',color:'#ff8fc7',dark:'#c94f8f',accent:'#ffe259',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#ff6fae',hairDark:'#c93d7d',hairLight:'#ffc0da',eye:'#ff4f8f',outfit:'dress'},
+ {id:'hero',label:'ヒーロー',price:200,rarity:'SR',color:'#2f6bff',dark:'#173a8a',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#ff8a2a',hairDark:'#9a4a08',hairLight:'#ffc46b',eye:'#2f6bff',outfit:'hero'},
+ {id:'maid',label:'メイド',price:120,rarity:'R',color:'#333344',dark:'#171724',accent:'#ffffff',pattern:'none',hat:'none',anime:1,hair:'bob',hairColor:'#7a4630',hairDark:'#462619',hairLight:'#c0835c',eye:'#9a5a24',outfit:'maid'},
+ {id:'idol',label:'アイドル',price:200,rarity:'SR',color:'#54d8ff',dark:'#1b7fb8',accent:'#ff7ac8',pattern:'stars',hat:'none',anime:1,hair:'twintail',hairColor:'#35c8f2',hairDark:'#1283b3',hairLight:'#a8ecff',eye:'#1599c9',outfit:'idol'},
+ {id:'witch',label:'魔女っ子',price:120,rarity:'R',color:'#7b4dff',dark:'#3d1f8a',accent:'#ffb03d',pattern:'stars',hat:'none',anime:1,hair:'long',hairColor:'#a66cff',hairDark:'#6730b8',hairLight:'#d9bdff',eye:'#7b4dff',outfit:'witch'},
+ {id:'gakuran',label:'学ラン',price:120,rarity:'R',color:'#2e3440',dark:'#14181f',accent:'#ffd23d',pattern:'none',hat:'none',anime:1,hair:'spiky',hairColor:'#252a36',hairDark:'#10131c',hairLight:'#68758e',eye:'#334155',outfit:'gakuran'},
+ {id:'miko',label:'巫女',price:120,rarity:'R',color:'#ffffff',dark:'#cfd2dd',accent:'#e33b3b',pattern:'none',hat:'none',anime:1,hair:'hime',hairColor:'#211d28',hairDark:'#0f0d15',hairLight:'#655a78',eye:'#b92f3d',outfit:'miko'},
  // 旧3D版16体は2026-12-25 23:36 本人指示「今まで３Ｄは消して」で削除。サイバージャケットだけ残す
  // サイバージャケット（設定画の横向きをそのまま切り抜き。武器CB-01とは別スキン。末尾追加でindex不変）
- {id:'img_silver',label:'サイバージャケット',price:650,color:'#c7ccd4',dark:'#343943',accent:'#6d8aa6',pattern:'none',hat:'none',anime:1,img:'img_silver'},
+ {id:'img_silver',label:'サイバージャケット',price:300,rarity:'SSR',color:'#c7ccd4',dark:'#343943',accent:'#6d8aa6',pattern:'none',hat:'none',anime:1,img:'img_silver'},
  // 設定画4体をそのまま切り抜き(2026-12-26 00:10 本人指示「やっぱ前のままいれて」)。
  // 武器は別スキンのまま。末尾追加で既存index不変。
- {id:'img_magical',label:'魔法少女（イラスト）',price:650,color:'#ff8fc7',dark:'#c94f8f',accent:'#ffe259',pattern:'none',hat:'none',anime:1,img:'img_magical'},
- {id:'img_witch',label:'魔女っ子（イラスト）',price:650,color:'#7b4dff',dark:'#3d1f8a',accent:'#d9bdff',pattern:'none',hat:'none',anime:1,img:'img_witch'},
- {id:'img_idol',label:'アイドル（イラスト）',price:650,color:'#a8ecdd',dark:'#3d8f7a',accent:'#ff7ac8',pattern:'none',hat:'none',anime:1,img:'img_idol'},
- {id:'img_hero',label:'ヒーロー少年（イラスト）',price:650,color:'#2f6bff',dark:'#173a8a',accent:'#e33b3b',pattern:'none',hat:'none',anime:1,img:'img_hero'},
+ {id:'img_magical',label:'魔法少女（イラスト）',price:300,rarity:'SSR',color:'#ff8fc7',dark:'#c94f8f',accent:'#ffe259',pattern:'none',hat:'none',anime:1,img:'img_magical'},
+ {id:'img_witch',label:'魔女っ子（イラスト）',price:300,rarity:'SSR',color:'#7b4dff',dark:'#3d1f8a',accent:'#d9bdff',pattern:'none',hat:'none',anime:1,img:'img_witch'},
+ {id:'img_idol',label:'アイドル（イラスト）',price:300,rarity:'SSR',color:'#a8ecdd',dark:'#3d8f7a',accent:'#ff7ac8',pattern:'none',hat:'none',anime:1,img:'img_idol'},
+ {id:'img_hero',label:'ヒーロー少年（イラスト）',price:300,rarity:'SSR',color:'#2f6bff',dark:'#173a8a',accent:'#e33b3b',pattern:'none',hat:'none',anime:1,img:'img_hero'},
  // 新キャラ4体(2026-12-26 10:11 本人指示「これで作って」「武器も別で」)。
  // 横向き・銃なし・両手構えで切り抜き。武器は別スキン。末尾追加で既存index不変。
- {id:'img_ruby',label:'キャプテン・ルビー（イラスト）',price:650,color:'#a31621',dark:'#5e0f16',accent:'#d9a441',pattern:'none',hat:'none',anime:1,img:'img_ruby'},
- {id:'img_rei',label:'レイ・探偵少年（イラスト）',price:650,color:'#6b4a2f',dark:'#3a281a',accent:'#8fa382',pattern:'none',hat:'none',anime:1,img:'img_rei'},
- {id:'img_sora',label:'ソラ・宇宙飛行士（イラスト）',price:650,color:'#f2e3d0',dark:'#c47a4a',accent:'#e08a4c',pattern:'none',hat:'none',anime:1,img:'img_sora'},
- {id:'img_kon',label:'コン・狐面少女（イラスト）',price:650,color:'#2b3260',dark:'#171b36',accent:'#c23b3b',pattern:'none',hat:'none',anime:1,img:'img_kon'},
- {id:'img_xmas',label:'ノエル・サンタ少女（イラスト）',price:650,color:'#a31621',dark:'#5e0f16',accent:'#2e5d3a',pattern:'none',hat:'none',anime:1,img:'img_xmas'},
+ {id:'img_ruby',label:'キャプテン・ルビー（イラスト）',price:300,rarity:'SSR',color:'#a31621',dark:'#5e0f16',accent:'#d9a441',pattern:'none',hat:'none',anime:1,img:'img_ruby'},
+ {id:'img_rei',label:'レイ・探偵少年（イラスト）',price:300,rarity:'SSR',color:'#6b4a2f',dark:'#3a281a',accent:'#8fa382',pattern:'none',hat:'none',anime:1,img:'img_rei'},
+ {id:'img_sora',label:'ソラ・宇宙飛行士（イラスト）',price:300,rarity:'SSR',color:'#f2e3d0',dark:'#c47a4a',accent:'#e08a4c',pattern:'none',hat:'none',anime:1,img:'img_sora'},
+ {id:'img_kon',label:'コン・狐面少女（イラスト）',price:300,rarity:'SSR',color:'#2b3260',dark:'#171b36',accent:'#c23b3b',pattern:'none',hat:'none',anime:1,img:'img_kon'},
+ {id:'img_xmas',label:'ノエル・サンタ少女（イラスト）',price:300,rarity:'SSR',color:'#a31621',dark:'#5e0f16',accent:'#2e5d3a',pattern:'none',hat:'none',anime:1,img:'img_xmas'},
 ];
 const WEAPON_SKINS=[
  {id:'standard',label:'スタンダード',price:0,body:'#2b3550',tip:'#ffd166',grip:null,shape:'normal'},
- {id:'candy',label:'キャンディ',price:100,body:'#ff7ac8',tip:'#ffffff',grip:'#ff4fa3',shape:'round'},
- {id:'neon',label:'ネオンブラスター',price:200,body:'#123a4d',tip:'#8df5ff',grip:'#0d6e96',shape:'neon'},
- {id:'gold',label:'ゴールドガン',price:350,body:'#d9a51f',tip:'#fff3b0',grip:'#8a5d08',shape:'long'},
- {id:'void',label:'ヴォイドキャノン',price:650,body:'#241536',tip:'#c77dff',grip:'#3c1d5e',shape:'void'},
- {id:'dragon',label:'ドラゴンブラスター',price:450,body:'#c62f3b',tip:'#ffb03d',grip:'#5e1220',shape:'dragon'},
- {id:'ice',label:'アイスブラスター',price:300,body:'#bfefff',tip:'#ffffff',grip:'#3d8fc2',shape:'ice'},
+ {id:'candy',label:'キャンディ',price:60,rarity:'N',body:'#ff7ac8',tip:'#ffffff',grip:'#ff4fa3',shape:'round'},
+ {id:'neon',label:'ネオンブラスター',price:100,rarity:'R',body:'#123a4d',tip:'#8df5ff',grip:'#0d6e96',shape:'neon'},
+ {id:'gold',label:'ゴールドガン',price:100,rarity:'R',body:'#d9a51f',tip:'#fff3b0',grip:'#8a5d08',shape:'long'},
+ {id:'void',label:'ヴォイドキャノン',price:250,rarity:'SSR',body:'#241536',tip:'#c77dff',grip:'#3c1d5e',shape:'void'},
+ {id:'dragon',label:'ドラゴンブラスター',price:170,rarity:'SR',body:'#c62f3b',tip:'#ffb03d',grip:'#5e1220',shape:'dragon'},
+ {id:'ice',label:'アイスブラスター',price:100,rarity:'R',body:'#bfefff',tip:'#ffffff',grip:'#3d8fc2',shape:'ice'},
  {id:'trophy',label:'トロフィーキャノン',price:null,reward:'大会報酬',body:'#ffd23d',tip:'#ffffff',grip:'#a8740a',shape:'trophy'},
- {id:'wand',label:'魔法のステッキ',price:650,body:'#ff7ac8',tip:'#ffe259',grip:'#c94f8f',shape:'wand'},
- {id:'katana',label:'刀ブラスター',price:400,body:'#dfe8f5',tip:'#ffffff',grip:'#2b2118',shape:'katana'},
- {id:'mic',label:'アイドルマイク',price:300,body:'#54d8ff',tip:'#ff7ac8',grip:'#1b7fb8',shape:'mic'},
- {id:'beam',label:'ヒーロービーム',price:600,body:'#8df5ff',tip:'#ffffff',grip:'#173a8a',shape:'beam'},
- {id:'cb01',label:'CB-01サイバーブラスター',price:650,body:'#eef0f2',tip:'#6d8aa6',grip:'#23262c',shape:'cb01'},
+ {id:'wand',label:'魔法のステッキ',price:250,rarity:'SSR',body:'#ff7ac8',tip:'#ffe259',grip:'#c94f8f',shape:'wand'},
+ {id:'katana',label:'刀ブラスター',price:170,rarity:'SR',body:'#dfe8f5',tip:'#ffffff',grip:'#2b2118',shape:'katana'},
+ {id:'mic',label:'アイドルマイク',price:100,rarity:'R',body:'#54d8ff',tip:'#ff7ac8',grip:'#1b7fb8',shape:'mic'},
+ {id:'beam',label:'ヒーロービーム',price:250,rarity:'SSR',body:'#8df5ff',tip:'#ffffff',grip:'#173a8a',shape:'beam'},
+ {id:'cb01',label:'CB-01サイバーブラスター',price:250,rarity:'SSR',body:'#eef0f2',tip:'#6d8aa6',grip:'#23262c',shape:'cb01'},
  // 3D武器4種（2026-12-25 23:58 本人指示「武器追加して」。末尾追加でindex不変。キャラとは別スキン）
- {id:'star_ribbon',label:'スターリボンブラスター',price:650,body:'#ff8fc7',tip:'#ffe259',grip:'#c94f8f',shape:'img',img:'star_ribbon'},
- {id:'moon_witch',label:'ムーンウィッチブラスター',price:650,body:'#7b4dff',tip:'#d9bdff',grip:'#3d1f8a',shape:'img',img:'moon_witch'},
- {id:'melody_mic',label:'メロディマイクキャノン',price:650,body:'#a8ecdd',tip:'#ff7ac8',grip:'#1b7fb8',shape:'img',img:'melody_mic'},
- {id:'hero_star',label:'ヒーロースターキャノン',price:650,body:'#2f6bff',tip:'#ffffff',grip:'#173a8a',shape:'img',img:'hero_star'},
+ {id:'star_ribbon',label:'スターリボンブラスター',price:250,rarity:'SSR',body:'#ff8fc7',tip:'#ffe259',grip:'#c94f8f',shape:'img',img:'star_ribbon'},
+ {id:'moon_witch',label:'ムーンウィッチブラスター',price:250,rarity:'SSR',body:'#7b4dff',tip:'#d9bdff',grip:'#3d1f8a',shape:'img',img:'moon_witch'},
+ {id:'melody_mic',label:'メロディマイクキャノン',price:250,rarity:'SSR',body:'#a8ecdd',tip:'#ff7ac8',grip:'#1b7fb8',shape:'img',img:'melody_mic'},
+ {id:'hero_star',label:'ヒーロースターキャノン',price:250,rarity:'SSR',body:'#2f6bff',tip:'#ffffff',grip:'#173a8a',shape:'img',img:'hero_star'},
  // 採用武器4種（2026-12-26 00:15 本人指示「武器採用」。末尾追加でindex不変。キャラとは別スキン）
- {id:'sailor_star',label:'セーラースターキャノン',price:650,body:'#2b3a6b',tip:'#ff4f6d',grip:'#1c2748',shape:'img',img:'sailor_star'},
- {id:'miko_bell',label:'神楽鈴ブラスター',price:650,body:'#ffffff',tip:'#e33b3b',grip:'#8a1f1f',shape:'img',img:'miko_bell'},
- {id:'cat_paw',label:'ねこ肉球ブラスター',price:650,body:'#e8dcc0',tip:'#8fbf9f',grip:'#5f7a66',shape:'img',img:'cat_paw'},
- {id:'ninja_scroll',label:'忍者巻物ブラスター',price:650,body:'#1e4634',tip:'#c7ccd4',grip:'#e8dcc0',shape:'img',img:'ninja_scroll'},
+ {id:'sailor_star',label:'セーラースターキャノン',price:250,rarity:'SSR',body:'#2b3a6b',tip:'#ff4f6d',grip:'#1c2748',shape:'img',img:'sailor_star'},
+ {id:'miko_bell',label:'神楽鈴ブラスター',price:250,rarity:'SSR',body:'#ffffff',tip:'#e33b3b',grip:'#8a1f1f',shape:'img',img:'miko_bell'},
+ {id:'cat_paw',label:'ねこ肉球ブラスター',price:250,rarity:'SSR',body:'#e8dcc0',tip:'#8fbf9f',grip:'#5f7a66',shape:'img',img:'cat_paw'},
+ {id:'ninja_scroll',label:'忍者巻物ブラスター',price:250,rarity:'SSR',body:'#1e4634',tip:'#c7ccd4',grip:'#e8dcc0',shape:'img',img:'ninja_scroll'},
  // 新キャラ4体の武器(2026-12-26 10:11「武器も別で」。キャラとは別スキン、末尾追加)
- {id:'ruby_flint',label:'ルビーのフリントロック',price:650,body:'#a31621',tip:'#d9a441',grip:'#5e3a1a',shape:'img',img:'ruby_flint'},
- {id:'rei_revolver',label:'レイの真鍮リボルバー',price:650,body:'#b08d4f',tip:'#e8d9ae',grip:'#5e3a1a',shape:'img',img:'rei_revolver'},
- {id:'sora_raygun',label:'ソラのレトロSFブラスター',price:650,body:'#f2e3d0',tip:'#e08a4c',grip:'#c47a4a',shape:'img',img:'sora_raygun'},
- {id:'kon_wa_pistol',label:'コンの和風ピストル',price:650,body:'#6b4a2f',tip:'#c23b3b',grip:'#3a281a',shape:'img',img:'kon_wa_pistol'},
- {id:'xmas_snowman',label:'雪だるまブラスター',price:650,body:'#a31621',tip:'#f3ead8',grip:'#2e5d3a',shape:'img',img:'xmas_snowman'},
+ {id:'ruby_flint',label:'ルビーのフリントロック',price:250,rarity:'SSR',body:'#a31621',tip:'#d9a441',grip:'#5e3a1a',shape:'img',img:'ruby_flint'},
+ {id:'rei_revolver',label:'レイの真鍮リボルバー',price:250,rarity:'SSR',body:'#b08d4f',tip:'#e8d9ae',grip:'#5e3a1a',shape:'img',img:'rei_revolver'},
+ {id:'sora_raygun',label:'ソラのレトロSFブラスター',price:250,rarity:'SSR',body:'#f2e3d0',tip:'#e08a4c',grip:'#c47a4a',shape:'img',img:'sora_raygun'},
+ {id:'kon_wa_pistol',label:'コンの和風ピストル',price:250,rarity:'SSR',body:'#6b4a2f',tip:'#c23b3b',grip:'#3a281a',shape:'img',img:'kon_wa_pistol'},
+ {id:'xmas_snowman',label:'雪だるまブラスター',price:250,rarity:'SSR',body:'#a31621',tip:'#f3ead8',grip:'#2e5d3a',shape:'img',img:'xmas_snowman'},
 ];
 const TRAIL_SKINS=[
  {id:'standard',label:'スタンダード',price:0},
- {id:'rainbow',label:'レインボー',price:150},
- {id:'sparkle',label:'キラキラ',price:200},
- {id:'flame',label:'フレイム',price:300},
- {id:'ice',label:'アイス',price:300},
- {id:'galaxy',label:'ギャラクシー',price:500},
- {id:'lightning',label:'ライトニング',price:350},
- {id:'sakura',label:'さくら',price:250},
+ {id:'rainbow',label:'レインボー',price:30,rarity:'N'},
+ {id:'sparkle',label:'キラキラ',price:50,rarity:'R'},
+ {id:'flame',label:'フレイム',price:50,rarity:'R'},
+ {id:'ice',label:'アイス',price:50,rarity:'R'},
+ {id:'galaxy',label:'ギャラクシー',price:70,rarity:'SR'},
+ {id:'lightning',label:'ライトニング',price:50,rarity:'R'},
+ {id:'sakura',label:'さくら',price:50,rarity:'R'},
  {id:'confetti',label:'紙吹雪',price:null,reward:'大会報酬'},
- {id:'heart',label:'ハート',price:250},
- {id:'note',label:'音符',price:250},
- {id:'ribbon',label:'リボンスター',price:350},
+ {id:'heart',label:'ハート',price:50,rarity:'R'},
+ {id:'note',label:'音符',price:50,rarity:'R'},
+ {id:'ribbon',label:'リボンスター',price:50,rarity:'R'},
  // クリスマス弾道(2026-12-26 本人指示「弾道スキンと切るモーションもつけて」)。末尾追加
- {id:'xmas',label:'聖夜の雪結晶',price:650},
+ {id:'xmas',label:'聖夜の雪結晶',price:90,rarity:'SSR'},
 ];
 const AURA_SKINS=[
  {id:'none',label:'なし',price:0},
- {id:'sakura',label:'桜吹雪オーラ',price:300},
- {id:'flame',label:'業火オーラ',price:400},
- {id:'ice',label:'絶対零度オーラ',price:400},
- {id:'lightning',label:'雷霆オーラ',price:500},
- {id:'rainbow',label:'虹彩オーラ',price:550},
- {id:'galaxy',label:'銀河オーラ',price:650},
- {id:'void',label:'深淵オーラ',price:700},
+ {id:'sakura',label:'桜吹雪オーラ',price:40,rarity:'R'},
+ {id:'flame',label:'業火オーラ',price:55,rarity:'SR'},
+ {id:'ice',label:'絶対零度オーラ',price:55,rarity:'SR'},
+ {id:'lightning',label:'雷霆オーラ',price:55,rarity:'SR'},
+ {id:'rainbow',label:'虹彩オーラ',price:55,rarity:'SR'},
+ {id:'galaxy',label:'銀河オーラ',price:70,rarity:'SSR'},
+ {id:'void',label:'深淵オーラ',price:70,rarity:'SSR'},
  {id:'divine',label:'神々しいオーラ',price:null,reward:'大会報酬'},
 ];
 const MOTION_SKINS=[
  {id:'none',label:'なし',price:0},
- {id:'comet',label:'彗星の尾',price:150},
- {id:'sakura',label:'桜の軌跡',price:250},
- {id:'flame',label:'業火の軌跡',price:350},
- {id:'lightning',label:'雷光の軌跡',price:400},
- {id:'rainbow',label:'虹の軌跡',price:450},
- {id:'galaxy',label:'銀河の軌跡',price:550},
+ {id:'comet',label:'彗星の尾',price:25,rarity:'N'},
+ {id:'sakura',label:'桜の軌跡',price:40,rarity:'R'},
+ {id:'flame',label:'業火の軌跡',price:40,rarity:'R'},
+ {id:'lightning',label:'雷光の軌跡',price:55,rarity:'SR'},
+ {id:'rainbow',label:'虹の軌跡',price:55,rarity:'SR'},
+ {id:'galaxy',label:'銀河の軌跡',price:55,rarity:'SR'},
  {id:'aurora',label:'覇王の軌跡',price:null,reward:'大会報酬'},
 ];
 const FOOT_SKINS=[
  {id:'none',label:'なし',price:0},
- {id:'ring',label:'光の輪',price:150},
- {id:'magic',label:'魔法陣',price:300},
- {id:'sakura',label:'桜の魔法陣',price:300},
- {id:'flame',label:'業火の魔法陣',price:400},
- {id:'ice',label:'氷結の魔法陣',price:400},
- {id:'lightning',label:'雷霆の魔法陣',price:450},
- {id:'galaxy',label:'銀河の魔法陣',price:600},
- {id:'void',label:'深淵の魔法陣',price:650},
+ {id:'ring',label:'光の輪',price:25,rarity:'N'},
+ {id:'magic',label:'魔法陣',price:40,rarity:'R'},
+ {id:'sakura',label:'桜の魔法陣',price:40,rarity:'R'},
+ {id:'flame',label:'業火の魔法陣',price:55,rarity:'SR'},
+ {id:'ice',label:'氷結の魔法陣',price:55,rarity:'SR'},
+ {id:'lightning',label:'雷霆の魔法陣',price:55,rarity:'SR'},
+ {id:'galaxy',label:'銀河の魔法陣',price:70,rarity:'SSR'},
+ {id:'void',label:'深淵の魔法陣',price:70,rarity:'SSR'},
  {id:'divine',label:'神聖な魔法陣',price:null,reward:'大会報酬'},
 ];
 const KILL_SKINS=[
  {id:'none',label:'スタンダード',price:0},
- {id:'explosion',label:'爆発フィニッシュ',price:300},
- {id:'confetti',label:'紙吹雪フィニッシュ',price:350},
- {id:'heart',label:'ハートバースト',price:300},
- {id:'sakura',label:'桜吹雪フィニッシュ',price:350},
- {id:'lightning',label:'雷落とし',price:450},
- {id:'rainbow',label:'虹の柱',price:500},
- {id:'galaxy',label:'銀河爆発',price:600},
- {id:'void',label:'深淵に吸い込まれる',price:650},
+ {id:'explosion',label:'爆発フィニッシュ',price:90,rarity:'R'},
+ {id:'confetti',label:'紙吹雪フィニッシュ',price:90,rarity:'R'},
+ {id:'heart',label:'ハートバースト',price:90,rarity:'R'},
+ {id:'sakura',label:'桜吹雪フィニッシュ',price:90,rarity:'R'},
+ {id:'lightning',label:'雷落とし',price:150,rarity:'SR'},
+ {id:'rainbow',label:'虹の柱',price:150,rarity:'SR'},
+ {id:'galaxy',label:'銀河爆発',price:200,rarity:'SSR'},
+ {id:'void',label:'深淵に吸い込まれる',price:200,rarity:'SSR'},
  {id:'divine',label:'神罰',price:null,reward:'大会報酬'},
  // クリスマスキルモーション(2026-12-26 本人指示)。末尾追加でindex不変
- {id:'xmas',label:'聖夜のプレゼント',price:650},
+ {id:'xmas',label:'聖夜のプレゼント',price:200,rarity:'SSR'},
 ];
 
 const BULLET_SKINS=[ // 玉スキン（2026-12-26 本人指示「玉のスキンも作って」）。弾道とは別、音なし、判定不変
  {id:'standard',label:'スタンダード玉',price:0},
- {id:'star',label:'星玉',price:150},
- {id:'heart',label:'ハート玉',price:250},
- {id:'sakura',label:'桜玉',price:250},
- {id:'coin',label:'コイン玉',price:300},
- {id:'flame',label:'炎玉',price:350},
- {id:'ice',label:'氷玉',price:350},
- {id:'lightning',label:'雷玉',price:450},
- {id:'snow',label:'雪結晶玉',price:650},
- {id:'present',label:'プレゼント玉',price:650},
- {id:'galaxy',label:'銀河玉',price:650},
+ {id:'star',label:'星玉',price:25,rarity:'N'},
+ {id:'heart',label:'ハート玉',price:40,rarity:'R'},
+ {id:'sakura',label:'桜玉',price:40,rarity:'R'},
+ {id:'coin',label:'コイン玉',price:40,rarity:'R'},
+ {id:'flame',label:'炎玉',price:40,rarity:'R'},
+ {id:'ice',label:'氷玉',price:40,rarity:'R'},
+ {id:'lightning',label:'雷玉',price:55,rarity:'SR'},
+ {id:'snow',label:'雪結晶玉',price:70,rarity:'SSR'},
+ {id:'present',label:'プレゼント玉',price:70,rarity:'SSR'},
+ {id:'galaxy',label:'銀河玉',price:70,rarity:'SSR'},
  {id:'champion',label:'チャンピオン玉',price:null,reward:'大会報酬'},
 ];
 const BG_SKINS=[
  {id:'fantasy',label:'幻想夜空',price:0},
- {id:'sakura',label:'桜吹雪の空',price:300},
- {id:'sunset',label:'夕焼け雲海',price:300},
- {id:'aurora',label:'オーロラ極夜',price:450},
- {id:'volcano',label:'溶岩と火の粉',price:500},
- {id:'ocean',label:'深海神殿',price:550},
- {id:'galaxy',label:'銀河深宇宙',price:650},
+ {id:'sakura',label:'桜吹雪の空',price:70,rarity:'R'},
+ {id:'sunset',label:'夕焼け雲海',price:70,rarity:'R'},
+ {id:'aurora',label:'オーロラ極夜',price:90,rarity:'SR'},
+ {id:'volcano',label:'溶岩と火の粉',price:90,rarity:'SR'},
+ {id:'ocean',label:'深海神殿',price:90,rarity:'SR'},
+ {id:'galaxy',label:'銀河深宇宙',price:100,rarity:'SSR'},
  {id:'divine',label:'天空神殿',price:null,reward:'大会報酬'},
 ];
 // オーラ・足元は2026-12-26 本人指示でカテゴリ削除。AURA_SKINS/FOOT_SKINS配列は
@@ -1998,8 +2028,9 @@ function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
 function skinRarity(item){
   if(!item)return '';
   if(item.reward)return 'LEGEND';
+  if(item.rarity)return item.rarity; // 2026-12-26 価格設計: カテゴリ別価格のため明示
   const pr=item.price||0;
-  return pr>=600?'SSR':pr>=400?'SR':pr>=200?'R':pr>0?'N':'';
+  return pr>0?'N':'';
 }
 function skinItem(cat,id){ return (SKIN_CATS[cat]||[]).find(v=>v.id===id)||SKIN_CATS[cat][0]; }
 // 専用銃声は全武器スキンにある（2026-12-26 作り直しで素材感・楽器を分けた）。
@@ -2314,12 +2345,14 @@ function bgmVolumeMul(){ return settings.muted?0:settings.bgmVolume/100; }
 function sfxVolumeMul(){ return settings.muted?0:settings.sfxVolume/100; }
 function gunVolumeMul(){ return settings.muted?0:settings.gunVolume/100; }
 function killVolumeMul(){ return settings.muted?0:settings.killVolume/100; }
+function footstepVolumeMul(){ return settings.muted?0:settings.footstepVolume/100; }
 function sfxBaseGain(){ return 0.58*sfxVolumeMul(); }
 function applyVolumeSetting(){
   const br=document.getElementById('bgmVolumeRange'),bv=document.getElementById('bgmVolumeVal');
   const sr=document.getElementById('sfxVolumeRange'),sv=document.getElementById('sfxVolumeVal');
   const gr=document.getElementById('gunVolumeRange'),gv=document.getElementById('gunVolumeVal');
   const kr=document.getElementById('killVolumeRange'),kv=document.getElementById('killVolumeVal');
+  const fr=document.getElementById('footstepVolumeRange'),fv=document.getElementById('footstepVolumeVal');
   const mt=document.getElementById('muteToggle');
   if(br)br.value=settings.bgmVolume;
   if(bv)bv.textContent=settings.bgmVolume+'%';
@@ -2329,6 +2362,8 @@ function applyVolumeSetting(){
   if(gv)gv.textContent=settings.gunVolume+'%';
   if(kr)kr.value=settings.killVolume;
   if(kv)kv.textContent=settings.killVolume+'%';
+  if(fr)fr.value=settings.footstepVolume;
+  if(fv)fv.textContent=settings.footstepVolume+'%';
   if(mt){ mt.textContent='ミュート：'+(settings.muted?'オン':'オフ');
     mt.classList.toggle('active',!!settings.muted); }
   if(typeof audioMaster!=='undefined'&&audioMaster&&audioCtx){
@@ -2341,7 +2376,7 @@ function applyVolumeSetting(){
 }
 function setVolume(kind,val){
   const v=clamp(Math.round(val),0,150);
-  if(kind==='bgm')settings.bgmVolume=v;else if(kind==='gun')settings.gunVolume=v;else if(kind==='kill')settings.killVolume=v;else settings.sfxVolume=v;
+  if(kind==='bgm')settings.bgmVolume=v;else if(kind==='gun')settings.gunVolume=v;else if(kind==='kill')settings.killVolume=v;else if(kind==='foot')settings.footstepVolume=v;else settings.sfxVolume=v;
   storageSet(SETTINGS_KEY,settings);
   applyVolumeSetting();
 }
@@ -3462,7 +3497,7 @@ function sfxArp(notes,delay,step,vol,dur,type){
 function sfxChord(notes,delay,vol,dur){ notes.forEach(fq=>sfxPad(fq,delay,vol,dur||1)); }
 const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
-  count:200,go:300,win:400,lose:400,ui:60,land:120,fastFall:180,wallSlide:220,killMotion:200,streak:300,matchPoint:300};
+  count:200,go:300,win:400,lose:400,ui:60,land:120,footstep:40,fastFall:180,wallSlide:220,killMotion:200,streak:300,matchPoint:300};
 function playSfx(name,opt){
   if(simMode||!settings.soundOn||settings.muted)return;
   if(!audioCtx||audioCtx.state!=='running'){ initAudio(); return; } // 解錠を試して次から鳴らす
@@ -3832,6 +3867,61 @@ function playSfx(name,opt){
         }
         sfxBus=null;
         break;}
+      case 'footstep':{ // 足音（2026-12-26 本人指示「足音追加してスキンごとに変えて」）
+        // キャラスキン27種ごとに素材感を変える。同じ音の使い回しなし:
+        // thump=足の重さ(Hz), nf/nHz=靴底ノイズの帯域, dec=減衰, extra=飾り音の種類と音程。
+        const FOOT={
+          standard:[150,'bandpass',900,0.09,'pop',520,1.0],   // 軽いポップ
+          mint:[170,'bandpass',1400,0.08,'squeak',900,0.95],  // スニーカーのキュッ
+          sunset:[130,'bandpass',700,0.10,'pop',380,1.0],     // サンダルのぺた
+          grape:[110,'lowpass',600,0.11,'pop',300,0.95],      // ぷにっと柔らかい
+          gold:[190,'bandpass',2400,0.08,'metal',1568,1.1],   // 硬い金属
+          shadow:[75,'lowpass',420,0.13,'soft',0,1.05],       // 重い低音
+          ninja:[120,'lowpass',500,0.07,'soft',0,0.45],       // 静かな忍び足
+          panda:[95,'lowpass',380,0.12,'pop',240,0.8],        // 柔らかい肉球
+          champion:[180,'bandpass',2000,0.09,'bell',1047,1.05],// 硬い靴＋小さい鐘
+          seifuku:[160,'bandpass',1100,0.09,'wood',700,1.0],  // ローファーの革
+          mahou:[175,'bandpass',1800,0.08,'bell',1568,0.95],  // ヒール＋星の鐘
+          hero:[105,'bandpass',650,0.11,'wood',420,1.15],     // 重いブーツ
+          maid:[155,'bandpass',1250,0.08,'wood',880,0.95],    // メイド靴のコツン
+          idol:[165,'bandpass',1600,0.08,'sleigh',0,0.9],     // ステージ靴＋鈴
+          witch:[140,'bandpass',950,0.10,'wood',560,1.0],     // 魔女ブーツ＋木
+          gakuran:[170,'bandpass',1300,0.08,'wood',760,1.05], // 硬い革靴
+          miko:[135,'bandpass',800,0.10,'sleigh',0,0.85],     // 草履のぺた＋鈴
+          img_silver:[145,'bandpass',1000,0.10,'squeak',640,1.05],// チャンキースニーカー
+          img_magical:[185,'bandpass',2000,0.08,'bell',2093,0.95],// ヒール＋高い星
+          img_witch:[125,'bandpass',850,0.11,'wood',480,1.0], // 低いブーツ＋木
+          img_idol:[160,'bandpass',1500,0.08,'squeak',820,0.95],// スニーカー＋キュッ
+          img_hero:[155,'bandpass',1200,0.08,'pop',620,1.0],  // 軽快なスニーカー
+          img_ruby:[150,'bandpass',1700,0.09,'metal',1319,1.05],// 海賊ブーツ＋金具
+          img_rei:[165,'bandpass',1150,0.08,'wood',980,1.0],  // 探偵の革靴＋高い木
+          img_sora:[90,'lowpass',520,0.13,'squeak',440,1.2],  // 重い宇宙ブーツ
+          img_kon:[175,'bandpass',2100,0.07,'wood',1240,1.0], // 下駄のからん
+          img_xmas:[120,'lowpass',700,0.11,'sleigh',0,0.95],  // 雪ブーツ＋鈴
+        };
+        const fp=FOOT[opt&&opt.char]||FOOT.standard;
+        const land=!!(opt&&opt.land);
+        const distGain=clamp((opt&&opt.gain)!=null?opt.gain:1,0,1.2); // 相手は距離で小さく
+        const footMul=(opt&&opt.foot)?0.92:1; // 左右の足で少し音程を変える
+        const v=0.13*fp[6]*distGain*(land?1.9:1);
+        if(v<=0.001)break;
+        const fBus=audioCtx.createGain();
+        // 足音音量スライダー反映。効果音音量と合わせても合計1.20で頭打ち（音割れ防止）
+        fBus.gain.value=Math.min(footstepVolumeMul(),sfxVolumeMul()>0?1.20/sfxVolumeMul():1.5);
+        fBus.connect(audioMaster); sfxBus=fBus;
+        const th=fp[0]*footMul*(land?0.8:1), dec=fp[3]*(land?1.6:1);
+        sfxNoise(dec,v*0.85,fp[1],fp[2]*footMul,Math.max(120,fp[2]*0.45),0); // 靴底の摩擦
+        sfxTone('sine',th*1.6,th*0.55,dec+0.03,v,0);                        // 足の重さ
+        if(fp[4]==='pop')sfxPop(fp[5]*footMul,fp[5]*1.5*footMul,0.005,v*0.55);
+        else if(fp[4]==='wood')sfxWoodblock(fp[5]*footMul,0.005,v*0.7);
+        else if(fp[4]==='bell')sfxBell(fp[5]*footMul,0.01,v*0.28,0.35);
+        else if(fp[4]==='metal')sfxBell(fp[5]*footMul,0.005,v*0.22,0.18);
+        else if(fp[4]==='squeak')sfxTone('sine',fp[5]*footMul,fp[5]*1.35*footMul,0.07,v*0.4,0.01);
+        else if(fp[4]==='sleigh')sfxSleighBell(0.01,v*0.35);
+        else if(fp[4]==='soft')sfxNoise(dec+0.04,v*0.5,'lowpass',420,140,0.01);
+        if(land)sfxGrain(0.16,v*0.5,500,1800,0.01,8); // 着地の砂利
+        sfxBus=null;
+        break;}
       case 'fallout': // 落ちていく風＋遠い衝撃
         sfxNoise(0.42,0.040,'bandpass',1500,210);
         sfxSub(160,40,0.28,0.075,0.30);
@@ -3888,6 +3978,30 @@ function playSfx(name,opt){
         sfxBell(1865,d0+0.42,0.030,0.8);break;}
     }
   }catch(e){ /* 音の失敗でゲームを止めない */ }
+}
+
+// 足音の距離減衰と歩行トリガー（2026-12-26 本人指示「足音追加してスキンごとに変えて」）。
+// 自キャラは等倍、相手（CPU・オンライン相手）は距離で小さくなる。観戦は中央基準で控えめ。
+function footstepGainFor(f){
+  if(mode==='spectate')return 0.65;
+  const me=(mode==='online'&&online.role==='guest')?p2:p1;
+  if(f===me)return 1;
+  const d=Math.hypot((f.x+f.w/2)-(me.x+me.w/2),(f.y+f.h/2)-(me.y+me.h/2));
+  return clamp(1.15-d/900,0.25,1);
+}
+function updateFootsteps(f,moved){
+  if(simMode||roundState!=='fight'||!f.alive||!(moved>0))return;
+  f.stepAcc=(f.stepAcc||0)+moved;
+  const stride=46; // 約46px進むごとに1歩（走り速度で約0.1秒間隔）
+  if(f.stepAcc>=stride){
+    f.stepAcc%=stride;
+    f.stepFoot=f.stepFoot?0:1;
+    playSfx('footstep',{char:f.skinChar,gain:footstepGainFor(f),foot:f.stepFoot});
+  }
+}
+function playFootstepLand(f){
+  if(simMode||roundState!=='fight')return;
+  playSfx('footstep',{char:f.skinChar,gain:footstepGainFor(f),foot:f.stepFoot||0,land:true});
 }
 
 // ---------- BGM選択（フル曲12曲・ループ／つなげ再生＋オフ） ----------
@@ -5807,6 +5921,7 @@ function onlineGuestInterpolate(dt){
       p1.x+=cx;p1.y+=cy;
     }
     p1.anim+=dt*(Math.abs(p1.vx)>30?1.6:0.6);
+    if(p1.ground&&Math.abs(p1.vx)>60)updateFootsteps(p1,Math.abs(p1.x-p1.prevX)); // 相手の足音（距離で小さく）
   }
   for(let bi=bullets.length-1;bi>=0;bi--){
     const b=bullets[bi];
@@ -7329,9 +7444,10 @@ function updateFighter(f,foe,inp,dt){
     }
   }
   if(f.ground){
+    if(Math.abs(f.vx)>60&&f.slideT<=0)updateFootsteps(f,Math.abs(f.vx)*dt); // 走り・歩きの足音
     f.jumps=0; f.coyote=0.13;f.fastFall=false;f.strafeChain=0;
     if(!wasGround&&f.dashStock<2)f.dashStock++; // 着地でダッシュ1つ回復
-    if(!wasGround&&preLandVy>240){ playSfx('land',{speed:clamp(preLandVy/1000,0,1)});
+    if(!wasGround&&preLandVy>240){ playFootstepLand(f); // 着地音もスキン別の足音（強い版）
       if(preLandVy>560&&!simMode){ dopaRing(f.x+f.w/2,f.y+f.h,'#cfe0ff',86,0.34,5);
         dopaSparks(f.x+f.w/2,f.y+f.h,'#ffffff',10,330,-Math.PI/2,1.5);
         shake=Math.max(shake,4); } }
@@ -8709,7 +8825,7 @@ function drawWeaponShape(c,skin,gripColor){
   c.strokeStyle='rgba(8,12,32,.6)';c.lineWidth=1.5;roundRectOn(c,0,-4.6,len,9.2,3.6);c.stroke();
   c.fillStyle='rgba(255,255,255,.65)';roundRectOn(c,2,-3.8,len-6,2,1);c.fill();
   // 銃口の発光（高レアほど強く脈打つ）
-  const muzzleGlow=(w.price||0)>=300||w.reward;
+  const muzzleGlow=['SR','SSR','LEGEND'].includes(skinRarity(w));
   if(muzzleGlow){
     c.save();c.shadowColor=w.tip;c.shadowBlur=9+Math.sin(timeMs/160)*3;
     c.fillStyle=w.tip;c.beginPath();c.arc(len+1,0,3,0,7);c.fill();c.restore();
@@ -9180,7 +9296,7 @@ function drawFighter(f){
   ctx.restore();
   drawCharHat(ctx,charSkin,f.anim);
   // 高レアはきらめきが舞う
-  if((charSkin.price||0)>=400||charSkin.reward){
+  if(['SR','SSR','LEGEND'].includes(skinRarity(charSkin))){
     for(let i=0;i<5;i++){
       const ph=(timeMs/1400+i/5)%1;
       ctx.globalAlpha=Math.sin(ph*Math.PI)*0.95;
@@ -10181,6 +10297,8 @@ document.getElementById('gunVolumeRange').addEventListener('input',e=>setVolume(
 document.getElementById('gunVolumeRange').addEventListener('change',()=>{ initAudio();playSfx('shoot',{weapon:(settings.skins&&settings.skins.weapon)||'standard'}); });
 document.getElementById('killVolumeRange').addEventListener('input',e=>setVolume('kill',Number(e.target.value)));
 document.getElementById('killVolumeRange').addEventListener('change',()=>{ initAudio();playSfx('killMotion',{kill:(settings.skins&&settings.skins.kill)||'xmas'}); });
+document.getElementById('footstepVolumeRange').addEventListener('input',e=>setVolume('foot',Number(e.target.value)));
+document.getElementById('footstepVolumeRange').addEventListener('change',()=>{ initAudio();const c=(settings.skins&&settings.skins.char)||'standard';playSfx('footstep',{char:c,gain:1,foot:0});setTimeout(()=>playSfx('footstep',{char:c,gain:1,foot:1}),190); });
 document.getElementById('camFollowRange').addEventListener('input',e=>setCamFollow(Number(e.target.value)));
 document.getElementById('stickSensitivityRange').addEventListener('input',e=>setStickSensitivity(Number(e.target.value)));
 bindTitleTap('muteToggle',()=>toggleMute());
@@ -10214,6 +10332,11 @@ document.getElementById('backTitleBtn').addEventListener('pointerdown',e=>{
 document.getElementById('rewardedBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();e.stopPropagation();claimRewardedCoins(true);
 });
+document.querySelectorAll('.coinPackBtn').forEach(b=>b.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  setRewardedStatus('コインパックは準備中だよ。今はコイン無限で全部のスキンを買えるよ。');
+  playSfx('ui');
+}));
 document.getElementById('rewardedLockerBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();e.stopPropagation();claimRewardedCoins(false);
 });
@@ -10626,13 +10749,15 @@ function renderLocker(){
   drawLockerPreview();
 }
 let lockerAnimTimer=null;
-function openLocker(){
+function openLocker(scrollCoinPack){
   lockerOpen=true;lockerPreview=Object.assign({},settings.skins);
   if(!lockerAnimTimer)lockerAnimTimer=setInterval(()=>{ if(lockerOpen)drawLockerPreview(); },50);
   document.getElementById('lockerPanel').classList.remove('hidden');
   syncRewardedButtons();
   const st=document.getElementById('lockerStatus');if(st)st.textContent='';
   renderLocker();playSfx('ui');
+  if(scrollCoinPack){ const box=document.getElementById('coinPackBox');
+    if(box)setTimeout(()=>box.scrollIntoView({block:'center'}),60); }
 }
 function closeLocker(){
   lockerOpen=false;
@@ -10735,9 +10860,9 @@ bindTitleTap('lobbySpectateBtn',async()=>{
   if(champion.generation<=0)await trainChampion(100);
   startSpectate();
 });
-bindTitleTap('lobbyStreamBtn',()=>{ if(training)return;closeLobby();startSpectate(true); });
 bindTitleTap('lobbyLockerBtn',()=>openLocker());
 bindTitleTap('lobbySettingsBtn',()=>openSettings());
+bindTitleTap('lobbyCoinPackBtn',()=>openLocker(true));
 bindTitleTap('lobbyPreregBtn',()=>openPrereg());
 function lockerAction(){
   const item=skinItem(lockerTab,lockerPreview[lockerTab]);
@@ -10830,7 +10955,7 @@ window.OneHitArena={
       shaped:{'0.1':+shapedStickMagnitude(0.1).toFixed(3),'0.25':+shapedStickMagnitude(0.25).toFixed(3),
         '0.5':+shapedStickMagnitude(0.5).toFixed(3),'0.75':+shapedStickMagnitude(0.75).toFixed(3),
         '1':+shapedStickMagnitude(1).toFixed(3)}}),
-    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,gunVolume:settings.gunVolume,killVolume:settings.killVolume,camFollow:settings.camFollow,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
+    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,gunVolume:settings.gunVolume,killVolume:settings.killVolume,footstepVolume:settings.footstepVolume,camFollow:settings.camFollow,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   sfxState:()=>Object.assign({},lastSfx,{count:sfxCount,audioState:audioCtx?audioCtx.state:'none',masterGain:audioMaster?+audioMaster.gain.value.toFixed(3):null,baseGain:+sfxBaseGain().toFixed(3),soundOn:settings.soundOn,muted:settings.muted,sfxVolume:settings.sfxVolume}),
   weaponSoundId:(id)=>weaponSoundId(id),
