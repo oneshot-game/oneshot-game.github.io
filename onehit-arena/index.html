@@ -34,7 +34,7 @@
   .touch:active { opacity:.95; }
   #game.layoutEditing .touch { opacity:1; }
   /* 観戦中は操作ボタンが邪魔なので隠す（配置編集中は除く） */
-  body:not(.streamPreset) #game.spectating:not(.layoutEditing) .touch { display:none; } /* 配信用はplayerが人操作。タッチしたらボタン表示（PC配信では映らない） */
+  #game.spectating:not(.layoutEditing) .touch { display:none; } /* 配信用もCPU同士。操作ボタンは映さない */
   /* OBS配信用プリセット（?stream=1）: ボタン類を映さない */
   body.streamPreset #fullscreenBtn, body.streamPreset #stopBtn { display:none !important; }
   body.streamPreset canvas { border-radius:0; }
@@ -817,7 +817,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-bgm';
+const BUILD_VERSION='v2026.12.26-stream-cpu-noname';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1291,7 +1291,7 @@ function queuePlayerCounter(){
     else if(p1.counterCd<=COUNTER_INPUT_BUFFER)p1.counterBufT=COUNTER_INPUT_BUFFER;
     return;
   }
-  if((mode!=='player'&&mode!=='practice'&&!(mode==='spectate'&&streamMode))||!p1.alive)return; // 配信用playerも人操作
+  if((mode!=='player'&&mode!=='practice')||!p1.alive)return; // 配信用はCPU同士なので人のカウンター入力は受けない
   if(mode==='practice'&&settings.practiceDelayMs>0){
     // 人工遅延中はカウンターも入力キューを通す（短いタップは1フレーム分ラッチ）
     touch.counterQueued=true;return;
@@ -4975,11 +4975,11 @@ function startSpectate(stream,auto){
   // 右側CPUだけ試合ごとにランダムに変わる。
   if(streamMode)applySkinsToFighter(p1,localSkinPayload());
   mode='spectate';gameEl.classList.add('spectating');
-  p1.isCPU=!streamMode;p2.isCPU=true; // 配信用はplayer側CPUなし・人が操作、達人CPUだけCPU
+  p1.isCPU=true;p2.isCPU=true; // 配信用は両方CPU（文字だけ無くす）
   p1.showy=false;p2.showy=false; // 配信用も普通の達人らしい戦い（見せプレイの技コンボはしない）
   if(streamMode){
-    p1.name='player';p1.params=Object.assign({},DEFAULT_GENOME); // playerは人操作（CPUパラメータ不使用）
-    p2.name='達人CPU';p2.params=streamGenome('right');
+    p1.name='';p1.params=streamGenome('left'); // 名前表示の文字は無し
+    p2.name='';p2.params=streamGenome('right');
     // 見た目も派手に: キルは「なし」以外からランダム（オーラ・足元は削除済み）。
     // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
     for(const f of [p2]){ // 左側は固定なのでキルモーションも変えない
@@ -7462,7 +7462,7 @@ function upwardActionUnsafe(f,par,vyAfter){
 
 // ---------- 配信用キーボード音 ----------
 // OtoLogic「PC-Keyboard06」（CC BY 4.0、本人が送った素材）の打鍵を切り出して組み合わせる。
-// キーボード音はplayer側（左）だけ鳴らす。達人CPU側（右）のキーボード音は鳴らさない（2026-12-26本人指示）。
+// キーボード音は左側だけ鳴らす。右側のキーボード音は鳴らさない（2026-12-26本人指示）。
 // 移動=Arrow系、射撃=Single系、ジャンプ=Space、ダッシュ=Shift、カウンター=Enter。
 // 主素材にGentle/Singleを薄く重ね、毎回同じ音にならないよう候補から選ぶ。
 let streamKbCount=0;const streamKbSideCount=[0,0],streamKbPrev=[null,null],streamKbLast=[0,0],streamKbPick=[-1,-1],streamKbHoldNext=[0,0];
@@ -7550,9 +7550,9 @@ function streamKeyboardFromInputs(in1,in2){
     if(prev){
       // 押した音: 同時に複数押したら少しずらして両方鳴らす（実際の打鍵らしく）
       let n=0;
-      const kbSide=side===0; // キーボード音はplayer側（左）だけ。達人CPU側（右）は鳴らさない
+      const kbSide=side===0; // キーボード音は左側だけ。右側は鳴らさない
       const press=(kind)=>{ if(!kbSide)return; playKeyboardClick(kind,side,n*0.035,n?0.8:1);n++; };
-      if(kbSide&&inp.shoot&&!prev.shoot){ // 打った時のマウス音もplayer側だけ（達人CPU側はキーボード・マウスとも無音）
+      if(kbSide&&inp.shoot&&!prev.shoot){ // 打った時のマウス音も左側だけ（右側はキーボード・マウスとも無音）
         if(!playMouseClick(side,n*0.035,n?0.8:1))press('shoot'); else n++;
       }
       if(inp.counter&&!prev.counter)press('counter');
@@ -8390,7 +8390,7 @@ function updateFighter(f,foe,inp,dt){
   if(inp.shoot&&!f.prev.shoot){ f.shootBuf=Math.max(0.15,Math.min(f.shootCd+0.08,1.0));f.shootBufY=inp.y; }
   if((inp.shoot||f.shootBuf>0)&&f.shootCd<=0){
     const shootY=inp.shoot?inp.y:f.shootBufY;f.shootBuf=0;
-    f.shootCd=(mode==='spectate'&&streamMode&&f.isCPU)?1.6:0.65; // 連射間隔（配信用CPUは長め、playerは通常）
+    f.shootCd=(mode==='spectate'&&streamMode&&f.isCPU)?1.6:0.65; // 連射間隔（配信用CPUは長め）
     const bulletSpeed=currentBulletSpeed(); // 撃った瞬間の進行度で決まる（飛行中は一定）
     let ang;
     if(f.isCPU){
@@ -10306,14 +10306,7 @@ function drawFighter(f){
   const hudLift=charSkin.img?28:(charSkin.anime?24:20); // 拡大した元スキンでも名前が頭に被らない
   ctx.textAlign='center';
   if(mode==='spectate'&&streamMode){
-    // 配信用: 色つき名前プレートを大きく、暗い下地で読めるように
-    ctx.font='bold 17px sans-serif';
-    const nw=ctx.measureText(f.name).width+22;
-    ctx.fillStyle='rgba(4,6,20,.78)';
-    roundRect(cx-nw/2,f.y-38-hudLift,nw,24,12);ctx.fill();
-    ctx.strokeStyle=f.color;ctx.lineWidth=2.5;roundRect(cx-nw/2,f.y-38-hudLift,nw,24,12);ctx.stroke();
-    ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-20-hudLift);
-    // 足元の色リング（どっちがどっちか一目で分かる）
+    // 配信用: 名前表示の文字は無し。足元の色リングだけ（どっちがどっちか一目で分かる）
     ctx.strokeStyle=f.color;ctx.lineWidth=3.5;
     ctx.beginPath();ctx.ellipse(cx,f.y+f.h+3,26,7,0,0,7);ctx.stroke();
   }else{
@@ -10442,9 +10435,9 @@ function drawVsBanner(){
     ctx.textAlign='center';
     ctx.font='bold 34px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
-    { const isSelfName=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
+    if(!(mode==='spectate'&&streamMode)){ const isSelfName=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
       const dispName=isSelfName?myDisplayName():(mode==='online'?(online.oppName||'ゲスト'):f.name);
-      ctx.strokeText(dispName,sd.x,128);ctx.fillText(dispName,sd.x,128); }
+      ctx.strokeText(dispName,sd.x,128);ctx.fillText(dispName,sd.x,128); } // 配信用は名前の文字なし
     ctx.font='bold 17px sans-serif';ctx.fillStyle='#ffe9a8';
     ctx.fillText(cs.label,sd.x,156);
     ctx.font='14px sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';
@@ -10461,7 +10454,7 @@ function drawVsBanner(){
         if(isFinite(online.oppLevel))parts.push('プレイヤーLv'+online.oppLevel);
         if(online.oppRatingKnown)parts.push(rankName(online.oppRating)+' '+online.oppRating);
         if(parts.length)ctx.fillText(parts.join('・'),sd.x,182);
-      }else ctx.fillText('CPU',sd.x,182);
+      }else if(!(mode==='spectate'&&streamMode))ctx.fillText('CPU',sd.x,182);
     }
     ctx.restore();
   }
@@ -10528,9 +10521,7 @@ function drawHUD(){
     roundRect(W/2-330,6,660,84,18);ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
     roundRect(W/2-330,6,660,84,18);ctx.stroke();
-    ctx.font='bold 24px sans-serif';
-    ctx.fillStyle='#35d6ff';ctx.fillText(p1.name,W/2-205,42);
-    ctx.fillStyle='#ff6fb5';ctx.fillText(p2.name,W/2+205,42);
+    // 配信用スコアボードに名前の文字は出さない
     ctx.font='bold 52px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=6;
     ctx.strokeText(p1.score+' - '+p2.score,W/2,58);
@@ -10565,7 +10556,7 @@ function drawHUD(){
     ctx.fillText('オンライン対戦　'+(online.serverAuth?'サーバー判定':(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）'))+'　'+via+
       (stale?'　相手の通信待ち…':'　ping '+Math.round(online.rtt)+'ms ±'+Math.round(online.jitter||0)),W/2,66);
   }else if(mode==='spectate'){
-    ctx.fillText(streamMode?('配信用 player vs 達人CPU　第'+Math.max(1,streamMatches)+'試合　player vs 達人CPU'+(roundState==='over'?'　次の試合へ…':'')+'　'+BUILD_VERSION):('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION),W/2,66);
+    ctx.fillText(streamMode?('配信用　第'+Math.max(1,streamMatches)+'試合'+(roundState==='over'?'　次の試合へ…':'')+'　'+BUILD_VERSION):('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION),W/2,66);
   }else if(cpuDifficulty==='strongest'){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
   }else if(cpuDifficulty==='learn'){
@@ -10609,7 +10600,7 @@ function drawHUD(){
     ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=7;
     const localWin=mode==='online'?(online.role==='host'?p1.alive:p2.alive):p1.alive;
     const t=(p1.alive||p2.alive)
-      ?(mode==='spectate'?((p1.alive?p1.name:p2.name)+'の勝ち！')
+      ?(mode==='spectate'?(streamMode?'勝ち！':((p1.alive?p1.name:p2.name)+'の勝ち！'))
         :(localWin?'あなたの勝ち！':(mode==='online'?'相手の勝ち':'CPUの勝ち')))
       :'引き分け';
     ctx.strokeText(t,W/2,H/2+128);ctx.fillText(t,W/2,H/2+128); // ドパバナーと重ねない
@@ -10621,7 +10612,7 @@ function drawHUD(){
     ctx.font='italic bold 76px sans-serif';ctx.fillStyle='#ffe259';
     ctx.shadowColor='#ffd23d';ctx.shadowBlur=fxVal(32,15);
     ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=13;
-    const winText=mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
+    const winText=mode==='spectate'?(streamMode?'WIN!':(winner.name+' WIN!')):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
     ctx.strokeText(winText,0,0);ctx.fillText(winText,0,0);
     ctx.restore();ctx.shadowBlur=0;
     ctx.font='bold '+((mode==='spectate'&&streamMode)?40:20)+'px sans-serif';ctx.fillStyle='#fff';
@@ -10714,7 +10705,7 @@ function draw(){
   // マウスカーソルの代わりで、指を離してもその場に残って見える。
   {
     const useTap=tapAimEnabled&&tapAim.active;
-    if((useTap||mouseAim.seen)&&(mode!=='spectate'||streamMode)&&
+    if((useTap||mouseAim.seen)&&mode!=='spectate'&&
        overlayEl.classList.contains('hidden')&&
        (roundState==='fight'||roundState==='count')){
       const self=(mode==='online'&&online.role==='guest')?p2:p1;
@@ -12310,7 +12301,7 @@ function simStep(rawDt,now){
     fightAge+=dt;goFlashT=Math.max(0,goFlashT-dt);
     if(mode==='spectate'){
       try{
-        const in1=streamMode?playerInput():cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt); // 配信用playerは人操作
+        const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt); // 配信用もCPU同士
         streamKeyboardFromInputs(in1,in2);
         updateFighter(p1,p2,in1,dt);
         if(roundState==='fight')updateFighter(p2,p1,in2,dt);
@@ -12363,7 +12354,7 @@ function simStep(rawDt,now){
         winner=p1.score>=WIN_SCORE?p1:p2; roundState='over';
         if(mode==='spectate'&&streamMode)streamAutoT=2.4; // 優勝演出を見せてから次試合へ
         playSfx((mode==='spectate'&&!streamMode)||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
-        if(mode==='spectate'&&streamMode&&winner===p1)playSfx('streamWin'); // 配信用: player優勝でファンファーレ
+        if(mode==='spectate'&&streamMode&&winner===p1)playSfx('streamWin'); // 配信用: 左側優勝でファンファーレ
       }else{
         resetPositions();
         if(mode==='online'&&online.role==='host')online.ackState=null; // 前ラウンドのack姿を送らない
