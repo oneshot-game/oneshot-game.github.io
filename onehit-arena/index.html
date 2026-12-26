@@ -782,7 +782,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-distance';
+const BUILD_VERSION='v2026.12.26-stream-longfight';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4655,10 +4655,11 @@ function bulletSpeedProgress(){
   const completedRounds=(p1?p1.score:0)+(p2?p2.score:0);
   const streamLong=(mode==='spectate'&&typeof streamMode!=='undefined'&&streamMode);
   // 配信用は弾速の上がりを緩くして、除け合いが長く続く（すぐ終わらせない）
-  const roundBonus=completedRounds*(streamLong?9:BULLET_SPEED_PER_ROUND);
-  const timeBonus=clamp(Math.max(0,fightAge-1.2)*(streamLong?5:BULLET_SPEED_PER_SEC),
-    0,streamLong?70:BULLET_SPEED_TIME_BONUS_MAX);
-  const speed=Math.min(streamLong?565:BULLET_SPEED_MAX,BULLET_SPEED_START+roundBonus+timeBonus);
+  const roundBonus=completedRounds*(streamLong?5:BULLET_SPEED_PER_ROUND);
+  const timeBonus=clamp(Math.max(0,fightAge-1.2)*(streamLong?3:BULLET_SPEED_PER_SEC),
+    0,streamLong?42:BULLET_SPEED_TIME_BONUS_MAX);
+  const lateBonus=streamLong?clamp(Math.max(0,fightAge-20)*7,0,85):0; // 長引いたら最後は決まるよう加速
+  const speed=Math.min(streamLong?560:BULLET_SPEED_MAX,(streamLong?BULLET_SPEED_START-25:BULLET_SPEED_START)+roundBonus+timeBonus+lateBonus);
   return {speed,completedRounds,roundBonus,timeBonus,
     ratio:clamp((speed-BULLET_SPEED_START)/(BULLET_SPEED_MAX-BULLET_SPEED_START),0,1)};
 }
@@ -4753,14 +4754,14 @@ function streamBalance(f,foe){
   const base=f.params||DEFAULT_GENOME;
   if(!(mode==='spectate'&&streamMode))return base;
   const diff=f.score-foe.score;
-  if(!diff)return base;
   const s=clamp(diff,-3,3),p=Object.assign({},base);
-  p.aimError=clamp(p.aimError+s*0.040,0.055,0.36);
-  p.shootProb=clamp(p.shootProb-s*0.075,0.16,0.85);
+  // すぐ決まらない形: 狙いは甘め・撃つ頻度は控えめ・回避とカウンターは冴える
+  p.aimError=clamp(p.aimError+0.14+s*0.040,0.10,0.42);
+  p.shootProb=clamp(p.shootProb*0.48-s*0.050,0.08,0.85);
+  p.evade=1;p.counterProb=clamp(0.62-s*0.03,0.35,0.80);p.counterReserve=0.9;p.counterBait=0.15; // 返して決めるより避けて長引かせる
+  p.lead=clamp((p.lead||0.4)*0.5-s*0.09,0.03,0.95);
+  if(!diff)return p;
   p.punish=clamp((p.punish||0.5)-s*0.11,0.15,0.98);
-  p.lead=clamp((p.lead||0.4)-s*0.09,0.03,0.95);
-  p.evade=clamp((p.evade===undefined?0.9:p.evade)-s*0.035,0.55,1);
-  p.counterProb=clamp(p.counterProb-s*0.045,0.35,0.98);
   p.aggression=clamp(p.aggression-s*0.07,0.25,0.98);
   p.reaction=clamp(p.reaction+s*0.012,0.10,0.30);
   return p;
@@ -7289,13 +7290,13 @@ function cpuInput(f,foe,dt){
     if(foe.counterCd>0.4)want-=42*(par.punish||0);
     if(habit)want+=(habit.shootT*75-habit.counterT*40)*hs;
     const streamDist=(mode==='spectate'&&streamMode);
-    if(streamDist)want=Math.max(want,455+55*speedRatio); // 配信用: 距離を取って撃ち合う（詰め込まない）
-    want=clamp(want,130,(streamDist?540:400)+45*speedRatio)+(rand()-0.5)*(streamDist?40:70);
+    if(streamDist)want=Math.max(want,560+55*speedRatio); // 配信用: 距離を取って撃ち合う（詰め込まない）
+    want=clamp(want,130,(streamDist?640:400)+45*speedRatio)+(rand()-0.5)*(streamDist?40:70);
     if(streamDist){
       // 配信用は近づかない: 340未満は必ず離れ、間合い内ではその場で避け合う
-      if(Math.abs(dx)<340)ai.act.move=-Math.sign(dx)||(f.x<WORLD_CX?-1:1);
+      if(Math.abs(dx)<430)ai.act.move=-Math.sign(dx)||(f.x<WORLD_CX?-1:1);
       else if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
-      else ai.act.move=rand()<0.18?(rand()<0.5?-1:1):0;
+      else ai.act.move=rand()<0.30?(rand()<0.65?-Math.sign(dx):Math.sign(dx)):0; // 牽制: 小刻みに間合いを揺らす
     }
     else if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
     else if(Math.abs(dx)<150+(par.kite||0)*85)ai.act.move=-Math.sign(dx); // 近すぎたら離れる（至近即当て防止＋カイト）
@@ -7469,7 +7470,7 @@ function cpuInput(f,foe,dt){
         ai.act.move=ws;ai.act.jump=true; // 壁へ寄って壁蹴り
       }
     }
-    if(fightAge<1.2){ ai.act.shoot=false;ai.act.counter=false; } // 開幕は撃てない・無敵なので位置取りだけ（カウンターも無駄打ちしない）
+    if(fightAge<((mode==='spectate'&&streamMode)?2.6:1.2)){ ai.act.shoot=false;ai.act.counter=false; } // 配信用は開幕牽制してから撃ち合う // 開幕は撃てない・無敵なので位置取りだけ（カウンターも無駄打ちしない）
     if(f.y>430&&rand()<0.9)ai.act.jump=true; // recover
     // タップストレイフ: 空中の勢い（ダッシュ／ジャンプ直後）を保って鋭く曲がる。
     // 相手と逆へ飛んでいる・壁へ突っ込んでいる・フェイントの切り返しで使う。
@@ -7548,10 +7549,10 @@ function cpuInput(f,foe,dt){
       const bSpeedRatio=clamp((Math.hypot(b.vx,b.vy)-BULLET_SPEED_START)/
         (BULLET_SPEED_MAX-BULLET_SPEED_START),0,1);
       const window=0.30+evadeSkill*0.10-par.reaction*0.45+((par.counterProb||0.55)*0.04)
-        +0.06*bSpeedRatio+((mode==='spectate'&&streamMode)?0.06:0); // 配信用は除けまくる
+        +0.06*bSpeedRatio+((mode==='spectate'&&streamMode)?0.20:0); // 配信用は除けまくる
       if(tti<0.02||tti>window)continue;
       const miss=Math.hypot(rx-rvx*tti,ry-rvy*tti);
-      if(miss>((mode==='spectate'&&streamMode)?72:58)+6*bSpeedRatio)continue; // かすりそうな弾にも反応する
+      if(miss>((mode==='spectate'&&streamMode)?105:58)+6*bSpeedRatio)continue; // かすりそうな弾にも反応する
       // 弾が自分に届く前に足場へ当たるなら脅威ではない
       const hx=b.x+b.vx*tti,hy=b.y+b.vy*tti;
       let blocked=false;
@@ -7568,7 +7569,7 @@ function cpuInput(f,foe,dt){
       if(ai.counterBulletId!==b.id){ ai.counterBulletId=b.id;
         // ばらつきは反応の速さで決まる。最強CPU（反応が速い）は小さく、
         // 通常CPUは大きめで、ジャストを外して空振りすることもある。
-        const jitterAmp=clamp((par.reaction-0.07)*1.0,0.02,0.16)*((mode==='spectate'&&streamMode)?0.45:1); // 配信用はカウンターが冴える
+        const jitterAmp=clamp((par.reaction-0.07)*1.0,0.02,0.16)*((mode==='spectate'&&streamMode)?0.55:1); // 配信用はカウンターで即決着させない
         ai.counterJitter=(rand()-0.5)*2*jitterAmp; }
       // 弾が半径56pxへ入るまでの時間＋少しの余白で押す（弾速から逆算）。
       // 余白は反応が遅い個体ほど長く取るが、窓0.25秒を超えると早押しで
@@ -7707,7 +7708,7 @@ function cpuInput(f,foe,dt){
       const list=f.ground?groundTricks:airTricks;
       ai.trickQueue=list[Math.floor(rand()*list.length)].slice();
       ai.trickClock=0;ai.trickCount=(ai.trickCount||0)+1;
-      ai.trickCd=0.75+rand()*1.15;
+      ai.trickCd=1.15+rand()*1.25; // 達人の見せプレイ: 牽制の合間にキャラコンを挟む（危ない時は中断）
     }
     if(ai.trickQueue){
       if(!safe&&ai.evadeCd>0.05){ ai.trickQueue=null;ai.trickHold=null; }
@@ -8046,7 +8047,7 @@ function updateFighter(f,foe,inp,dt){
   if(inp.shoot&&!f.prev.shoot){ f.shootBuf=Math.max(0.15,Math.min(f.shootCd+0.08,1.0));f.shootBufY=inp.y; }
   if((inp.shoot||f.shootBuf>0)&&f.shootCd<=0){
     const shootY=inp.shoot?inp.y:f.shootBufY;f.shootBuf=0;
-    f.shootCd=0.65; // 連射間隔（旧0.36。弾幕で即決着しないよう）
+    f.shootCd=(mode==='spectate'&&streamMode)?1.6:0.65; // 連射間隔（配信用は弾幕で即決着しないよう長め）
     const bulletSpeed=currentBulletSpeed(); // 撃った瞬間の進行度で決まる（飛行中は一定）
     let ang;
     if(f.isCPU){
