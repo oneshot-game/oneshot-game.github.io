@@ -412,7 +412,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-hand-grip-hitbox';
+const BUILD_VERSION='v2026.12.26-illust-layers';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1414,7 +1414,7 @@ const ANIME_ORDER=['img_silver','img_magical','img_witch','img_idol','img_hero',
 const ANIME_FRAME=192,ANIME_COLS=13;
 // 対戦中の表示サイズ（2026-12-26 本人指示「キャラサイズと玉のサイズ
 // もうちょっと大きくして」「全体的に」）。65px→74px。
-// 当たり判定（外枠28x42px・弾判定20x37px）は変えず、見た目だけ大きくする。
+// 当たり判定は後から見た目に合わせて外枠38x57px・弾判定27x50pxへ拡大した。
 // 192pxコマ内のキャラ実寸は約102x179pxなので、74pxで描くと約39x69px。
 // 待機コマの靴底はコマ内y=181なので、判定の下端（中心+21px）に靴底が
 // 来るよう y=21-74*181/192=-48.76 とする。
@@ -1676,13 +1676,61 @@ function animeCol(p){
   return 0;
 }
 // Blenderスプライトを状態ごとのコマで描く。走りは足の位相で8コマを回す。
-function drawAnimeIllust(c,skin,anim,pose,rect){
+
+// イラストのレイヤー分け（2026-12-26 本人指示「イラストをわけたら？」）。
+// 後から指を描き足すのではなく、元イラストの腕・手の部分を切り分けて、
+// 体（腕を除く）→奥の腕（同じ腕を少しずらして暗く）→武器→手前の腕・手
+// の順に描き、武器を腕で挟む。切り分け範囲はキャラごとに肩の位置を
+// 手作業で指定した多角形（コマ内比率）。元絵に両腕が別々に描かれている
+// わけではないので、奥の腕は手前の腕の複製をずらしたもの。
+const ANIME_ARM_DATA={
+ img_silver:{sx:0.575,top:-0.078,bottom:0.088},
+ img_magical:{sx:0.585,top:-0.072,bottom:0.082},
+ img_witch:{sx:0.545,top:-0.075,bottom:0.085},
+ img_idol:{sx:0.575,top:-0.070,bottom:0.080},
+ img_hero:{sx:0.565,top:-0.075,bottom:0.085},
+ img_ruby:{sx:0.555,top:-0.075,bottom:0.088},
+ img_rei:{sx:0.565,top:-0.070,bottom:0.082},
+ img_sora:{sx:0.555,top:-0.072,bottom:0.085},
+ img_kon:{sx:0.525,top:-0.082,bottom:0.095},
+ img_xmas:{sx:0.565,top:-0.075,bottom:0.088},
+};
+function animeArmPolygon(skin,rect,pose,bodyCut){
+  const r=rect||ANIME_HITBOX_RECT;
+  const d=ANIME_HAND_DATA[skin.img]||{base:[0.72,0.47]};
+  const a=ANIME_ARM_DATA[skin.img]||{sx:0.56,top:-0.075,bottom:0.085};
+  const col=pose&&typeof pose.col==='number'?pose.col:0;
+  const off=(ANIME_HAND_COL_OFFSET[skin.img]||[])[col]||[0,0];
+  const hx=d.base[0]+off[0],hy=d.base[1]+off[1];
+  // 体側は胴体の内側まで切り取らないよう、肩より右から除く
+  const sx=a.sx+(bodyCut?0.055:0)+off[0]*0.5;
+  const pts=[
+    [sx,hy+a.top+0.018],[hx+0.045,hy-0.058],[hx+0.078,hy-0.005],
+    [hx+0.052,hy+0.062],[sx-0.012,hy+a.bottom],[sx-0.030,hy+0.010],
+  ];
+  return pts.map(([x,y])=>[r.x+x*r.size,r.y+y*r.size]);
+}
+function clipAnimeArm(c,skin,rect,pose,bodyCut){
+  const r=rect||ANIME_HITBOX_RECT;
+  const pts=animeArmPolygon(skin,r,pose,bodyCut);
+  c.beginPath();
+  if(bodyCut){ // 体: 全体から腕の範囲だけを除く（evenodd）
+    c.rect(r.x-r.size*0.2,r.y-r.size*0.2,r.size*1.4,r.size*1.4);
+  }
+  pts.forEach(([x,y],i)=>i===0?c.moveTo(x,y):c.lineTo(x,y));
+  c.closePath();
+  c.clip(bodyCut?'evenodd':'nonzero');
+}
+function drawAnimeIllust(c,skin,anim,pose,rect,layer){
   const row=skin?ANIME_ORDER.indexOf(skin.img):-1;
   if(row<0||!ANIME_ATLAS.complete||!ANIME_ATLAS.naturalWidth)return false;
   const p=pose||idleAnimePose(performance.now()/1000);
   const col=(typeof p.col==='number')?p.col:animeCol(p);
   const r=rect||ANIME_HITBOX_RECT;
   const sx=col*ANIME_FRAME,sy=row*ANIME_FRAME;
+  c.save();
+  if(layer)clipAnimeArm(c,skin,r,p,layer==='body');
+  if(layer==='far'){c.translate(-r.size*0.020,-r.size*0.024);try{c.filter='brightness(0.72) saturate(0.85)';}catch(e){}}
   // ダッシュ残像（本体より先に、薄く後ろへ）。配信用は残像なし（2026-12-26 本人指示）
   if(p.ghost>0.15&&!(mode==='spectate'&&streamMode)){
     for(let i=2;i>=1;i--){
@@ -1702,6 +1750,7 @@ function drawAnimeIllust(c,skin,anim,pose,rect){
   }else{
     c.drawImage(ANIME_ATLAS,sx,sy,ANIME_FRAME,ANIME_FRAME,r.x,r.y,r.size,r.size);
   }
+  c.restore();
   return true;
 }
 function weaponTipX(skin){
@@ -1758,114 +1807,21 @@ function drawAnimatedWeapon(c,skin,gripColor,pose,baseX,baseY,scaleMul){
 // 「キャラに武器をもたせるようにして」「今のままだと張り付けたみたい」）。
 // 奥の手→袖→接触影→武器→手前の指、の順で前後関係を作り、
 // グリップ中心を手位置データに合わせる。丸キャラ・アニメ描画は対象外。
-function shadeHex(hex,amt){
-  const n=parseInt(String(hex).replace('#',''),16);
-  if(!isFinite(n))return hex;
-  const cl=v=>Math.max(0,Math.min(255,Math.round(v)));
-  const r=cl((n>>16)+amt),g=cl(((n>>8)&255)+amt),b=cl((n&255)+amt);
-  return '#'+((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');
-}
 function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
   const p=pose||idleAnimePose(performance.now()/1000);
   const r=rect||ANIME_HITBOX_RECT;
   const hand=animeHandPos(charSkin,r,p);
-  const d=ANIME_HAND_DATA[charSkin.img]||{hand:'#f2d7c4',sleeve:charSkin.dark||'#333'};
-  const sf=r.size/74;
-  const gx=hand.x+p.wx,gy=hand.y+p.wy;
-  const rot=p.wrot||0;
-  const skin=d.hand, skinDark=shadeHex(skin,-42), skinLight=shadeHex(skin,26);
-  const isGlove=!(skin==='#ffe3d3'||skin==='#f0c8a8');
-  const outline=isGlove?shadeHex(skin,-70):'rgba(96,52,38,.75)';
-  // 指1本を「付け根→グリップ前面→指先が裏へ巻く」曲線の太い線で描く。
-  // まず濃い色で少し太く描いて輪郭にし、次に肌色、最後に細いハイライト。
-  function finger(x0,y0,x1,y1,x2,y2,w,col){
-    c.lineCap='round';c.lineJoin='round';
-    c.strokeStyle=outline;c.lineWidth=(w+0.85)*sf;
-    c.beginPath();c.moveTo(x0*sf,y0*sf);c.quadraticCurveTo(x1*sf,y1*sf,x2*sf,y2*sf);c.stroke();
-    c.strokeStyle=col||skin;c.lineWidth=w*sf;
-    c.beginPath();c.moveTo(x0*sf,y0*sf);c.quadraticCurveTo(x1*sf,y1*sf,x2*sf,y2*sf);c.stroke();
-    c.strokeStyle='rgba(255,255,255,.38)';c.lineWidth=Math.max(0.35,w*0.32)*sf;
-    c.beginPath();c.moveTo((x0+0.3)*sf,(y0-w*0.28)*sf);
-    c.quadraticCurveTo((x1+0.2)*sf,(y1-w*0.30)*sf,(x2-0.5)*sf,(y2-w*0.22)*sf);c.stroke();
-  }
-  c.save();
-  c.translate(gx,gy);c.rotate(rot);
-  // 前腕と袖口（武器の後ろ）。袖は台形で、手首へ細く絞ってつなげる。
-  c.save();
-  c.fillStyle=shadeHex(d.sleeve,-18);c.strokeStyle='rgba(16,12,28,.55)';c.lineWidth=0.8*sf;
-  c.beginPath();
-  c.moveTo(-11.2*sf,-4.2*sf);c.lineTo(-6.2*sf,-3.1*sf);c.lineTo(-5.4*sf,2.8*sf);
-  c.lineTo(-10.6*sf,4.0*sf);c.quadraticCurveTo(-12.0*sf,0,-11.2*sf,-4.2*sf);
-  c.closePath();c.fill();c.stroke();
-  // 袖口の縁（明るい帯＋影）で腕の切り口に見えないようにする
-  c.fillStyle=shadeHex(d.sleeve,34);
-  c.beginPath();
-  c.moveTo(-8.6*sf,-3.7*sf);c.lineTo(-6.2*sf,-3.1*sf);c.lineTo(-5.4*sf,2.8*sf);c.lineTo(-7.8*sf,3.5*sf);
-  c.closePath();c.fill();
-  c.fillStyle='rgba(255,255,255,.30)';
-  c.beginPath();c.moveTo(-11.2*sf,-4.2*sf);c.lineTo(-6.2*sf,-3.1*sf);c.lineTo(-6.4*sf,-1.7*sf);c.lineTo(-11.0*sf,-2.8*sf);c.closePath();c.fill();
-  // 手首（袖口から手のひらへ）
-  c.fillStyle=skinDark;
-  c.beginPath();c.ellipse(-4.6*sf,0.4*sf,2.5*sf,2.9*sf,0.25,0,7);c.fill();
-  c.restore();
-  // 奥の手のひら（武器の後ろ・暗め）。指先だけグリップ下から覗かせる。
-  c.save();
-  c.fillStyle=skinDark;c.strokeStyle=outline;c.lineWidth=0.7*sf;
-  c.beginPath();c.ellipse(-0.8*sf,3.6*sf,3.6*sf,3.0*sf,0.35,0,7);c.fill();c.stroke();
-  c.restore();
-  // 接触影
-  c.save();c.translate(1.0*sf,4.2*sf);
-  c.fillStyle='rgba(10,8,24,.28)';c.beginPath();c.ellipse(0,0,7.2*sf,2.3*sf,0,0,7);c.fill();
-  c.restore();
-  c.restore();
+  // 奥の腕（元イラストの腕を切り分けて、少し上・後ろへずらして暗く）
+  drawAnimeIllust(c,charSkin,0,p,r,'far');
   // 武器本体。グリップ中心が手位置に来るよう置く
   const wsc=weaponScaleFor(weaponSkin)*(scaleMul||1);
-  c.save();c.shadowColor='rgba(8,6,20,.40)';c.shadowBlur=3*sf;c.shadowOffsetX=1.1*sf;c.shadowOffsetY=1.8*sf;
+  c.save();c.shadowColor='rgba(8,6,20,.40)';
+  c.shadowBlur=3*(r.size/74);c.shadowOffsetX=1.1*(r.size/74);c.shadowOffsetY=1.8*(r.size/74);
   drawAnimatedWeapon(c,weaponSkin,charSkin.dark||'#0d6e96',p,
-    hand.x-5*wsc,hand.y-7*wsc,scaleMul);
+    hand.x-9.5*wsc,hand.y-13.5*wsc,scaleMul);
   c.restore();
-  // 手前の手（武器より手前）
-  c.save();c.translate(gx,gy);c.rotate(rot);
-  // 奥の指先（グリップ前面の下側から少しだけ見える、暗め）
-  finger(1.8,4.6,3.9,4.9,4.3,3.4,1.55,skinDark);
-  finger(0.6,5.6,2.6,6.0,3.2,4.8,1.45,skinDark);
-  // 手のひらの背（グリップ背面を包む丸い形）
-  c.fillStyle=skin;c.strokeStyle=outline;c.lineWidth=0.8*sf;
-  c.beginPath();
-  c.moveTo(-4.9*sf,-2.6*sf);
-  c.quadraticCurveTo(-5.6*sf,1.2*sf,-3.9*sf,4.3*sf);
-  c.quadraticCurveTo(-1.8*sf,6.0*sf,0.6*sf,5.2*sf);
-  c.lineTo(0.2*sf,-3.4*sf);
-  c.quadraticCurveTo(-2.4*sf,-4.6*sf,-4.9*sf,-2.6*sf);
-  c.closePath();c.fill();c.stroke();
-  // 手のひらの陰影（下側を落として丸みを出す）
-  c.save();c.clip();
-  const pg=c.createLinearGradient(0,-4*sf,0,6*sf);
-  pg.addColorStop(0,'rgba(255,255,255,.28)');pg.addColorStop(0.55,'rgba(255,255,255,0)');
-  pg.addColorStop(1,'rgba(70,35,25,.30)');
-  c.fillStyle=pg;c.fillRect(-6*sf,-5*sf,8*sf,12*sf);
-  c.restore();
-  // 4本指：グリップの傾きに沿って並べ、前面を回って指先が裏へ巻く。
-  // 人差し指は少し離してトリガー側、残り3本はそろえて握る。
-  finger(-2.6,-3.1, 1.6,-3.7, 3.6,-2.2, 1.85);           // 人差し指
-  finger(-2.9,-0.9, 1.9,-1.2, 3.9, 0.4, 1.95);           // 中指
-  finger(-2.9, 1.2, 1.8, 1.1, 3.7, 2.6, 1.85);           // 薬指
-  finger(-2.7, 3.2, 1.3, 3.4, 3.1, 4.7, 1.65);           // 小指（短め）
-  // 指の付け根の関節の影（指同士の境目）
-  c.strokeStyle='rgba(96,52,38,.38)';c.lineWidth=0.55*sf;c.lineCap='round';
-  for(const jy of[-2.0,0.15,2.25]){
-    c.beginPath();c.moveTo(-0.6*sf,jy*sf);c.quadraticCurveTo(1.4*sf,(jy+0.25)*sf,3.1*sf,(jy+0.9)*sf);c.stroke();
-  }
-  // 爪（素手のときだけ、指先に小さく）
-  if(!isGlove){
-    c.fillStyle='rgba(255,240,238,.92)';
-    for(const [nx,ny,na] of [[3.45,-2.35,0.7],[3.75,0.25,0.8],[3.55,2.45,0.85],[2.95,4.55,0.9]]){
-      c.beginPath();c.ellipse(nx*sf,ny*sf,0.62*sf,0.42*sf,na,0,7);c.fill();
-    }
-  }
-  // 親指：手のひら側から斜めに回してグリップ側面を押さえる
-  finger(-3.9,2.9,-1.4,0.9,0.7,-1.6,1.70,skin);
-  c.restore();
+  // 手前の腕・手（元イラストそのまま。グリップの上に重なる）
+  drawAnimeIllust(c,charSkin,0,p,r,'near');
 }
 function skinRarity(item){
   if(!item)return '';
@@ -8933,7 +8889,7 @@ function drawFighter(f){
       hairLag:pose.hairLag*ANIME_DRAW_SCALE,airTrail:pose.airTrail*ANIME_DRAW_SCALE,
       ghostX:pose.ghostX*ANIME_DRAW_SCALE,ghostY:pose.ghostY*ANIME_DRAW_SCALE};
     ctx.save();applyAnimePose(ctx,charPose);
-    if(!drawAnimeIllust(ctx,charSkin,f.anim,charPose)){
+    if(!drawAnimeIllust(ctx,charSkin,f.anim,charPose,null,'body')){
       ctx.fillStyle=bodyColor;ctx.beginPath();ctx.ellipse(0,0,14,21,0,0,7);ctx.fill();
     }
     // イラストの銃は消してあるので、武器スキンの銃を手に持たせて表示する
@@ -10173,7 +10129,7 @@ function drawPreviewChar(c,x,y,scale,combo){
   const previewPose=idleAnimePose(performance.now()/1000);
   if(cs.img){
     c.save();applyAnimePose(c,previewPose);
-    if(!drawAnimeIllust(c,cs,1,previewPose,ANIME_PREVIEW_RECT)){
+    if(!drawAnimeIllust(c,cs,1,previewPose,ANIME_PREVIEW_RECT,'body')){
       c.fillStyle=cs.color||'#888';c.beginPath();c.ellipse(0,-6,15,24,0,0,7);c.fill();
     }
     drawIllustHeldWeapon(c,cs,ws,previewPose,ANIME_PREVIEW_RECT,1.35);
