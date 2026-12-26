@@ -625,7 +625,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-username-banner';
+const BUILD_VERSION='v2026.12.26-bp-set-notforsale';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -10878,13 +10878,14 @@ const SET_PACKS=[
  {id:'abyss',label:'深淵一式',price:1000,items:{char:'img_witch',weapon:'moon_witch',bullet:'galaxy',trail:'galaxy',kill:'void',bg:'ocean'}},
  {id:'magical',label:'魔法少女一式',price:1000,items:{char:'img_magical',weapon:'wand',bullet:'heart',trail:'heart',kill:'heart',bg:'sakura'}},
  {id:'wa',label:'和風一式',price:1000,items:{char:'img_kon',weapon:'kon_wa_pistol',bullet:'sakura',trail:'sakura',kill:'sakura',bg:'sakura'}},
- {id:'aurora_post',label:'オーロラ郵便一式',price:1000,badge:'バトルパス一式',items:{char:'img_aurora',weapon:'aurora_post',bullet:'aurora_post',trail:'aurora_post',kill:'aurora_post',bg:'aurora_post'}},
+ {id:'aurora_post',label:'オーロラ郵便一式',price:null,notForSale:true,badge:'バトルパス限定',items:{char:'img_aurora',weapon:'aurora_post',bullet:'aurora_post',trail:'aurora_post',kill:'aurora_post',bg:'aurora_post'}},
 ];
 let lockerSelectedPack=null;
 function setPackById(id){ return SET_PACKS.find(p=>p.id===id)||SET_PACKS[0]; }
 function setPackEquipped(pack){ return Object.entries(pack.items).every(([cat,id])=>settings.skins[cat]===id); }
 function setPackOwned(pack){ return Object.entries(pack.items).every(([cat,id])=>settings.ownedSkins[cat].includes(id)); }
 function setPackPriceText(pack){
+  if(pack.notForSale)return setPackOwned(pack)?'バトルパス限定（所有済み）':'バトルパス限定（販売なし）';
   const total=setPackSingleTotal(pack);
   return total>pack.price
     ? pack.price.toLocaleString()+'コイン（単品合計 '+total.toLocaleString()+'コイン・'+(total-pack.price).toLocaleString()+'コインお得）'
@@ -10901,13 +10902,29 @@ function renderSetPacks(){
     btn.className='coinPackBtn';btn.dataset.pack=pack.id;
     const names=Object.entries(pack.items).map(([cat,id])=>skinItem(cat,id).label).join('／');
     btn.innerHTML='<b>'+pack.label+'</b><span class="packItems">'+names+'</span>'+
-      '<span class="coinPackPrice">'+pack.price.toLocaleString()+'コイン</span>'+
-      '<span class="coinPackSoon">単品合計 '+setPackSingleTotal(pack).toLocaleString()+'コイン（'+(setPackSingleTotal(pack)-pack.price).toLocaleString()+'コインお得）</span>';
+      (pack.notForSale
+        ? '<span class="coinPackPrice">バトルパス限定</span><span class="coinPackSoon">販売なし・バトルパス報酬でのみ入手</span>'
+        : '<span class="coinPackPrice">'+pack.price.toLocaleString()+'コイン</span>'+
+          '<span class="coinPackSoon">単品合計 '+setPackSingleTotal(pack).toLocaleString()+'コイン（'+(setPackSingleTotal(pack)-pack.price).toLocaleString()+'コインお得）</span>');
     btn.addEventListener('pointerdown',e=>{ e.preventDefault();buySetPack(pack); });
     grid.appendChild(btn);
   }
 }
 function buySetPack(pack){
+  if(pack.notForSale&&!setPackOwned(pack)){
+    setRewardedStatus(pack.label+'はバトルパス限定だよ。販売はしていないので、バトルパス報酬で入手してね。');
+    playSfx('ui');return;
+  }
+  if(pack.notForSale){ // 所有済みは装備だけ（購入なし）
+    for(const [cat,id] of Object.entries(pack.items))settings.skins[cat]=id;
+    storageSet(SETTINGS_KEY,settings);
+    lockerSelectedPack=pack.id;
+    lockerPreview=Object.assign({},settings.skins,pack.items);
+    renderLocker();syncRewardedButtons();
+    if(typeof lobbyOpen!=='undefined'&&lobbyOpen)refreshLobby();
+    setRewardedStatus(pack.label+'を装備したよ（バトルパス限定）。');
+    playSfx('ui');return;
+  }
   if(!coinsInfinite()&&settings.coins<pack.price){
     setRewardedStatus('コインが足りない（あと'+(pack.price-settings.coins)+'コイン）。');
     playSfx('ui');return;
@@ -11248,8 +11265,9 @@ function drawLockerPreview(){
     if(nameEl)nameEl.textContent=(pack.badge?'【'+pack.badge+'】':'【一式パック】')+pack.label+'　'+setPackPriceText(pack);
     if(btn){
       const equipped=setPackEquipped(pack),owned=setPackOwned(pack);
-      btn.disabled=equipped;
+      btn.disabled=equipped||(pack.notForSale&&!owned);
       btn.textContent=equipped?'一式装備中':owned?'一式を装備する':
+        pack.notForSale?'バトルパス限定（販売なし）':
         coinsInfinite()?'購入して一式装備（DEV・コイン無限）':'購入して一式装備（1,000コイン）';
     }
   }else{
