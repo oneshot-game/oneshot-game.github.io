@@ -133,6 +133,13 @@
   .volRow label { min-width:86px; text-align:right; }
   .volRow input[type=range] { width:min(280px,46%); accent-color:#ffe259; }
   .volRow .volVal { min-width:44px; text-align:left; color:#ffe9a8; }
+  #preregPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(520px,96%); max-height:96%; overflow-y:auto; padding:16px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,255,176,.75); border-radius:18px; }
+  #preregPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:6px; }
+  #preregPanel p { font-size:13px; line-height:1.6; color:#e6eeff; margin:6px 0; }
+  #preregCount { font-size:16px; font-weight:bold; color:#8dffb0; margin:8px 0; }
+  #preregEmail { width:min(340px,90%); padding:10px 14px; font-size:16px; text-align:center; color:#08122e; background:#fff; border:2px solid #8dffb0; border-radius:999px; }
+  #preregMsg { min-height:20px; font-size:13px; font-weight:bold; color:#ffe9a8; margin:8px 0; }
+  #preregPanel .privacy { font-size:11px; color:#aebadd; line-height:1.6; text-align:left; margin-top:10px; }
   #lockerPanel { position:absolute; z-index:20; left:50%; top:50%; transform:translate(-50%,-50%); width:min(680px,97%); max-height:97%; overflow-y:auto; padding:12px 14px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(255,226,89,.75); border-radius:18px; }
   #lockerPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:2px; }
   #lockerCloseTopBtn { position:absolute; right:12px; top:10px; padding:6px 14px; font-size:12px; font-weight:bold; color:#fff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.4); border-radius:999px; cursor:pointer; }
@@ -230,12 +237,37 @@
       <div class="btnRow">
         <button class="smallBtn" id="settingsBtn" style="font-size:13px;padding:7px 22px">設定</button>
         <button class="smallBtn" id="lockerBtn" style="font-size:13px;padding:7px 22px;border-color:#ffe259;background:rgba(255,226,89,.22)">スキン／ショップ</button>
+        <button class="smallBtn" id="preregBtn" style="font-size:13px;padding:7px 22px;border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
       </div>
       <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
       <div id="trainStatus"></div>
     </div>
     <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
+    <div id="preregPanel" class="hidden">
+      <h2>ONE SHOT 事前登録</h2>
+      <p>アプリ公開時に、<b>事前登録限定スキンのコード</b>をメールで送るよ。</p>
+      <div id="preregCount">現在 … 人が事前登録中</div>
+      <div>
+        <input id="preregEmail" type="email" placeholder="メールアドレス" autocomplete="email" inputmode="email">
+        <input id="preregWebsite" type="text" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" aria-hidden="true">
+      </div>
+      <div id="preregMsg"></div>
+      <div class="btnRow">
+        <button class="smallBtn" id="preregSubmitBtn" style="font-size:14px;padding:9px 30px;border-color:#8dffb0;background:rgba(80,255,160,.35)">事前登録する</button>
+        <button class="smallBtn" id="preregCloseBtn" style="font-size:13px;padding:7px 26px">閉じる</button>
+      </div>
+      <div class="btnRow" style="margin-top:6px">
+        <button class="smallBtn" id="preregUnsubBtn" style="font-size:11px;padding:5px 16px;opacity:.85">登録を解除する（配信停止）</button>
+      </div>
+      <div class="privacy">
+        <b>プライバシーポリシー</b><br>
+        ・集めるのはメールアドレスだけです。名前などは聞きません。<br>
+        ・使い道は、アプリ公開のお知らせと限定スキンのコード送付だけです。それ以外の目的には使いません。<br>
+        ・メールアドレスを公開したり、第三者に渡したりしません。画面に出るのは登録人数だけです。<br>
+        ・配信停止（登録解除）は、この画面でメールアドレスを入れて「登録を解除する」を押せばいつでもできます。解除するとアドレスは削除されます。
+      </div>
+    </div>
     <div id="settingsPanel" class="hidden">
       <h2>設定</h2>
       <h3>音量</h3>
@@ -369,7 +401,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-no-afterimage';
+const BUILD_VERSION='v2026.12.26-prereg';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -9170,6 +9202,71 @@ document.getElementById('soundToggle').addEventListener('pointerdown',e=>{
 });
 bindTitleTap('settingsBtn',()=>openSettings());
 bindTitleTap('lockerBtn',()=>openLocker());
+// ===== 事前登録 =====
+const PREREG_API='https://onehit-prereg.yopiki44ki04.workers.dev';
+function preregSetCount(n){
+  const el=document.getElementById('preregCount');
+  if(el)el.textContent='現在 '+Number(n).toLocaleString('ja-JP')+' 人が事前登録中';
+}
+async function preregFetchCount(){
+  try{
+    const r=await fetch(PREREG_API+'/count');
+    const d=await r.json();
+    if(typeof d.count==='number')preregSetCount(d.count);
+  }catch(e){ /* 人数が取れなくても登録はできる */ }
+}
+function openPrereg(){
+  document.getElementById('preregPanel').classList.remove('hidden');
+  document.getElementById('preregMsg').textContent='';
+  preregFetchCount();
+  playSfx('ui');
+}
+function closePrereg(){
+  document.getElementById('preregPanel').classList.add('hidden');
+  playSfx('ui');
+}
+async function preregSend(path){
+  const emailEl=document.getElementById('preregEmail');
+  const msg=document.getElementById('preregMsg');
+  const email=(emailEl.value||'').trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){
+    msg.textContent='メールアドレスの形が正しくないよ';
+    return;
+  }
+  msg.textContent='送信中…';
+  try{
+    const r=await fetch(PREREG_API+path,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:email,website:document.getElementById('preregWebsite').value||''})
+    });
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok){
+      if(typeof d.count==='number')preregSetCount(d.count);
+      if(path==='/register'){
+        msg.textContent=d.already?'そのアドレスは登録済みだよ。公開をお楽しみに！':'事前登録完了！公開時に限定スキンのコードを送るね';
+        try{localStorage.setItem('oneshot-prereg','1');}catch(e){}
+      }else{
+        msg.textContent='登録を解除したよ。アドレスは削除済み';
+        try{localStorage.removeItem('oneshot-prereg');}catch(e){}
+      }
+      playSfx('ui');
+    }else{
+      msg.textContent=d.message||'うまくいかなかった。少し待ってからもう一度試してね';
+    }
+  }catch(e){
+    msg.textContent='通信できなかった。電波のいい所でもう一度試してね';
+  }
+}
+bindTitleTap('preregBtn',()=>openPrereg());
+bindTitleTap('preregCloseBtn',()=>closePrereg());
+document.getElementById('preregSubmitBtn').addEventListener('click',e=>{e.preventDefault();preregSend('/register');});
+document.getElementById('preregUnsubBtn').addEventListener('click',e=>{e.preventDefault();preregSend('/unsubscribe');});
+document.getElementById('preregEmail').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();preregSend('/register');}
+  e.stopPropagation();
+});
+
 bindTitleTap('lockerCloseBtn',()=>closeLocker());
 bindTitleTap('lockerCloseTopBtn',()=>closeLocker());
 document.querySelectorAll('.lockerTab').forEach(b=>b.addEventListener('pointerdown',e=>{
