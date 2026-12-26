@@ -509,7 +509,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-gun-volume';
+const BUILD_VERSION='v2026.12.26-xmas-quieter';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -3702,8 +3702,11 @@ function playSfx(name,opt){
         // KILL_NORMは実測ピーク約0.8にそろえる係数（計測して調整）。
         // 実測ピーク（音量100%）を約0.78にそろえた係数。音量150%でも上限1.20で約0.94止まり。
         // 2026-12-26 キル芯追加後に実測（コンプレッサー後ピーク）して約0.78へ再正規化
+        // 2026-12-26 本人指示「せいやのプレゼントの音を小さくして」: 聖夜だけ約0.55倍（約-5.2dB）。
+        // 合成フォールバックはxmas係数3.27→1.80、実楽器サンプルは下のバスゲインで同じ0.55倍。
+        // 旋律（We Wish You a Merry Christmasの自前編曲）と他のキル音は変えない。
         const KILL_NORM={none:2.94,explosion:1.91,confetti:3.21,heart:3.94,sakura:2.30,lightning:2.30,
-          rainbow:3.99,galaxy:2.01,void:2.08,divine:1.60,xmas:3.27};
+          rainbow:3.99,galaxy:2.01,void:2.08,divine:1.60,xmas:1.80};
         if(killBus){ try{ const kb=killBus,t=audioCtx.currentTime;
           kb.gain.cancelScheduledValues(t);
           kb.gain.setValueAtTime(Math.max(0.0001,kb.gain.value),t);
@@ -3720,7 +3723,7 @@ function playSfx(name,opt){
         if(killSampleBuf[kid]){ // 実楽器サンプル版（SSR4種）。単音管理・上限・スライダーは同じバスで効く
           // サンプルはピーク約0.62〜0.85に正規化済み。KILL_NORMで二重に増幅しないよう
           // バスゲインをサンプル用に置き換える（音量100%でピーク約0.8、150%でも上限1.20で約0.96）。
-          killBus.gain.value=Math.min(sfxVolumeMul()*killVolumeMul(),1.20)*0.76; // 2026-12-26 本人指示でキル音を少し小さく
+          killBus.gain.value=Math.min(sfxVolumeMul()*killVolumeMul(),1.20)*0.76*(kid==='xmas'?0.55:1); // 2026-12-26 キル音を少し小さく＋聖夜だけさらに約0.55倍（約-5.2dB）
           const src=audioCtx.createBufferSource(); src.buffer=killSampleBuf[kid];
           src.connect(killBus); src.start();
           sfxBus=null; break;
