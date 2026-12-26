@@ -478,8 +478,8 @@
     <div id="overlay" class="hidden"></div>
 
     <div id="accountPanel" class="hidden">
-      <h2>ONE SHOT アカウント</h2>
-      <p>名前＋パスワードで登録・ログインできるよ。コイン・スキン・レベル・レートがアカウントに保存されて、端末が変わっても引き継げる。パスワードはサーバーでハッシュ化して保存する（平文では保存しない）。</p>
+      <h2 id="accountTitle">ONE SHOT アカウント</h2>
+      <p id="accountIntro">名前＋パスワードで登録・ログインできるよ。コイン・スキン・レベル・レートがアカウントに保存されて、端末が変わっても引き継げる。パスワードはサーバーでハッシュ化して保存する（平文では保存しない）。</p>
       <div><input id="accountName" maxlength="16" placeholder="名前（3〜16文字）" autocomplete="username"></div>
       <div><input id="accountPassword" type="password" maxlength="72" placeholder="パスワード（6文字以上）" autocomplete="current-password"></div>
       <div id="accountChangePassword" class="hidden">
@@ -501,6 +501,7 @@
       <div id="lobbyHead">
         <h2>ONE SHOT ロビー</h2>
         <div class="lobbyMeta">
+          <span class="lobbyPill" id="demoBadge" style="color:#fff;border-color:rgba(255,138,216,.75);background:rgba(255,79,163,.28)">デモ版</span>
           <span class="lobbyPill hidden" id="devBadge" style="border-color:#ff8ad8;color:#ffd6ff">DEV</span>
           <span class="lobbyPill" id="lobbyCoins">コイン 300</span>
           <button class="lobbyPill" id="lobbyAccountBtn" style="cursor:pointer;color:#8df5ff;border-color:rgba(141,245,255,.6);background:rgba(80,200,255,.14)">アカウント</button>
@@ -640,8 +641,8 @@
       </div>
     </div>
     <div id="preregPanel" class="hidden">
-      <h2>ONE SHOT 事前登録</h2>
-      <p>アプリ公開時に、<b>事前登録限定スキンのコード</b>をメールで送るよ。<br>登録すると<b>認証メール</b>が届くから、リンクを開いて確定してね。</p>
+      <h2 id="preregTitle">ONE SHOT 事前登録</h2>
+      <p id="preregIntro">事前登録すると、アプリ公開時に特典の<b>クリスマススキン一式</b>のコードをメールで送るよ。</p>
       <div id="preregCount">現在 … 人が事前登録中</div>
       <div>
         <input id="preregEmail" type="email" placeholder="メールアドレス" autocomplete="email" inputmode="email">
@@ -658,7 +659,7 @@
       <div class="privacy">
         <b>プライバシーポリシー</b><br>
         ・集めるのはメールアドレスだけです。名前などは聞きません。<br>
-        ・使い道は、登録確認の認証メール、アプリ公開のお知らせ、限定スキンのコード送付だけです。認証が済むまで登録人数には数えず、未認証のアドレスは24時間で削除されます。それ以外の目的には使いません。<br>
+        ・使い道は、アプリ公開のお知らせと、特典のクリスマススキン一式のコード送付だけです。それ以外の目的には使いません。<br>
         ・メールアドレスを公開したり、第三者に渡したりしません。画面に出るのは登録人数だけです。<br>
         ・配信停止（登録解除）は、この画面でメールアドレスを入れて「登録を解除する」を押せばいつでもできます。解除するとアドレスは削除されます。
       </div>
@@ -749,7 +750,7 @@
       <h2>スキンロッカー／ショップ</h2>
       <button id="lockerCloseTopBtn">閉じる</button>
       <div id="lockerCoins">コイン 300</div>
-      <div id="lockerNote">対戦と、試合の合間の報酬広告でコインを稼げるよ。</div>
+      <div id="lockerNote">デモ版のため、対戦や広告でコインは増えません。</div>
       <div class="btnRow">
         <button class="smallBtn lockerTab" data-cat="setpack" style="border-color:#ffd23d">一式パック</button>
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
@@ -769,7 +770,7 @@
         <div id="lockerGrid"></div>
       </div>
       <div class="btnRow" style="margin-top:8px">
-        <button class="smallBtn" id="rewardedLockerBtn">広告を見て +100コイン</button>
+        <button class="smallBtn hidden" id="rewardedLockerBtn" style="display:none">広告を見て +100コイン</button>
         <button class="smallBtn" id="noAdsBtn">広告なしパック 500円</button>
         <button class="smallBtn" id="lockerCloseBtn" style="font-size:13px;padding:7px 26px">閉じる</button>
       </div>
@@ -788,7 +789,7 @@
       <div id="endXp" style="position:absolute;left:50%;top:-30px;transform:translateX(-50%);white-space:nowrap;font-size:15px;font-weight:bold;color:#ffe9a8;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <div id="rankResult" class="hidden" style="position:absolute;left:50%;top:-54px;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:bold;color:#ffe259;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <button id="rematchBtn">再戦</button>
-      <button id="rewardedBtn">広告を見て +100コイン</button>
+      <button id="rewardedBtn" class="hidden" style="display:none">広告を見て +100コイン</button>
       <button id="backTitleBtn">ロビーへ戻る</button>
       <div id="rewardedStatus"></div>
     </div>
@@ -821,7 +822,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-asmr-button';
+const BUILD_VERSION='v2026.12.26-demo-onboarding';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2488,11 +2489,14 @@ async function accountAfterAuth(data){
   if(data.save)accountApplySave(data.save);
   accountSyncUi();syncDevBadge();
   await accountSaveNow(true);
+  if(typeof onboardingAdvance==='function')onboardingAdvance();
   accountSetStatus(data.name+' でログインしたよ。'+(accountDev?'開発者アカウントなのでDEVモード有効。':'コイン・スキン・レベル・レートを保存するよ。'));
 }
 async function accountRegisterOrLogin(kind){
   const name=(document.getElementById('accountName').value||'').trim();
   const password=document.getElementById('accountPassword').value||'';
+  if(name.length<3||name.length>16){ accountSetStatus('名前は3〜16文字で入れてね。');return; }
+  if(password.length<6){ accountSetStatus('パスワードは6文字以上で入れてね。');return; }
   accountSetStatus(kind==='register'?'登録してるよ…':'ログインしてるよ…');
   try{
     const data=await accountFetch('/account/'+kind,{method:'POST',
@@ -2524,6 +2528,7 @@ async function accountRestore(){
     try{ localStorage.removeItem(ACCOUNT_TOKEN_KEY); }catch(e2){}
     accountName=null;accountDev=false;accountSyncUi();syncDevBadge();
   }
+  if(typeof onboardingAdvance==='function')onboardingAdvance();
 }
 function openAccount(){
   document.getElementById('accountPanel').classList.remove('hidden');
@@ -2545,9 +2550,10 @@ async function accountChangePassword(){
     accountSetStatus('パスワードを変更したよ。次から新しいパスワードでログインしてね。');
   }catch(e){ accountSetStatus(e.message||'変更できなかったよ'); }
 }
-function closeAccount(){ document.getElementById('accountPanel').classList.add('hidden'); }
+function closeAccount(){ if(typeof onboardingActive!=='undefined'&&onboardingActive)return; document.getElementById('accountPanel').classList.add('hidden'); }
 setInterval(()=>{ accountSaveNow(false); },5000);
-const REWARDED_COINS=100; // 報酬広告1回・広告なし特典1回でもらえるコイン
+const REWARDED_COINS=100; // 旧・報酬広告1回分のコイン（将来アプリ版で戻す用に残置）
+const COIN_EARN_ENABLED=false; // 2026-12-26 本人指示「コイン取得だけなくして」「デモ版」: サイト版はコイン取得なし
 const NO_ADS_PRICE_LABEL='500円'; // Google Play側でも同じ価格で登録する
 let rewardedBusy=false;          // 広告表示・購入処理中
 let matchRewardClaimed=false;    // この試合の合間の受け取り済みか
@@ -2563,6 +2569,7 @@ function syncRewardedButtons(){
   const label=settings.noAds?('広告なし特典 +'+REWARDED_COINS+'コイン'):('広告を見て +'+REWARDED_COINS+'コイン');
   for(const id of ['rewardedBtn','rewardedLockerBtn']){
     const b=document.getElementById(id);if(!b)continue;
+    if(!COIN_EARN_ENABLED){ b.classList.add('hidden');b.style.display='none';b.disabled=true;continue; }
     b.textContent=rewardedBusy?'広告を読み込み中…':label;
     b.disabled=rewardedBusy||(id==='rewardedBtn'&&matchRewardClaimed);
   }
@@ -2575,11 +2582,12 @@ function syncRewardedButtons(){
   if(note)note.textContent=coinsInfinite()
     ?'DEVモード：コイン無限。全部のスキンを買えるよ。'
     :settings.noAds
-    ?'広告なし購入済み。試合の合間に動画なしでコインを受け取れるよ。'
-    :'対戦と、試合の合間の報酬広告でコインを稼げるよ。';
+    ?'広告なし購入済み。デモ版のため、対戦や広告でコインは増えません。'
+    :'デモ版のため、対戦や広告でコインは増えません。';
 }
 // 試合の合間（対戦終了画面）とショップから呼ぶ。報酬広告は任意で見る形。
 function claimRewardedCoins(fromMatchEnd){
+  if(!COIN_EARN_ENABLED)return; // デモ版: 報酬広告・広告なし特典でのコイン取得なし
   if(rewardedBusy)return;
   if(fromMatchEnd&&matchRewardClaimed){ setRewardedStatus('この試合の分は受け取り済みだよ。');return; }
   if(settings.noAds){
@@ -2605,6 +2613,7 @@ function claimRewardedCoins(fromMatchEnd){
 // ネイティブ（Androidアプリ）から呼ばれる。earned=true のときだけ付与する。
 window.__oneShotRewardedResult=function(earned,error){
   const wasBusy=rewardedBusy;rewardedBusy=false;
+  if(!COIN_EARN_ENABLED){ syncRewardedButtons();return; } // デモ版: 広告結果でもコインを付与しない
   if(earned){
     matchRewardClaimed=true;
     addCoins(REWARDED_COINS);
@@ -2637,7 +2646,7 @@ window.__oneShotNoAdsResult=function(owned,error,priceLabel){
     settings.noAds=owned;storageSet(SETTINGS_KEY,settings);
   }
   if(error&&!owned)setRewardedStatus('購入できなかった。もう一度試してね。');
-  else if(owned)setRewardedStatus('広告なしが有効だよ。試合の合間に動画なしでコインを受け取れる。');
+  else if(owned)setRewardedStatus('広告なしが有効だよ。');
   syncRewardedButtons();
 };
 function coinsLabel(){ return coinsInfinite()?'コイン ∞':'コイン '+settings.coins; }
@@ -5266,12 +5275,11 @@ function syncEndPanel(){
   const show=(roundState==='over'&&!!winner&&!(mode==='spectate'&&streamMode)); // 配信用は自動で次試合へ
   if(show&&!_endPanelShown){
     const meWon=mode==='online'?(winner===(online.role==='host'?p1:p2)):(mode==='player'&&winner===p1);
-    if(meWon)addCoins(50); // 試合勝利ボーナス
     if(mode!=='spectate'){ const xp=100+(meWon?50:0);
       if(bpUnlocked())settings.bpXp=(settings.bpXp||0)+xp; // 未解放の間はバトルパス経験値を貯めない
       settings.playerXp=playerXpTotal()+xp; storageSet(SETTINGS_KEY,settings);
       const ex=document.getElementById('endXp'); if(ex)ex.textContent='経験値 +'+xp+'（プレイヤーLv'+playerLevel()+(bpUnlocked()?'／バトルパスLv'+bpLevel():'')+'）'; }
-    // 試合の合間の報酬広告は1試合に1回。観戦では出さない。
+    // デモ版: 試合勝利・報酬広告でのコイン取得なし。
     matchRewardClaimed=(mode==='spectate');
     setRewardedStatus('');
     syncRewardedButtons();
@@ -5815,7 +5823,6 @@ function onlineApplySnapshot(snap){
     !solids.some(pf=>b.x>pf.x&&b.x<pf.x+pf.w&&b.y>pf.y&&b.y<pf.y+pf.h));
   // 得点が動いたら被弾音と破片で知らせる（ホストの判定結果の表示）
   const scores=[p1.score,p2.score];
-  if(scores[selfIdx]>online.prevScores[selfIdx])addCoins(10); // 自分のラウンド勝利
   if(scores[0]!==online.prevScores[0]||scores[1]!==online.prevScores[1])
     countRound(scores[selfIdx]>online.prevScores[selfIdx]);
   if(scores[0]!==online.prevScores[0]||scores[1]!==online.prevScores[1]){
@@ -7435,14 +7442,9 @@ function kill(victim,scorer,cause){
     else if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit'); // キル音はspawnKillFx側
     if(mode==='spectate'&&streamMode)playSfx('streamPoint',{score:scorer.score}); // 配信用: 奪取が聞こえる決め音
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
-    if(mode==='player'){
-      countRound(scorer===p1);
-      if(scorer===p1)addCoins(10);
-    }
-    if(mode==='online'&&online.role==='host'&&!online.serverAuth){
-      countRound(scorer===p1);
-      if(scorer===p1)addCoins(10);
-    }
+    if(mode==='player')countRound(scorer===p1);
+    if(mode==='online'&&online.role==='host'&&!online.serverAuth)countRound(scorer===p1);
+    // デモ版: ラウンド勝利でのコイン取得なし
   }
   roundState='roundEnd'; roundTimer=1.5;
   if(mode==='online'&&online.role==='host'&&!online.serverAuth&&!simMode)onlineTick(performance.now(),true);
@@ -11487,6 +11489,7 @@ function openPrereg(){
   playSfx('ui');
 }
 function closePrereg(){
+  if(typeof onboardingActive!=='undefined'&&onboardingActive)return;
   document.getElementById('preregPanel').classList.add('hidden');
   playSfx('ui');
 }
@@ -11512,8 +11515,9 @@ async function preregSend(path){
         if(d.status==='pending'){
           msg.textContent='認証メールを送ったよ！メール内のリンクを開いて「登録を確定する」を押してね（24時間有効）';
         }else{
-          msg.textContent=d.already?'そのアドレスは登録済みだよ。公開をお楽しみに！':'事前登録完了！公開時に限定スキンのコードを送るね';
+          msg.textContent=d.already?'そのアドレスは登録済みだよ。公開をお楽しみに！':'事前登録完了！公開時にクリスマススキン一式のコードを送るね';
           try{localStorage.setItem('oneshot-prereg','1');}catch(e){}
+          if(typeof onboardingAdvance==='function')onboardingAdvance();
         }
       }else{
         msg.textContent='登録を解除したよ。アドレスは削除済み';
@@ -12249,6 +12253,61 @@ function refreshLobby(){
   });
   drawLobbyPreview();
 }
+// 初回登録フロー（2026-12-26 本人指示「最初にアカウント登録と事前登録させて」「QRよみとったら」）
+// QR等の通常訪問者は、アカウント登録→事前登録（特典:クリスマススキン一式）を済ませてからロビーへ。
+// 配信用 ?stream=1 と devアカウントは出さない。スキップボタンなし。
+let onboardingActive=false,onboardingStep=null;
+function onboardingIsStream(){ try{ return new URLSearchParams(location.search).get('stream')==='1'; }catch(e){ return false; } }
+function onboardingPreregDone(){ try{ return localStorage.getItem('oneshot-prereg')==='1'; }catch(e){ return false; } }
+function onboardingNeededStep(){
+  if(onboardingIsStream()||accountDev)return null;
+  if(!accountName&&!accountToken())return 'account';
+  if(!onboardingPreregDone())return 'prereg';
+  return null;
+}
+function onboardingShow(step){
+  onboardingActive=true;onboardingStep=step;
+  const ap=document.getElementById('accountPanel'),pp=document.getElementById('preregPanel');
+  const ac=document.getElementById('accountCloseBtn'),pc=document.getElementById('preregCloseBtn'),pu=document.getElementById('preregUnsubBtn');
+  if(ac)ac.classList.add('hidden'); if(pc)pc.classList.add('hidden'); if(pu)pu.classList.add('hidden');
+  if(step==='account'){
+    pp.classList.add('hidden');ap.classList.remove('hidden');
+    document.getElementById('accountTitle').textContent='ONE SHOTへようこそ（ステップ1/2）';
+    document.getElementById('accountIntro').textContent='最初にアカウント登録をしてね。名前＋パスワードで登録できて、コイン・スキン・レベル・レートが保存されるよ。すでにアカウントがある人はログインしてね。';
+    accountSetStatus('');
+  }else{
+    ap.classList.add('hidden');pp.classList.remove('hidden');
+    document.getElementById('preregTitle').textContent='事前登録（ステップ2/2）';
+    document.getElementById('preregIntro').innerHTML='最後に事前登録をしてね。アプリ公開時に特典の<b>クリスマススキン一式</b>のコードをメールで送るよ。';
+    document.getElementById('preregMsg').textContent='';
+    preregFetchCount();
+  }
+}
+function onboardingFinish(openIt){
+  const was=onboardingActive;
+  onboardingActive=false;onboardingStep=null;
+  document.getElementById('accountPanel').classList.add('hidden');
+  document.getElementById('preregPanel').classList.add('hidden');
+  const ac=document.getElementById('accountCloseBtn'),pc=document.getElementById('preregCloseBtn'),pu=document.getElementById('preregUnsubBtn');
+  if(ac)ac.classList.remove('hidden'); if(pc)pc.classList.remove('hidden'); if(pu)pu.classList.remove('hidden');
+  document.getElementById('accountTitle').textContent='ONE SHOT アカウント';
+  document.getElementById('preregTitle').textContent='ONE SHOT 事前登録';
+  if(openIt&&was)openLobby();
+}
+function onboardingAdvance(){
+  if(onboardingIsStream())return;
+  const step=onboardingNeededStep();
+  if(step){
+    if(typeof lobbyOpen!=='undefined'&&lobbyOpen)closeLobby();
+    if(!onboardingActive||onboardingStep!==step)onboardingShow(step);
+  }else if(onboardingActive){
+    onboardingFinish(true);
+  }
+}
+function startInitialFlow(){
+  const step=onboardingNeededStep();
+  if(step)onboardingShow(step); else openLobby();
+}
 function openLobby(){
   lobbyOpen=true;
   document.getElementById('lobbyPanel').classList.remove('hidden');
@@ -12291,7 +12350,7 @@ function lockerAction(){
   if(!owned){
     if(item.reward&&!coinsInfinite()){ if(st)st.textContent=item.reward+'スキンだよ。'+(item.reward==='バトルパス報酬'?'バトルパスはまだ未解放（準備中）だよ。':'大会で入手できる予定。');return; }
     if(!coinsInfinite()&&settings.coins<item.price){
-      if(st)st.textContent='コインが足りない（あと'+(item.price-settings.coins)+'コイン）。対戦か報酬広告で稼ごう。';
+      if(st)st.textContent='コインが足りない（あと'+(item.price-settings.coins)+'コイン）。デモ版ではコインは増えません。';
       return;
     }
     if(!coinsInfinite())settings.coins-=item.price;
@@ -12368,7 +12427,7 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null,mp3Loop:bgmAudio?bgmAudio.loop:null,mp3Duration:bgmAudio&&isFinite(bgmAudio.duration)?+bgmAudio.duration.toFixed(1):null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,openLobby,closeLobby,refreshLobby,lobbyState:()=>({open:lobbyOpen,rank:document.getElementById('lobbyRank').textContent,coins:document.getElementById('lobbyCoins').textContent,prereg:document.getElementById('lobbyPreregCount').textContent,equip:document.getElementById('lobbyEquipList').textContent}),setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
-    devMode:()=>accountDev,accountState:()=>({name:accountName,dev:accountDev}),bpUnlocked:()=>bpUnlocked(),
+    devMode:()=>accountDev,accountState:()=>({name:accountName,dev:accountDev}),onboardingState:()=>({active:onboardingActive,step:onboardingStep,preregDone:onboardingPreregDone(),stream:onboardingIsStream()}),bpUnlocked:()=>bpUnlocked(),
     skinState:()=>({coins:settings.coins,coinsInfinite:coinsInfinite(),devMode:accountDev,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
@@ -12613,9 +12672,9 @@ try{
     applyVolumeSetting();
     startSpectate(true);
   }else{
-    openLobby(); // 起動したらロビーから始まる（タイトル画面は廃止）
+    startInitialFlow(); // 起動したら登録フロー（済んでいればロビー）から始まる
   }
-}catch(e){ try{ openLobby(); }catch(e2){} }
+}catch(e){ try{ startInitialFlow(); }catch(e2){ try{ openLobby(); }catch(e3){} } }
 scheduleFrame();
 // rAFが止まった環境向けの保険: 0.5秒以上フレームが来なければ手動で1フレーム進める。
 // （通常時はrAFが回っているので何もしない）
