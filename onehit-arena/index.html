@@ -348,6 +348,7 @@
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
+        <button class="smallBtn lockerTab" data-cat="bullet">玉スキン</button>
         <button class="smallBtn lockerTab" data-cat="motion">軌跡</button>
         <button class="smallBtn lockerTab" data-cat="kill">キルモーション</button>
         <button class="smallBtn lockerTab" data-cat="bg">背景</button>
@@ -411,7 +412,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-trail-silent';
+const BUILD_VERSION='v2026.12.26-held-bullet-fixedpitch';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1187,7 +1188,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
@@ -1339,6 +1340,21 @@ const KILL_SKINS=[
  // クリスマスキルモーション(2026-12-26 本人指示)。末尾追加でindex不変
  {id:'xmas',label:'聖夜のプレゼント',price:650},
 ];
+
+const BULLET_SKINS=[ // 玉スキン（2026-12-26 本人指示「玉のスキンも作って」）。弾道とは別、音なし、判定不変
+ {id:'standard',label:'スタンダード玉',price:0},
+ {id:'star',label:'星玉',price:150},
+ {id:'heart',label:'ハート玉',price:250},
+ {id:'sakura',label:'桜玉',price:250},
+ {id:'coin',label:'コイン玉',price:300},
+ {id:'flame',label:'炎玉',price:350},
+ {id:'ice',label:'氷玉',price:350},
+ {id:'lightning',label:'雷玉',price:450},
+ {id:'snow',label:'雪結晶玉',price:650},
+ {id:'present',label:'プレゼント玉',price:650},
+ {id:'galaxy',label:'銀河玉',price:650},
+ {id:'champion',label:'チャンピオン玉',price:null,reward:'大会報酬'},
+];
 const BG_SKINS=[
  {id:'fantasy',label:'幻想夜空',price:0},
  {id:'sakura',label:'桜吹雪の空',price:300},
@@ -1351,7 +1367,7 @@ const BG_SKINS=[
 ];
 // オーラ・足元は2026-12-26 本人指示でカテゴリ削除。AURA_SKINS/FOOT_SKINS配列は
 // オンライン同期のindex位置（a[3]/a[5]）互換のためだけに残し、表示・装備はしない。
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,motion:MOTION_SKINS,kill:KILL_SKINS,bg:BG_SKINS};
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,bullet:BULLET_SKINS,motion:MOTION_SKINS,kill:KILL_SKINS,bg:BG_SKINS};
 // サイバージャケット＋設定画4体＋新キャラ4体（ルビー/レイ/ソラ/コン）の13コマを埋め込み。
 // 新キャラ4体は足アニメーションをコマごとに描き分け済み（2026-12-26 10:35 本人指示
 // 「足のアニメーション分けて描いて」）。待機はイラストそのまま、走り8コマと
@@ -1390,24 +1406,43 @@ WEAPON_IMGS.xmas_snowman=new Image();WEAPON_IMGS.xmas_snowman.src='data:image/we
 // イラスト版アニメーション（見た目だけ。判定・性能・物理は不変）
 // 1枚絵をそのまま貼るのではなく、足元を軸にした伸縮・傾き・呼吸・走りの上下動と、
 // 横帯ワープ（髪・スカート・脚の遅れ）で状態ごとに自然に動かす。武器も手元に追従させる。
-function animeHandPos(skin,rect){
-  // スプライトの手の位置。武器スキンの握りがここに来る。
-  // サイバージャケットは設定画切り抜きで袖口が右寄りなので別位置。
+// 追加イラストキャラの手位置データ（2026-12-26 本人指示「手を認識させるひつようがあるね」）。
+// 自動認識ではなく、アトラス各コマを拡大して目視で手作業指定した。
+// base=待機コマの両手中心（コマ内比率）、hand=手/手袋の色、sleeve=袖の色。
+// コマ別オフセットは下の ANIME_HAND_COL_OFFSET（走り1-8は上半身が同じ絵なので0、
+// ジャンプ9/落下10/ダッシュ11/スライド12は体の前傾・沈みに合わせて手作業でずらした）。
+const ANIME_HAND_DATA={
+ img_silver:{base:[0.743,0.511],hand:'#f4f6f8',sleeve:'#23262c'},
+ img_magical:{base:[0.737,0.490],hand:'#ffe3d3',sleeve:'#ff8fc7'},
+ img_witch:{base:[0.708,0.419],hand:'#ffe3d3',sleeve:'#3d1f8a'},
+ img_idol:{base:[0.716,0.448],hand:'#ffe3d3',sleeve:'#54d8ff'},
+ img_hero:{base:[0.727,0.469],hand:'#ffe3d3',sleeve:'#2f6bff'},
+ img_ruby:{base:[0.724,0.422],hand:'#f0c8a8',sleeve:'#a31621'},
+ img_rei:{base:[0.724,0.586],hand:'#f0c8a8',sleeve:'#6b4a2f'},
+ img_sora:{base:[0.724,0.630],hand:'#ffe3d3',sleeve:'#c47a4a'},
+ img_kon:{base:[0.724,0.392],hand:'#ffe3d3',sleeve:'#2b3260'},
+ img_xmas:{base:[0.724,0.440],hand:'#c62f3b',sleeve:'#a31621'},
+};
+// コマ番号(0待機,1-8走り,9ジャンプ,10落下,11ダッシュ,12スライド)ごとの手位置オフセット（比率）
+const ANIME_HAND_COL_OFFSET={
+ img_silver:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
+ img_magical:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
+ img_witch:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
+ img_idol:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
+ img_hero:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
+ img_ruby:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.030,0.020],[0.020,0.058]],
+ img_rei:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.026,0.016],[0.020,0.055]],
+ img_sora:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.026,0.016],[0.020,0.055]],
+ img_kon:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.028,0.018],[0.020,0.058]],
+ img_xmas:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.028,0.018],[0.020,0.055]],
+};
+function animeHandPos(skin,rect,pose){
   const r=rect||ANIME_HITBOX_RECT;
-  if(skin&&skin.img==='img_silver')return {x:r.x+0.743*r.size,y:r.y+0.511*r.size};
-  // 設定画4体は両腕を前に出して構えるポーズ(2026-12-26 00:18 本人指示
-  // 「武器は構えさせて」「最初のよっつ」「魔法少女とかもやつ」)。
-  // hand=両手で握る位置の中心。武器のグリップがここに来る。
-  if(skin&&skin.img==='img_magical')return {x:r.x+0.737*r.size,y:r.y+0.490*r.size};
-  if(skin&&skin.img==='img_witch')return {x:r.x+0.708*r.size,y:r.y+0.419*r.size};
-  if(skin&&skin.img==='img_idol')return {x:r.x+0.716*r.size,y:r.y+0.448*r.size};
-  if(skin&&skin.img==='img_hero')return {x:r.x+0.727*r.size,y:r.y+0.469*r.size};
-  if(skin&&skin.img==='img_ruby')return {x:r.x+0.724*r.size,y:r.y+0.422*r.size};
-  if(skin&&skin.img==='img_rei')return {x:r.x+0.724*r.size,y:r.y+0.586*r.size};
-  if(skin&&skin.img==='img_sora')return {x:r.x+0.724*r.size,y:r.y+0.630*r.size};
-  if(skin&&skin.img==='img_kon')return {x:r.x+0.724*r.size,y:r.y+0.392*r.size};
-  if(skin&&skin.img==='img_xmas')return {x:r.x+0.724*r.size,y:r.y+0.440*r.size};
-  return {x:r.x+0.682*r.size,y:r.y+0.490*r.size};
+  const d=skin&&ANIME_HAND_DATA[skin.img];
+  if(!d)return {x:r.x+0.682*r.size,y:r.y+0.490*r.size};
+  const col=pose&&typeof pose.col==='number'?pose.col:0;
+  const off=(ANIME_HAND_COL_OFFSET[skin.img]||[])[col]||[0,0];
+  return {x:r.x+(d.base[0]+off[0])*r.size,y:r.y+(d.base[1]+off[1])*r.size};
 }
 // 両腕で構える4体か(グリップを両手の中心に合わせるため武器を少し上げる)
 function animeAimPose(skin){
@@ -1682,6 +1717,59 @@ function drawAnimatedWeapon(c,skin,gripColor,pose,baseX,baseY,scaleMul){
   }
   c.restore();
 }
+
+// 追加イラストキャラが武器を持っているように描く（2026-12-26 本人指示
+// 「キャラに武器をもたせるようにして」「今のままだと張り付けたみたい」）。
+// 奥の手→袖→接触影→武器→手前の指、の順で前後関係を作り、
+// グリップ中心を手位置データに合わせる。丸キャラ・アニメ描画は対象外。
+function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
+  const p=pose||idleAnimePose(performance.now()/1000);
+  const r=rect||ANIME_HITBOX_RECT;
+  const hand=animeHandPos(charSkin,r,p);
+  const d=ANIME_HAND_DATA[charSkin.img]||{hand:'#f2d7c4',sleeve:charSkin.dark||'#333'};
+  const sf=r.size/74; // 対戦表示74px基準の倍率
+  const gx=hand.x+p.wx,gy=hand.y+p.wy; // 反動・揺れで武器と指が一緒に動く
+  const rot=p.wrot||0;
+  c.save();
+  // 袖口（武器の後ろ。腕からグリップへつながって見せる）
+  c.save();c.translate(gx-8.5*sf,gy-0.5*sf);c.rotate(rot-0.12);
+  c.fillStyle=d.sleeve;roundRectOn(c,-5*sf,-3.6*sf,10*sf,7.2*sf,3*sf);c.fill();
+  c.strokeStyle='rgba(20,16,32,.45)';c.lineWidth=0.9*sf;roundRectOn(c,-5*sf,-3.6*sf,10*sf,7.2*sf,3*sf);c.stroke();
+  c.fillStyle='rgba(255,255,255,.28)';roundRectOn(c,-5*sf,-3.6*sf,10*sf,2.2*sf,1.4*sf);c.fill();
+  c.restore();
+  // 奥の手（武器の後ろ側。少し暗く、左下にずらして見せる）
+  c.save();c.translate(gx-3.8*sf,gy+2.0*sf);c.rotate(rot+0.45);
+  c.fillStyle=d.hand;c.beginPath();c.ellipse(0,0,3.4*sf,2.7*sf,0,0,7);c.fill();
+  c.fillStyle='rgba(30,20,40,.28)';c.beginPath();c.ellipse(0,0,3.4*sf,2.7*sf,0,0,7);c.fill();
+  c.strokeStyle='rgba(90,50,35,.5)';c.lineWidth=0.8*sf;
+  c.beginPath();c.ellipse(0,0,3.4*sf,2.7*sf,0,0,7);c.stroke();
+  c.restore();
+  // 接触影（グリップの下に落ちる影で張り付け感を消す）
+  c.save();c.translate(gx+1.2*sf,gy+3.4*sf);c.rotate(rot);
+  c.fillStyle='rgba(10,8,24,.30)';c.beginPath();c.ellipse(0,0,7.5*sf,2.6*sf,0,0,7);c.fill();
+  c.restore();
+  // 武器本体。グリップ中心(武器ローカル約(5,7))が手位置に来るよう置く
+  const wsc=weaponScaleFor(weaponSkin)*(scaleMul||1);
+  c.save();c.shadowColor='rgba(8,6,20,.45)';c.shadowBlur=3*sf;c.shadowOffsetX=1.2*sf;c.shadowOffsetY=2*sf;
+  drawAnimatedWeapon(c,weaponSkin,charSkin.dark||'#0d6e96',p,
+    hand.x-5*wsc,hand.y-7*wsc,scaleMul);
+  c.restore();
+  // 手前の指（グリップの上に巻き付く4本＋親指。武器より手前）
+  c.save();c.translate(gx,gy);c.rotate(rot+0.42);
+  c.strokeStyle='rgba(90,50,35,.55)';c.lineWidth=0.8*sf;
+  for(let i=0;i<4;i++){
+    const fy=(-2.4+i*1.65)*sf;
+    c.fillStyle=d.hand;c.beginPath();
+    c.ellipse(0.4*sf,fy,3.1*sf,1.05*sf,-0.25,0,7);c.fill();c.stroke();
+    c.fillStyle='rgba(255,255,255,.30)';c.beginPath();
+    c.ellipse(-0.4*sf,fy-0.35*sf,1.7*sf,0.42*sf,-0.25,0,7);c.fill();
+  }
+  // 親指（グリップの反対側から押さえる）
+  c.fillStyle=d.hand;c.beginPath();
+  c.ellipse(-2.9*sf,-2.2*sf,2.3*sf,1.15*sf,0.7,0,7);c.fill();c.stroke();
+  c.restore();
+  c.restore();
+}
 function skinRarity(item){
   if(!item)return '';
   if(item.reward)return 'LEGEND';
@@ -1805,13 +1893,14 @@ window.__oneShotNoAdsResult=function(owned,error,priceLabel){
   syncRewardedButtons();
 };
 function coinsLabel(){ return COINS_INFINITE?'コイン ∞':'コイン '+settings.coins; }
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:'none',motion:settings.skins.motion,foot:'none',kill:settings.skins.kill,bg:settings.skins.bg}; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,bullet:settings.skins.bullet||'standard',aura:'none',motion:settings.skins.motion,foot:'none',kill:settings.skins.kill,bg:settings.skins.bg}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
   f.skinChar=skinItem('char',sk.char).id;
   f.skinWeapon=skinItem('weapon',sk.weapon).id;
   f.skinTrail=skinItem('trail',sk.trail).id;
+  f.skinBullet=skinItem('bullet',sk.bullet).id;
   f.skinAura='none'; // オーラ削除済み（相手の申告があっても表示しない）
   f.skinMotion=skinItem('motion',sk.motion).id;
   f.skinFoot='none'; // 足元削除済み（相手の申告があっても表示しない）
@@ -1827,7 +1916,8 @@ function skinIdxArr(f){
           MOTION_SKINS.findIndex(v=>v.id===f.skinMotion),
           FOOT_SKINS.findIndex(v=>v.id===f.skinFoot),
           KILL_SKINS.findIndex(v=>v.id===f.skinKill),
-          BG_SKINS.findIndex(v=>v.id===f.skinBg)].map(v=>v<0?0:v);
+          BG_SKINS.findIndex(v=>v.id===f.skinBg),
+          BULLET_SKINS.findIndex(v=>v.id===f.skinBullet)].map(v=>v<0?0:v); // 玉は末尾追加（旧版は無視）
 }
 function applySkinIdxArr(f,a){
   if(!Array.isArray(a))return;
@@ -1838,7 +1928,8 @@ function applySkinIdxArr(f,a){
     motion:(MOTION_SKINS[a[4]]||MOTION_SKINS[0]).id,
     foot:(FOOT_SKINS[a[5]]||FOOT_SKINS[0]).id,
     kill:(KILL_SKINS[a[6]]||KILL_SKINS[0]).id,
-    bg:(BG_SKINS[a[7]]||BG_SKINS[0]).id}); // 旧版はa[3]以降なし＝オーラ・軌跡・足元・キル・背景なし
+    bg:(BG_SKINS[a[7]]||BG_SKINS[0]).id,
+    bullet:(BULLET_SKINS[a[8]]||BULLET_SKINS[0]).id}); // 旧版はa[8]なし＝玉スタンダード
 }
 // 試合開始時のスキン割り当て。自キャラだけ保存済みスキン、相手・CPUは
 // スタンダードから始めて、オンラインでは相手の申告（hello/ready/スナップ
@@ -2592,7 +2683,7 @@ function sfxDuck(depth,hold){
 }
 // 連続行動コンボ: 短時間に動きを重ねるほど風切り・破砕の音程が少しずつ上がる。
 let sfxCombo=0,sfxComboAt=0;
-const SFX_COMBO=new Set(['dash','strafe','doubleJump','wallJump','graze','counter','shoot','jump']);
+const SFX_COMBO=new Set(['dash','strafe','doubleJump','wallJump','graze','counter','jump']); // shootは除外（2026-12-26「うつごとに音階があがるのなくして」）
 function sfxComboPitch(name,now){
   if(!SFX_COMBO.has(name))return 1;
   sfxCombo=(now-sfxComboAt<1250)?Math.min(8,sfxCombo+1):0;
@@ -3148,7 +3239,7 @@ function playSfx(name,opt){
     switch(name){
       case 'shoot':{ // 銃声（2026-12-26 作り直し: 全武器スキンに専用音。素材感＋楽器モチーフで判別できる形）
         const k=opt&&opt.cpu?0.85:1;
-        const pk=k*(1+sp*0.18);
+        const pk=1; // 武器音は毎回同じ音程（勢い・連射で上げない。2026-12-26 本人指示）
         const wid=weaponSoundId(opt&&opt.weapon)||'standard';
         // 武器ごとの実測ピークを約0.26にそろえるゲイン（楽器モチーフの音量差を吸収）
         // 2026-12-26 実測で再調整: 武器間で最大約14倍あった音量差をそろえた
@@ -3163,7 +3254,7 @@ function playSfx(name,opt){
           wGain.connect(audioClean||audioMaster);
           if(audioVerbIn)wGain.connect(audioVerbIn);
           const src=audioCtx.createBufferSource(); src.buffer=weaponSampleBuf[wid];
-          src.playbackRate.value=pk; // 勢いで少し音程が上がる（従来と同じ感覚）
+          src.playbackRate.value=1; // 毎回同じ音程で鳴らす
           src.connect(wGain); src.start();
           break;
         }
@@ -3811,7 +3902,7 @@ let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
 function makeFighter(x,color,dark,name,isCPU){
-  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',skinKill:'none',skinBg:'fantasy',motionHist:[],
+  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinBullet:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',skinKill:'none',skinBg:'fantasy',motionHist:[],
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
     dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
@@ -8737,15 +8828,15 @@ function drawFighter(f){
     if(!drawAnimeIllust(ctx,charSkin,f.anim,charPose)){
       ctx.fillStyle=bodyColor;ctx.beginPath();ctx.ellipse(0,0,14,21,0,0,7);ctx.fill();
     }
-    // イラストの銃は消してあるので、武器スキンの銃だけを手元に表示する
-    const hand=animeHandPos(charSkin);
+    // イラストの銃は消してあるので、武器スキンの銃を手に持たせて表示する
+    const hand=animeHandPos(charSkin,null,pose);
     ctx.save();ctx.translate(hand.x,hand.y);ctx.scale(1/pose.sx,1/pose.sy);ctx.translate(-hand.x,-hand.y);
-    const aim=animeAimPose(charSkin);
-    drawAnimatedWeapon(ctx,skinItem('weapon',f.skinWeapon),bodyDark,pose,
-      hand.x-(aim?7:4.1),hand.y-(aim?1:0),74/60);
+    drawIllustHeldWeapon(ctx,charSkin,skinItem('weapon',f.skinWeapon),pose,null,74/60);
+    if(false){
     // 握った手（指）を銃のグリップの上に重ねて、持っているように見せる
     ctx.fillStyle='#f2d7c4';ctx.beginPath();
     ctx.ellipse(hand.x+pose.wx,hand.y+pose.wy,aim?2.9:3.0,aim?2.5:2.6,0,0,7);ctx.fill();if(aim){ctx.strokeStyle='rgba(120,72,52,.55)';ctx.lineWidth=.7;for(const fy of[-1.2,0,1.2]){ctx.beginPath();ctx.moveTo(hand.x+pose.wx-2.2,hand.y+pose.wy+fy);ctx.lineTo(hand.x+pose.wx+2.2,hand.y+pose.wy+fy);ctx.stroke();}}
+    }
     ctx.restore();
     ctx.restore();
   }else if(charSkin.anime){
@@ -9191,12 +9282,14 @@ function draw(){
     drawTrailShape(ctx,b.x-b.vx*(0.045+0.02*bRatio),b.y-b.vy*(0.045+0.02*bRatio),
       b.x,b.y,b.owner.skinTrail||'standard',(b.id||0)+timeMs/700,
       b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color),6.5+3*bRatio);
-    if(mode==='spectate'&&streamMode){
-      ctx.fillStyle=b.owner.color;ctx.beginPath();ctx.arc(b.x,b.y,10+2.4*bRatio,0,7);ctx.fill();
-      ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,6.2+1.6*bRatio,0,7);ctx.fill();
-    }else{
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,5.6+1.6*bRatio,0,7);ctx.fill();
+    { // 玉スキン（音なし・判定は従来の円のまま）。配信用は大きく輪郭付き
+      const stream=mode==='spectate'&&streamMode;
+      if(stream){ctx.fillStyle=b.owner.color;ctx.beginPath();ctx.arc(b.x,b.y,10+2.4*bRatio,0,7);ctx.fill();
+        ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=2;ctx.stroke();}
+      drawBulletShape(ctx,b.x,b.y,b.owner.skinBullet||'standard',
+        Math.atan2(b.vy,b.vx),(b.id||0)+timeMs/700,
+        stream?6.2+1.6*bRatio:5.6+1.6*bRatio,
+        b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color));
     }
   }
   for(const pt of particles){
@@ -9808,6 +9901,76 @@ applyMatchSkins(p1);
 { const bv=document.getElementById('buildVersion');if(bv)bv.textContent=BUILD_VERSION; }
 updateLearnInfo();
 
+
+// 玉スキンの見た目（2026-12-26 本人指示）。音なし・判定は従来の円のまま。
+function drawBulletShape(c,x,y,id,angle,t,r,color){
+  c.save();c.translate(x,y);c.rotate(angle||0);
+  const spin=(t||0)*2.2;
+  const outline='rgba(20,16,40,.55)';
+  const circ=(rr,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(0,0,rr,0,7);c.fill();
+    c.strokeStyle=outline;c.lineWidth=Math.max(1,r*0.16);c.stroke();};
+  switch(id){
+    case 'star': c.rotate(spin);drawStarOn(c,0,0,r*1.25);c.fillStyle='#ffe259';
+      drawStarOn(c,0,0,r*0.72);break;
+    case 'heart': c.rotate(Math.sin(spin)*0.25);c.fillStyle='#ff4f7d';
+      c.beginPath();c.moveTo(0,r*0.95);
+      c.bezierCurveTo(-r*1.25,r*0.1,-r*0.75,-r*0.95,0,-r*0.35);
+      c.bezierCurveTo(r*0.75,-r*0.95,r*1.25,r*0.1,0,r*0.95);c.fill();
+      c.strokeStyle=outline;c.lineWidth=Math.max(1,r*0.15);c.stroke();
+      c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.arc(-r*0.38,-r*0.32,r*0.22,0,7);c.fill();break;
+    case 'sakura': c.rotate(spin*0.7);for(let i=0;i<5;i++){c.save();c.rotate(i*Math.PI*2/5);
+      c.fillStyle='#ffb7d5';c.beginPath();c.ellipse(0,-r*0.62,r*0.5,r*0.72,0,0,7);c.fill();
+      c.strokeStyle='rgba(190,90,130,.6)';c.lineWidth=1;c.stroke();c.restore();}
+      circ(r*0.34,'#fff3b0');break;
+    case 'coin': {const sq=Math.abs(Math.cos(spin*1.6))*0.75+0.25;c.scale(sq,1);
+      circ(r,'#ffd23d');c.strokeStyle='#b97e0a';c.lineWidth=r*0.18;
+      c.beginPath();c.arc(0,0,r*0.68,0,7);c.stroke();
+      c.fillStyle='#b97e0a';c.font='bold '+(r*1.05)+'px sans-serif';c.textAlign='center';
+      c.fillText('★',0,r*0.38);break;}
+    case 'flame': c.rotate(Math.sin(spin*2)*0.2);
+      c.fillStyle='#ff7a1a';c.beginPath();c.moveTo(r*1.25,0);
+      c.bezierCurveTo(r*0.4,-r*0.95,-r*0.5,-r*0.8,-r*1.05,0);
+      c.bezierCurveTo(-r*0.5,r*0.8,r*0.4,r*0.95,r*1.25,0);c.fill();
+      c.fillStyle='#ffe259';c.beginPath();c.moveTo(r*0.8,0);
+      c.bezierCurveTo(r*0.25,-r*0.55,-r*0.35,-r*0.45,-r*0.65,0);
+      c.bezierCurveTo(-r*0.35,r*0.45,r*0.25,r*0.55,r*0.8,0);c.fill();break;
+    case 'ice': c.rotate(spin*0.5);c.fillStyle='#bfefff';c.beginPath();
+      for(let i=0;i<6;i++){const a=i*Math.PI/3,rr=i%2?r*0.62:r*1.15;
+        const px=Math.cos(a)*rr,py=Math.sin(a)*rr;i===0?c.moveTo(px,py):c.lineTo(px,py);}
+      c.closePath();c.fill();c.strokeStyle='rgba(70,150,200,.8)';c.lineWidth=1.2;c.stroke();
+      c.fillStyle='#fff';c.beginPath();c.arc(-r*0.25,-r*0.3,r*0.24,0,7);c.fill();break;
+    case 'lightning': c.rotate(0.35);c.fillStyle='#ffe259';c.beginPath();
+      c.moveTo(r*0.35,-r*1.3);c.lineTo(-r*0.55,r*0.15);c.lineTo(-r*0.02,r*0.15);
+      c.lineTo(-r*0.35,r*1.3);c.lineTo(r*0.6,-r*0.18);c.lineTo(r*0.05,-r*0.18);
+      c.closePath();c.fill();c.strokeStyle='rgba(180,130,0,.7)';c.lineWidth=1.1;c.stroke();break;
+    case 'snow': c.rotate(spin*0.6);c.strokeStyle='#eaf7ff';c.lineWidth=r*0.22;c.lineCap='round';
+      for(let i=0;i<6;i++){c.save();c.rotate(i*Math.PI/3);
+        c.beginPath();c.moveTo(0,0);c.lineTo(0,-r*1.15);
+        c.moveTo(0,-r*0.62);c.lineTo(-r*0.34,-r*0.92);
+        c.moveTo(0,-r*0.62);c.lineTo(r*0.34,-r*0.92);c.stroke();c.restore();}
+      circ(r*0.3,'#fff');break;
+    case 'present': c.rotate(Math.sin(spin)*0.18);
+      c.fillStyle='#c62f3b';roundRectOn(c,-r*0.85,-r*0.7,r*1.7,r*1.45,r*0.22);c.fill();
+      c.strokeStyle=outline;c.lineWidth=1.1;roundRectOn(c,-r*0.85,-r*0.7,r*1.7,r*1.45,r*0.22);c.stroke();
+      c.fillStyle='#2e5d3a';c.fillRect(-r*0.16,-r*0.7,r*0.32,r*1.45);
+      c.fillStyle='#ffd23d';c.fillRect(-r*0.95,-r*0.95,r*1.9,r*0.34);
+      c.strokeStyle='#ffd23d';c.lineWidth=r*0.2;
+      c.beginPath();c.arc(-r*0.34,-r*1.08,r*0.3,0,7);c.arc(r*0.34,-r*1.08,r*0.3,0,7);c.stroke();break;
+    case 'galaxy': circ(r,'#2b1a5e');c.rotate(spin);
+      c.strokeStyle='#c77dff';c.lineWidth=r*0.2;c.lineCap='round';
+      for(let i=0;i<3;i++){c.save();c.rotate(i*Math.PI*2/3);
+        c.beginPath();c.arc(0,0,r*0.62,0.2,2.4);c.stroke();c.restore();}
+      c.fillStyle='#fff';c.beginPath();c.arc(0,0,r*0.3,0,7);c.fill();
+      drawStarOn(c,r*0.55,-r*0.5,r*0.3);break;
+    case 'champion': circ(r,'#ffd23d');
+      c.fillStyle='#fff3b0';c.beginPath();c.arc(-r*0.3,-r*0.35,r*0.34,0,7);c.fill();
+      c.fillStyle='#ff4f6d';drawStarOn(c,0,0,r*0.62);
+      c.fillStyle='#fff';drawStarOn(c,0,0,r*0.3);break;
+    default: circ(r,'#ffffff');
+      c.fillStyle=color||'#22c8f5';c.beginPath();c.arc(0,0,r*0.45,0,7);c.fill();
+  }
+  c.restore();
+}
 // ---------- スキンロッカー／ショップ画面 ----------
 let lockerOpen=false,lockerTab='char',lockerPreview=null;
 function drawPreviewChar(c,x,y,scale,combo){
@@ -9819,12 +9982,11 @@ function drawPreviewChar(c,x,y,scale,combo){
     if(!drawAnimeIllust(c,cs,1,previewPose,ANIME_PREVIEW_RECT)){
       c.fillStyle=cs.color||'#888';c.beginPath();c.ellipse(0,-6,15,24,0,0,7);c.fill();
     }
-    const phand=animeHandPos(cs,ANIME_PREVIEW_RECT);
-    const paim=animeAimPose(cs);
-    drawAnimatedWeapon(c,ws,cs.dark||'#0d6e96',previewPose,
-      phand.x-(paim?7:4),phand.y-(paim?1:0),1);
+    drawIllustHeldWeapon(c,cs,ws,previewPose,ANIME_PREVIEW_RECT,1.35);
+    if(false){ const phand=animeHandPos(cs,ANIME_PREVIEW_RECT,previewPose); const paim=animeAimPose(cs);
     c.fillStyle='#f2d7c4';c.beginPath();
     c.ellipse(phand.x+previewPose.wx,phand.y+previewPose.wy,paim?4.2:4.6,paim?3.6:4.0,0,0,7);c.fill();if(paim){c.strokeStyle='rgba(120,72,52,.55)';c.lineWidth=.9;for(const fy of[-1.7,0,1.7]){c.beginPath();c.moveTo(phand.x+previewPose.wx-3.2,phand.y+previewPose.wy+fy);c.lineTo(phand.x+previewPose.wx+3.2,phand.y+previewPose.wy+fy);c.stroke();}}
+    }
     c.restore();
   }else if(cs.anime){
     drawAnimeCharacter(c,cs,1,3);
@@ -9993,7 +10155,8 @@ function drawLockerPreview(){
   const trailY=H2-(skinItem('char',combo.char).anime?112:105);
   drawTrailShape(c,255,trailY,430,trailY-30,combo.trail,3,
     skinItem('char',combo.char).color||'#22c8f5',9);
-  c.fillStyle='#fff';c.beginPath();c.arc(436,trailY-31,8,0,7);c.fill();
+  drawBulletShape(c,436,trailY-31,combo.bullet||'standard',-0.17,performance.now()/700,11,
+    skinItem('char',combo.char).color||'#22c8f5');
   const item=skinItem(lockerTab,combo[lockerTab]);
   const nameEl=document.getElementById('lockerPreviewName');
   if(nameEl)nameEl.textContent=(skinRarity(item)?'【'+skinRarity(item)+'】':'')+item.label+
@@ -10049,9 +10212,13 @@ function drawSkinCard(cv2,cat,item){
         face:1,slide:false,crouch:false,age01:1-t});}
     drawMotionTrailShape(c,item.id,mpts,{x:126,y:footY},'#22c8f5',1.15);
     drawPreviewChar(c,132,cv2.height/2+4,1.0,combo);
+  }else if(cat==='bullet'){
+    drawTrailShape(c,18,cv2.height/2+16,cv2.width-40,cv2.height/2-14,combo.trail||'standard',2,'#22c8f5',7);
+    drawBulletShape(c,cv2.width-30,cv2.height/2-16,item.id,-0.17,2,15,'#22c8f5');
+    drawBulletShape(c,42,cv2.height/2+14,item.id,-0.17,5,10,'#22c8f5');
   }else{
     drawTrailShape(c,18,cv2.height/2+16,cv2.width-24,cv2.height/2-16,item.id,2,'#22c8f5',8);
-    c.fillStyle='#fff';c.beginPath();c.arc(cv2.width-18,cv2.height/2-18,6,0,7);c.fill();
+    drawBulletShape(c,cv2.width-18,cv2.height/2-18,combo.bullet||'standard',-0.17,2,8,'#22c8f5');
   }
 }
 function renderLocker(){
@@ -10083,7 +10250,7 @@ function renderLocker(){
       renderLocker();
       if(lockerTab==='weapon'&&weaponSoundId(item.id))playSfx('shoot',{weapon:item.id}); // 専用銃声の試聴
       else if(lockerTab==='kill'&&item.id!=='none')playSfx('killMotion',{kill:item.id}); // キル音の試聴
-      else if(lockerTab==='trail'){} // 弾道は音なし（2026-12-26 本人指示）
+      else if(lockerTab==='trail'||lockerTab==='bullet'){} // 弾道・玉は音なし（2026-12-26 本人指示）
       else playSfx('ui');
     });
     grid.appendChild(btn);
@@ -10188,7 +10355,7 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
-    skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
+    skinState:()=>({coins:settings.coins,coinsInfinite:COINS_INFINITE,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
