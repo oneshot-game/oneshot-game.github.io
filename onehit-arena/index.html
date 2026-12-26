@@ -802,7 +802,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-credits';
+const BUILD_VERSION='v2026.12.26-stream-aurora-left';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4814,6 +4814,9 @@ function startMatch(){
 }
 let streamMode=false; // 配信用CPU同士の見せプレイ観戦
 let streamMatches=0,streamAutoT=0; // 配信用: 試合数と次試合までの待ち
+// 配信用左側CPUはバトルパス一式「オーロラ郵便」で固定（2026-12-26 本人指示）。
+// 装備中スキンや所有状況によらず、キャラ・武器・玉・弾道・キル・背景を一式で出す。
+const STREAM_LEFT_SKINS={char:'img_aurora',weapon:'aurora_post',trail:'aurora_post',bullet:'aurora_post',kill:'aurora_post',bg:'aurora_post'};
 // 配信用の拮抗調整: 点差が開くほど、勝っている側は狙い・攻めが鈍り、
 // 負けている側は狙い・回避・カウンターが冴える。点数が競り合う形にする。
 function streamBalance(f,foe){
@@ -4855,9 +4858,9 @@ function startSpectate(stream,auto){
   if(streamMode)streamMatches=auto?streamMatches+1:1;
   streamAutoT=0;
   applyMatchSkins(null,true);
-  // 配信用は左側CPUのスキンを固定（装備中スキンのまま試合ごとに変えない）。
+  // 配信用は左側CPUをバトルパス一式「オーロラ郵便」で固定する。
   // 右側CPUだけ試合ごとにランダムに変わる。
-  if(streamMode)applySkinsToFighter(p1,localSkinPayload());
+  if(streamMode)applySkinsToFighter(p1,STREAM_LEFT_SKINS);
   mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p2.isCPU=true;
   p1.showy=streamMode;p2.showy=streamMode;
@@ -8539,6 +8542,9 @@ const BG_SKIN_THEMES={
             nebula:['rgba(127,181,173,','rgba(90,140,190,','rgba(168,216,200,'],moon:'#f3ead8',islandFar:'rgba(36,70,96,.55)',islandNear:'rgba(14,36,58,.88)',cloud:'rgba(150,190,190,'},
 };
 function effectiveBgSkin(){
+  // 配信用は左側CPUの一式「オーロラ郵便」の背景で固定する
+  if(typeof mode!=='undefined'&&mode==='spectate'&&typeof streamMode!=='undefined'&&streamMode)
+    return STREAM_LEFT_SKINS.bg;
   // オンラインのゲストはホストの背景を見る（申告／スナップショットで届く）
   if(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest'&&typeof p1!=='undefined'&&p1.skinBg)
     return p1.skinBg;
