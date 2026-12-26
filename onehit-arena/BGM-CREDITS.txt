@@ -14,3 +14,5 @@ Mountain Trials by Joshua McLean | http://mrjoshuamclean.com / Royalty Free Musi
 Let's Rock by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0
 
 Synth BGM: original, generated with WebAudio.
+
+Keyboard sound (stream): OtoLogic "PC-Keyboard06" https://otologic.jp/ / CC BY 4.0
