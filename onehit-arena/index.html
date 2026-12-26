@@ -365,7 +365,7 @@
           <div id="lobbyProfileName">ゲスト</div>
           <div id="lobbyLevel">プレイヤーLv1</div>
           <div id="lobbyRank">ランク ブロンズ 1000</div>
-          <div id="lobbyBpLevel">バトルパスLv1（最大20）</div>
+          <div id="lobbyBpLevel">バトルパス 未解放（準備中）</div>
           <div id="lobbyEquipList"></div>
           <div id="learnInfo">CPU学習 Lv1</div>
           <div id="lobbyAccountName" style="font-size:11px;color:#8df5ff;margin-top:3px"></div>
@@ -387,7 +387,7 @@
           <button class="lobbyModeBtn" id="lobbyRoomBtn">プライベート<small>すぐ部屋作成／コード参加</small></button>
           <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
           <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
-          <button class="lobbyModeBtn" id="lobbyBattlePassBtn">バトルパス<small id="lobbyBpSub">試合で経験値を貯めよう</small></button>
+          <button class="lobbyModeBtn" id="lobbyBattlePassBtn">バトルパス<small id="lobbyBpSub">未解放（準備中）</small></button>
       <div class="btnRow" id="trainCountRow">
         <button class="smallBtn trainCountBtn" data-count="100">100試合</button>
         <button class="smallBtn trainCountBtn" data-count="1000">1000試合</button>
@@ -439,7 +439,7 @@
         <button id="bpPremiumBtn">有料枠 500円（準備中）</button></div>
         <div class="bpRow"><div class="bpLv">Lv</div><div class="bpCell"><b>無料枠</b></div><div class="bpCell premium"><b>有料枠</b></div></div>
         <div id="bpRows"></div>
-        <div id="bpNote">今シーズンの専用一式「オーロラ郵便」（キャラ＋武器＋玉＋弾道＋キルモーション＋背景）が、レベルを進めるとセットで揃うよ。経験値は試合終了で+100、勝つとさらに+50。300経験値で1レベル上がります。有料枠は購入準備中で、今は無料枠の報酬だけ受け取れます。</div>
+        <div id="bpNote">バトルパスはまだ解放されていません（準備中）。報酬は受け取れません。</div>
         <button id="bpCloseBtn">閉じる</button>
       </div>
     </div>
@@ -625,7 +625,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-overlap-fix';
+const BUILD_VERSION='v2026.12.26-dev-only-bp-locked';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2154,31 +2154,22 @@ function sanitizeSkins(){
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
-// devモード（2026-12-26 本人指示「今のモードをdevで俺だけのモードにできる？」）:
-// コイン無限・全部買える状態は、本人の端末だけ有効なdevモードにする。
-// ?dev=1 で入ってその端末に保存され、?dev=0 で出る。ロビーの版表示を
-// 7回タップでも切り替わる（隠し切替）。通常プレイヤーにはコイン無限は見えない。
-const DEV_MODE_KEY='onehit-dev-mode';
-let devMode=(()=>{ try{
-  const q=new URLSearchParams(location.search).get('dev');
-  if(q==='1'){ localStorage.setItem(DEV_MODE_KEY,'1');return true; }
-  if(q==='0'){ localStorage.removeItem(DEV_MODE_KEY);return false; }
-  return localStorage.getItem(DEV_MODE_KEY)==='1';
-}catch(e){ return false; } })();
+// devモード（2026-12-26 本人指示「devだけコイン無限にして」）:
+// コイン無限は、サーバーが開発者アカウント（dev）と判定したログイン中だけ有効。
+// ?dev=1 のURL方式・端末保存・版表示7回タップの隠し切替は廃止した。
+// 通常プレイヤーは試合で稼いだコインだけになる。
+try{ localStorage.removeItem('onehit-dev-mode'); }catch(e){} // 旧dev保存を消す
 let accountDev=false; // サーバーが開発者アカウントと判定した時だけtrue
-function coinsInfinite(){ return devMode||accountDev; }
-function setDevMode(on){
-  devMode=!!on;
-  try{ if(devMode)localStorage.setItem(DEV_MODE_KEY,'1');else localStorage.removeItem(DEV_MODE_KEY); }catch(e){}
-  syncDevBadge();syncRewardedButtons();
-  if(typeof refreshLobby==='function')refreshLobby();
-  if(typeof renderLocker==='function'&&typeof lockerOpen!=='undefined'&&lockerOpen)renderLocker();
-}
+function coinsInfinite(){ return accountDev; }
+// バトルパスはまだ解放しない（2026-12-26 本人指示「バとぱはまだ解放しないで」）。
+// 通常プレイヤーには未解放・準備中で報酬は受け取れず、devアカウントだけ確認できる。
+const BP_RELEASED=false;
+function bpUnlocked(){ return BP_RELEASED||accountDev; }
 function syncDevBadge(){
   const b=document.getElementById('devBadge');
-  if(b)b.classList.toggle('hidden',!(devMode||accountDev));
+  if(b)b.classList.toggle('hidden',!accountDev);
   const bv=document.getElementById('buildVersion');
-  if(bv)bv.textContent=BUILD_VERSION+((devMode||accountDev)?' DEV':'');
+  if(bv)bv.textContent=BUILD_VERSION+(accountDev?' DEV':'');
 }
 
 // ---------- アカウント（名前＋パスワード、サーバー保存） ----------
@@ -4807,9 +4798,10 @@ function syncEndPanel(){
   if(show&&!_endPanelShown){
     const meWon=mode==='online'?(winner===(online.role==='host'?p1:p2)):(mode==='player'&&winner===p1);
     if(meWon)addCoins(50); // 試合勝利ボーナス
-    if(mode!=='spectate'){ const xp=100+(meWon?50:0); settings.bpXp=(settings.bpXp||0)+xp;
+    if(mode!=='spectate'){ const xp=100+(meWon?50:0);
+      if(bpUnlocked())settings.bpXp=(settings.bpXp||0)+xp; // 未解放の間はバトルパス経験値を貯めない
       settings.playerXp=playerXpTotal()+xp; storageSet(SETTINGS_KEY,settings);
-      const ex=document.getElementById('endXp'); if(ex)ex.textContent='経験値 +'+xp+'（プレイヤーLv'+playerLevel()+'／バトルパスLv'+bpLevel()+'）'; }
+      const ex=document.getElementById('endXp'); if(ex)ex.textContent='経験値 +'+xp+'（プレイヤーLv'+playerLevel()+(bpUnlocked()?'／バトルパスLv'+bpLevel():'')+'）'; }
     // 試合の合間の報酬広告は1試合に1回。観戦では出さない。
     matchRewardClaimed=(mode==='spectate');
     setRewardedStatus('');
@@ -10706,18 +10698,23 @@ const BP_PREMIUM=[null,
 function bpLevel(){ return Math.min(BP_MAX_LEVEL,Math.floor((settings.bpXp||0)/BP_XP_PER_LEVEL)+1); }
 function bpRewardLabel(r){ return r?(r.coins?r.coins+'コイン':r.label):'-'; }
 function bpClaim(track,lv){
+  if(!bpUnlocked())return; // 未解放の間は通常プレイヤーは受け取れない
   const claimed=settings.bpClaimed[track]; if(claimed.includes(lv))return;
-  if(bpLevel()<lv)return; if(track==='premium'&&!settings.bpPremium)return;
+  if(bpLevel()<lv)return; if(track==='premium'&&!settings.bpPremium&&!accountDev)return;
   const r=(track==='free'?BP_FREE:BP_PREMIUM)[lv]; if(!r)return;
   if(r.coins)addCoins(r.coins); if(r.skin)grantSkin(r.skin[0],r.skin[1]);
   claimed.push(lv); storageSet(SETTINGS_KEY,settings); renderBattlePass(); refreshLobby();
 }
 function renderBattlePass(){
+  const unlocked=bpUnlocked();
   const lv=bpLevel(), xp=settings.bpXp||0, inLv=xp%BP_XP_PER_LEVEL;
-  document.getElementById('bpLevel').textContent='バトルパスLv'+lv+(lv>=BP_MAX_LEVEL?'（最大）':'')+'（プレイヤーLv'+playerLevel()+'とは別）';
-  document.getElementById('bpBar').style.width=(lv>=BP_MAX_LEVEL?100:inLv/BP_XP_PER_LEVEL*100)+'%';
-  document.getElementById('bpXpLabel').textContent=lv>=BP_MAX_LEVEL?('経験値 '+xp):('次のレベルまで '+(BP_XP_PER_LEVEL-inLv));
-  document.getElementById('bpPremiumBtn').textContent=settings.bpPremium?'有料枠 解放済み':'有料枠 500円（準備中）';
+  document.getElementById('bpLevel').textContent=unlocked?('バトルパスLv'+lv+(lv>=BP_MAX_LEVEL?'（最大）':'')+'（プレイヤーLv'+playerLevel()+'とは別）'):'未解放（準備中）';
+  document.getElementById('bpBar').style.width=unlocked?(lv>=BP_MAX_LEVEL?100:inLv/BP_XP_PER_LEVEL*100)+'%':'0%';
+  document.getElementById('bpXpLabel').textContent=unlocked?(lv>=BP_MAX_LEVEL?('経験値 '+xp):('次のレベルまで '+(BP_XP_PER_LEVEL-inLv))):'まだ解放されていません';
+  document.getElementById('bpPremiumBtn').textContent=!unlocked?'準備中':settings.bpPremium?'有料枠 解放済み':'有料枠 500円（準備中）';
+  document.getElementById('bpNote').textContent=unlocked
+    ?'今シーズンの専用一式「オーロラ郵便」（キャラ＋武器＋玉＋弾道＋キルモーション＋背景）が、レベルを進めるとセットで揃うよ。経験値は試合終了で+100、勝つとさらに+50。300経験値で1レベル上がります。有料枠は購入準備中です。'
+    :'バトルパスはまだ解放されていません（準備中）。報酬は受け取れません。';
   const rows=document.getElementById('bpRows'); rows.innerHTML='';
   for(let i=1;i<=BP_MAX_LEVEL;i++){
     const row=document.createElement('div'); row.className='bpRow';
@@ -10726,12 +10723,12 @@ function renderBattlePass(){
       const r=(track==='free'?BP_FREE:BP_PREMIUM)[i];
       const cell=document.createElement('div'); cell.className='bpCell'+(track==='premium'?' premium':'');
       const reached=lv>=i, claimed=settings.bpClaimed[track].includes(i);
-      const locked=track==='premium'&&!settings.bpPremium;
+      const locked=!unlocked||(track==='premium'&&!settings.bpPremium&&!accountDev);
       if(!reached||locked)cell.classList.add('locked');
       const lab=document.createElement('span'); lab.textContent=bpRewardLabel(r); cell.appendChild(lab);
       const btn=document.createElement('button'); btn.className='bpClaim';
-      btn.textContent=claimed?'受取済み':locked?'有料枠':reached?'受け取る':'Lv'+i+'で解放';
-      btn.disabled=claimed||locked||!reached;
+      btn.textContent=!unlocked?'未解放':claimed?'受取済み':locked?'有料枠':reached?'受け取る':'Lv'+i+'で解放';
+      btn.disabled=!unlocked||claimed||locked||!reached;
       btn.onclick=()=>bpClaim(track,i);
       cell.appendChild(btn); row.appendChild(cell);
     }
@@ -10740,7 +10737,7 @@ function renderBattlePass(){
 }
 document.getElementById('lobbyBattlePassBtn').addEventListener('click',()=>{ renderBattlePass(); document.getElementById('battlePassPanel').classList.remove('hidden'); });
 document.getElementById('bpCloseBtn').addEventListener('click',()=>document.getElementById('battlePassPanel').classList.add('hidden'));
-document.getElementById('bpPremiumBtn').addEventListener('click',()=>{ document.getElementById('bpNote').textContent='有料枠の購入は準備中です（決済はまだ導入していません）。無料枠の報酬は今すぐ受け取れます。一式「オーロラ郵便」は有料枠で玉→弾道→背景→キル→武器→キャラの順に揃います。'; });
+document.getElementById('bpPremiumBtn').addEventListener('click',()=>{ document.getElementById('bpNote').textContent=bpUnlocked()?'有料枠の購入は準備中です（決済はまだ導入していません）。一式「オーロラ郵便」は有料枠で玉→弾道→背景→キル→武器→キャラの順に揃います。':'バトルパスはまだ解放されていません（準備中）。報酬は受け取れません。'; });
 
 const PREREG_API='https://onehit-prereg.yopiki44ki04.workers.dev';
 function preregSetCount(n){
@@ -10903,7 +10900,7 @@ function renderSetPacks(){
     const names=Object.entries(pack.items).map(([cat,id])=>skinItem(cat,id).label).join('／');
     btn.innerHTML='<b>'+pack.label+'</b><span class="packItems">'+names+'</span>'+
       (pack.notForSale
-        ? '<span class="coinPackPrice">バトルパス限定</span><span class="coinPackSoon">販売なし・バトルパス報酬でのみ入手</span>'
+        ? '<span class="coinPackPrice">バトルパス限定</span><span class="coinPackSoon">販売なし・バトルパス未解放（準備中）</span>'
         : '<span class="coinPackPrice">'+pack.price.toLocaleString()+'コイン</span>'+
           '<span class="coinPackSoon">単品合計 '+setPackSingleTotal(pack).toLocaleString()+'コイン（'+(setPackSingleTotal(pack)-pack.price).toLocaleString()+'コインお得）</span>');
     btn.addEventListener('pointerdown',e=>{ e.preventDefault();buySetPack(pack); });
@@ -10912,7 +10909,7 @@ function renderSetPacks(){
 }
 function buySetPack(pack){
   if(pack.notForSale&&!setPackOwned(pack)){
-    setRewardedStatus(pack.label+'はバトルパス限定だよ。販売はしていないので、バトルパス報酬で入手してね。');
+    setRewardedStatus(pack.label+'はバトルパス限定だよ。バトルパスはまだ未解放（準備中）だよ。');
     playSfx('ui');return;
   }
   if(pack.notForSale){ // 所有済みは装備だけ（購入なし）
@@ -10991,16 +10988,7 @@ applyCamFollowSetting();
 applyPracticeDelaySetting();
 applyDopaModeSetting();
 applyMatchSkins(p1);
-{ const bv=document.getElementById('buildVersion');
-  if(bv){ let devTaps=0,devTapAt=0;
-    bv.addEventListener('pointerdown',()=>{ const now=performance.now();
-      if(now-devTapAt>2500)devTaps=0; devTapAt=now; devTaps++;
-      if(devTaps>=7){ devTaps=0;setDevMode(!devMode);
-        onlineSetStatus(devMode?'DEVモード ON（この端末だけコイン無限）':'DEVモード OFF','');
-        if(devMode)onlineOpenPanel('menu'); }
-    });
-  }
-  syncDevBadge();
+{ syncDevBadge();
   accountRestore();
 }
 updateLearnInfo();
@@ -11473,9 +11461,9 @@ function refreshLobby(){
   const lvEl=document.getElementById('lobbyLevel');
   if(lvEl)lvEl.textContent=playerLevelText();
   const bpEl=document.getElementById('lobbyBpLevel');
-  if(bpEl)bpEl.textContent='バトルパスLv'+bpLevel()+'／最大'+BP_MAX_LEVEL+'（別枠）';
+  if(bpEl)bpEl.textContent=bpUnlocked()?('バトルパスLv'+bpLevel()+'／最大'+BP_MAX_LEVEL+'（別枠）'):'バトルパス 未解放（準備中）';
   const bpSub=document.getElementById('lobbyBpSub');
-  if(bpSub)bpSub.textContent='バトルパスLv'+bpLevel()+'／最大'+BP_MAX_LEVEL+'・一式「オーロラ郵便」';
+  if(bpSub)bpSub.textContent=bpUnlocked()?('バトルパスLv'+bpLevel()+'／最大'+BP_MAX_LEVEL+'・一式「オーロラ郵便」'):'未解放（準備中）';
   const coinsEl=document.getElementById('lobbyCoins');
   if(coinsEl)coinsEl.textContent=coinsLabel();
   const rows=[['キャラ','char'],['武器','weapon'],['玉','bullet'],['弾道','trail'],['キル','kill'],['背景','bg']];
@@ -11535,7 +11523,7 @@ function lockerAction(){
   const st=document.getElementById('lockerStatus');
   const owned=settings.ownedSkins[lockerTab].includes(item.id);
   if(!owned){
-    if(item.reward&&!coinsInfinite()){ if(st)st.textContent=item.reward+'スキンだよ。'+(item.reward==='バトルパス報酬'?'バトルパスで入手できるよ。':'大会で入手できる予定。');return; }
+    if(item.reward&&!coinsInfinite()){ if(st)st.textContent=item.reward+'スキンだよ。'+(item.reward==='バトルパス報酬'?'バトルパスはまだ未解放（準備中）だよ。':'大会で入手できる予定。');return; }
     if(!coinsInfinite()&&settings.coins<item.price){
       if(st)st.textContent='コインが足りない（あと'+(item.price-settings.coins)+'コイン）。対戦か報酬広告で稼ごう。';
       return;
@@ -11614,8 +11602,8 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,openLobby,closeLobby,refreshLobby,lobbyState:()=>({open:lobbyOpen,rank:document.getElementById('lobbyRank').textContent,coins:document.getElementById('lobbyCoins').textContent,prereg:document.getElementById('lobbyPreregCount').textContent,equip:document.getElementById('lobbyEquipList').textContent}),setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
-    devMode:()=>devMode||accountDev,accountState:()=>({name:accountName,dev:accountDev}),setDevMode:(on)=>{setDevMode(on);return devMode;},
-    skinState:()=>({coins:settings.coins,coinsInfinite:coinsInfinite(),devMode,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
+    devMode:()=>accountDev,accountState:()=>({name:accountName,dev:accountDev}),bpUnlocked:()=>bpUnlocked(),
+    skinState:()=>({coins:settings.coins,coinsInfinite:coinsInfinite(),devMode:accountDev,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
       deadzone:STICK_DEADZONE,aimThreshold:+aimStickThreshold().toFixed(3),
