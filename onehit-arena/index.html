@@ -412,7 +412,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-tap-aim';
+const BUILD_VERSION='v2026.12.26-old-skins-vs';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -3872,6 +3872,14 @@ let shake=0,slowmo=0,roundState='title',roundTimer=0,winner=null;
 let dopa={flash:0,flashColor:'255,255,255',zoom:0,rings:[],banner:null,
   streak:0,lastScorer:-1,confettiT:0,heartT:0};
 let countFull=false,goFlashT=0,lastCountNum=0; // スマブラ風3・2・1カウントダウン（試合開始時）
+let countDur=2.4,vsDur=0; // 対戦バナー(VS画面)はcountの前半。roundTimer>countDurの間がVS
+function startVsCount(vs,count){ vsDur=vs;countDur=count;roundState='count';roundTimer=vs+count;countFull=true;lastCountNum=0; }
+function vsActive(){ return roundState==='count'&&countFull&&vsDur>0&&roundTimer>countDur; }
+function skipVs(){
+  if(!vsActive())return false;
+  if(mode==='online'&&online.role==='guest'){ onlineSend({t:'vsSkip'});return true; }
+  roundTimer=countDur;return true;
+}
 // 弾速は試合の進行度で上がる（弾1発が飛ぶにつれて加速するのではない。
 // 撃った瞬間の進行度でその弾の速さが決まり、飛行中は一定）。
 // 試合開始時は視認できる500。完了ラウンドごとに+30、ラウンド内は
@@ -3971,7 +3979,7 @@ function startMatch(){
     :Object.assign({},DEFAULT_GENOME);
   countMatch();
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
+  startVsCount(1.5,2.4);
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
   stopBtn.textContent='タイトルへ';
@@ -4041,7 +4049,7 @@ function startSpectate(stream,auto){
     p2.name='CPU-B';p2.params=Object.assign({},champion.genome);
   }
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=(streamMode&&auto)?1.6:2.4;countFull=true;lastCountNum=0;
+  startVsCount(streamMode?(auto?0.9:1.2):1.2,(streamMode&&auto)?1.6:2.4); // 配信用は短めで流れを止めない
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
   stopBtn.textContent='タイトルへ';
@@ -4386,7 +4394,7 @@ function startOnlineMatch(role){
   p2.name=(role==='host')?'相手':'あなた';
   countMatch(); // オンライン対戦（再戦含む）も対戦数に入れる
   p1.score=0;p2.score=0;winner=null;resetPositions();
-  roundState='count';roundTimer=2.4;countFull=true;lastCountNum=0;
+  startVsCount(1.5,2.4);
   document.getElementById('overlay').classList.add('hidden');
   document.getElementById('practiceTurretBtn').classList.add('hidden');
   document.getElementById('practiceDelayBtn').classList.add('hidden');
@@ -4462,7 +4470,7 @@ function onlineSnapshotP2Arr(){
 function onlineSnapshot(){
   if(online.peerLegacy){
     return {t:'snap',seq:++online.seq,ackT:online.ackT,ackSeq:online.ackSeq,epoch:online.epoch,mapId:currentMap.id,
-      roundState,roundTimer:+roundTimer.toFixed(2),countFull,fightAge:+fightAge.toFixed(2),
+      roundState,roundTimer:+roundTimer.toFixed(2),countFull,countDur,vsDur,fightAge:+fightAge.toFixed(2),
       winner:winner?(winner===p1?0:1):-1,shake:Math.round(shake),slowmo:+slowmo.toFixed(2),
       p1:onlineFighterState(p1),p2:onlineFighterState(p2),skins:[skinIdxArr(p1),skinIdxArr(p2)],
       bullets:bullets.map(b=>({id:b.id,x:Math.round(b.x),y:Math.round(b.y),
@@ -4474,7 +4482,7 @@ function onlineSnapshot(){
   return {t:'s',q:++online.seq,a:Math.round(online.ackT),k:online.ackSeq,e:online.epoch,m:currentMap.id,
     r:[Math.max(0,ONLINE_RS.indexOf(roundState)),Math.round(roundTimer*100),countFull?1:0,
        Math.round(fightAge*100),winner?(winner===p1?0:1):-1,Math.round(shake),
-       Math.round(slowmo*100)],
+       Math.round(slowmo*100),Math.round(countDur*100),Math.round(vsDur*100)],
     p:[onlineFighterArr(p1),onlineSnapshotP2Arr()],sk:[skinIdxArr(p1),skinIdxArr(p2)],
     b:bullets.map(b=>[b.id,Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),
       b.owner===p1?0:1,Math.round(b.speed||Math.hypot(b.vx,b.vy)),Math.round(b.age*100),
@@ -4483,7 +4491,7 @@ function onlineSnapshot(){
 function onlineExpandSnapshot(msg){
   if(msg.t!=='s')return msg;
   return {t:'snap',seq:msg.q,ackT:msg.a,ackSeq:msg.k||0,epoch:msg.e||0,mapId:msg.m,
-    roundState:ONLINE_RS[msg.r[0]]||'fight',roundTimer:msg.r[1]/100,countFull:!!msg.r[2],
+    roundState:ONLINE_RS[msg.r[0]]||'fight',roundTimer:msg.r[1]/100,countFull:!!msg.r[2],countDur:(msg.r[7]||240)/100,vsDur:(msg.r[8]||0)/100,
     fightAge:msg.r[3]/100,winner:msg.r[4],shake:msg.r[5],slowmo:(msg.r[6]||0)/100,
     p1:onlineFighterFromArr(msg.p[0]),p2:onlineFighterFromArr(msg.p[1]),skins:msg.sk,
     bullets:(msg.b||[]).map(a=>({id:a[0],x:a[1],y:a[2],vx:a[3],vy:a[4],owner:a[5],
@@ -4606,7 +4614,7 @@ function onlineApplySnapshot(snap){
   if(snap.mapId&&snap.mapId!==currentMap.id)applyMap(snap.mapId);
   if(Array.isArray(snap.skins)){ applySkinIdxArr(p1,snap.skins[0]);applySkinIdxArr(p2,snap.skins[1]); }
   const prevState=roundState;
-  roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;fightAge=snap.fightAge;
+  roundState=snap.roundState;roundTimer=snap.roundTimer;countFull=!!snap.countFull;countDur=snap.countDur||2.4;vsDur=snap.vsDur||0;fightAge=snap.fightAge;
   winner=snap.winner===0?p1:(snap.winner===1?p2:null);
   shake=Math.max(shake,snap.shake||0);
   // スロー（カウンター／ギリギリ回避／決着）はホストの時間の進み方そのもの。
@@ -4795,6 +4803,8 @@ function onlineOnData(data){
   }else if((msg.t==='snap'||msg.t==='s')&&online.role==='guest'){
     if(mode!=='online')startOnlineMatch('guest');
     onlineApplySnapshot(onlineExpandSnapshot(msg));
+  }else if(msg.t==='vsSkip'&&online.role==='host'){
+    if(vsActive()){ roundTimer=countDur;onlineSend(onlineSnapshot()); }
   }else if(msg.t==='restart'&&online.role==='host'){
     if(roundState==='over'){ startOnlineMatch('host');onlineSend(onlineSnapshot()); }
   }else if(msg.t==='bye'){
@@ -8876,11 +8886,11 @@ function drawFighter(f){
     ctx.restore();
     ctx.restore();
   }else if(charSkin.anime){
-    ctx.translate(0,21);ctx.scale(1.14,1.14);ctx.translate(0,-21); // 全体的に少し大きく（判定不変・足元固定）
+    ctx.translate(0,21);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（判定不変・足元固定）
     ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
     drawAnimeCharacter(ctx,charSkin,f.anim,lp);
   }else{
-  ctx.translate(0,21);ctx.scale(1.14,1.14);ctx.translate(0,-21); // 全体的に少し大きく（判定不変・足元固定）
+  ctx.translate(0,21);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（判定不変・足元固定）
   ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
   // legs + shoes
   ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
@@ -8962,7 +8972,7 @@ function drawFighter(f){
     roundRect(hb.x-r,hb.y-r,hb.w+r*2,hb.h+r*2,13);ctx.stroke();
   }
   // name + dash cooldown pip
-  const hudLift=charSkin.img?28:(charSkin.anime?10:0);
+  const hudLift=charSkin.img?28:(charSkin.anime?24:20); // 拡大した元スキンでも名前が頭に被らない
   ctx.textAlign='center';
   if(mode==='spectate'&&streamMode){
     // 配信用: 色つき名前プレートを大きく、暗い下地で読めるように
@@ -9048,6 +9058,73 @@ function drawPracticeTurret(){
   ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#bcd2ff';
   ctx.fillText('カウンター練習装置',t.x,t.y-32);
   ctx.fillText(practiceTurretOn?('次の弾まで '+Math.max(0,practiceTurretT).toFixed(1)+'秒'):'オフ',t.x,t.y+38);
+}
+// 対戦バナー（VS画面）: 試合開始時、カウントダウンの前に両者の
+// キャラ（装備スキン）・名前・レート（ランクマッチ時）を出す。
+// イラストキャラはアトラスの横向き絵を大きく、元スキンも同じ高さで描く。
+function drawVsBanner(){
+  const prog=vsDur>0?clamp(1-(roundTimer-countDur)/vsDur,0,1):1;
+  const slide=Math.min(1,prog*3.2); // 入場スライド
+  const ease=1-Math.pow(1-slide,3);
+  ctx.save();
+  ctx.fillStyle='rgba(4,6,22,'+(0.62*Math.min(1,prog*4))+')';ctx.fillRect(0,0,W,H);
+  const sides=[
+    {f:p1,x:W/2-255,dir:1,col:'#22c8f5',dark:'#0d4a7a',off:-(1-ease)*180},
+    {f:p2,x:W/2+255,dir:-1,col:'#ff4fa3',dark:'#7a1440',off:(1-ease)*180},
+  ];
+  for(const sd of sides){
+    const f=sd.f,cs=skinItem('char',f.skinChar),ws=skinItem('weapon',f.skinWeapon);
+    ctx.save();ctx.translate(sd.off,0);
+    // 斜めパネル
+    ctx.beginPath();
+    ctx.moveTo(sd.x-215,86);ctx.lineTo(sd.x+185,86);ctx.lineTo(sd.x+215,452);ctx.lineTo(sd.x-185,452);
+    ctx.closePath();
+    const gr=ctx.createLinearGradient(sd.x,86,sd.x,452);
+    gr.addColorStop(0,sd.dark);gr.addColorStop(1,'rgba(8,10,34,.92)');
+    ctx.fillStyle=gr;ctx.fill();
+    ctx.strokeStyle=sd.col;ctx.lineWidth=3;ctx.stroke();
+    ctx.save();ctx.clip();
+    ctx.fillStyle='rgba(255,255,255,.07)';
+    for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(sd.x-150+i*75,140+(i%3)*95,52,16,-0.4,0,7);ctx.fill();}
+    // 足元の光
+    ctx.fillStyle='rgba(255,255,255,.16)';
+    ctx.beginPath();ctx.ellipse(sd.x,414,105,15,0,0,7);ctx.fill();
+    ctx.restore();
+    // キャラ（高さ約208pxでそろえる。p2は反転して向かい合う）
+    const scale=cs.img?2.0:(cs.anime?4.3:4.7);
+    const cy=cs.img?350:(cs.anime?310:300);
+    ctx.save();
+    if(sd.dir<0){ctx.translate(sd.x*2,0);ctx.scale(-1,1);}
+    drawPreviewChar(ctx,sd.x,cy,scale,{char:f.skinChar,weapon:f.skinWeapon});
+    ctx.restore();
+    // 名前・スキン・レート
+    ctx.textAlign='center';
+    ctx.font='bold 34px sans-serif';ctx.fillStyle='#fff';
+    ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
+    ctx.strokeText(f.name,sd.x,128);ctx.fillText(f.name,sd.x,128);
+    ctx.font='bold 17px sans-serif';ctx.fillStyle='#ffe9a8';
+    ctx.fillText(cs.label,sd.x,156);
+    ctx.font='14px sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';
+    ctx.fillText(ws.label,sd.x,438);
+    if(mode==='online'&&online.ranked){
+      const isSelf=(online.role==='guest')?(f===p2):(f===p1);
+      const rating=isSelf?(online.myRating||loadRating().rating):(online.oppRating||1000);
+      ctx.font='bold 19px sans-serif';ctx.fillStyle='#8dffb0';
+      ctx.fillText(rankName(rating)+' '+rating,sd.x,182);
+    }
+    ctx.restore();
+  }
+  // VS
+  const pop=0.6+0.4*Math.min(1,prog*3);
+  ctx.save();ctx.translate(W/2,H/2-18);ctx.rotate(-0.05);ctx.scale(pop,pop);
+  ctx.font='italic bold 96px sans-serif';ctx.textAlign='center';
+  ctx.shadowColor='#ffd23d';ctx.shadowBlur=26;
+  ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=14;
+  ctx.strokeText('VS',0,34);ctx.fillStyle='#ffe259';ctx.fillText('VS',0,34);
+  ctx.restore();
+  ctx.font='bold 15px sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';ctx.textAlign='center';
+  ctx.fillText(WIN_SCORE+'本先取　タップ／キーでスキップ',W/2,H-26);
+  ctx.restore();
 }
 function drawHUD(){
   ctx.textAlign='center';
@@ -9148,10 +9225,13 @@ function drawHUD(){
     ctx.font='11px monospace';ctx.fillStyle='#ff8080';ctx.textAlign='left';
     ctx.fillText('ERR: '+frameError.slice(0,80),34,20);ctx.textAlign='center';
   }
-  if(roundState==='count'&&countFull){
+  if(vsActive()){
+    drawVsBanner();
+  }else if(roundState==='count'&&countFull){
     // スマブラ風: 大きな3・2・1がポップして出る
-    const num=Math.min(3,Math.max(1,Math.ceil(roundTimer/0.8)));
-    const frac=(roundTimer-(num-1)*0.8)/0.8; // 1→0
+    const step=countDur/3;
+    const num=Math.min(3,Math.max(1,Math.ceil(roundTimer/step)));
+    const frac=(roundTimer-(num-1)*step)/step; // 1→0
     const pop=1+Math.max(0,frac-0.75)*fxVal(2.2,1.15); // 出た瞬間だけ大きく
     ctx.save();ctx.translate(W/2,H/2-40);ctx.scale(pop,pop);
     ctx.font='bold '+fxVal(150,138)+'px sans-serif';ctx.fillStyle='#ffe259';
@@ -10175,9 +10255,9 @@ function drawLockerPreview(){
   c.fillStyle='#6b4a2b';c.fillRect(52,H2-34,W2-104,34);
   const combo=lockerPreview||settings.skins;
   const hasAura=combo.aura&&combo.aura!=='none';
-  const charX=(combo.motion&&combo.motion!=='none')?(hasAura?185:180):hasAura?165:(skinItem('char',combo.char).img?140:(skinItem('char',combo.char).anime?118:150));
-  const charY=H2-(hasAura?118:(skinItem('char',combo.char).anime?122:105));
-  const charScale=(skinItem('char',combo.char).img?2.9:(skinItem('char',combo.char).anime?3.45:2.5))*(hasAura?0.86:1);
+  const charX=(combo.motion&&combo.motion!=='none')?(hasAura?185:180):hasAura?165:(skinItem('char',combo.char).img?140:(skinItem('char',combo.char).anime?150:165));
+  const charY=H2-(hasAura?118:(skinItem('char',combo.char).img?122:(skinItem('char',combo.char).anime?165:172))); // 足元をプラットフォーム上面にそろえる
+  const charScale=(skinItem('char',combo.char).img?2.2:(skinItem('char',combo.char).anime?4.7:5.0))*(hasAura?0.86:1); // 高さ約226pxで全キャラそろえる
   // 軌跡サンプル: 左から地面すれすれに弧を描いてキャラの足元へつながる尾
   if(combo.motion&&combo.motion!=='none'){
     const mx=charX,my=charY+23*charScale; // 足元
@@ -10238,7 +10318,7 @@ function drawSkinCard(cv2,cat,item){
     drawBgPreviewDecor(c,cv2.width,cv2.height,item.id,th);
     drawPreviewChar(c,cv2.width/2-10,cv2.height/2+10,0.82,combo);
   }
-  else if(cat==='char')drawPreviewChar(c,cv2.width/2-(item.anime?18:14),cv2.height/2+4,item.img?1.05:(item.anime?1.28:1.05),combo);
+  else if(cat==='char')drawPreviewChar(c,cv2.width/2-(item.anime?18:14),item.img?68:(item.anime?56:52),item.img?0.93:(item.anime?2.0:2.15),combo); // カードでも高さと足元をそろえる
   else if(cat==='weapon'){
     drawPreviewChar(c,42,cv2.height/2+4,0.85,combo);
     // 神楽鈴はカードでも約1.5倍（左へ寄せてカードからはみ出さないようにする）
@@ -10363,7 +10443,7 @@ window.OneHitArena={
   train:(n)=>trainChampion(n||settings.trainMatches),
   stopTraining,trainingState:()=>({training,trainCancelRequested,trainMatches:settings.trainMatches}),
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
-  startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,
+  startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,skipVs,vsState:()=>({active:vsActive(),roundState,roundTimer:+roundTimer.toFixed(2),countDur,vsDur}),
   startStreamSpectate:()=>startSpectate(true),
   streamState:()=>({streamMode,streamMatches,streamAutoT:+streamAutoT.toFixed(2),ghosts:0,mode,p1:{name:p1.name,showy:!!p1.showy,tricks:p1.ai.trickCount||0,score:p1.score},
     p2:{name:p2.name,showy:!!p2.showy,tricks:p2.ai.trickCount||0,score:p2.score},roundState}),
@@ -10523,8 +10603,8 @@ function simStep(rawDt,now){
     p2.shootCd=Math.max(0,p2.shootCd-dt);
     updateBullets(dt);
     roundTimer-=dt;
-    if(countFull){
-      const num=Math.min(3,Math.max(1,Math.ceil(Math.max(0,roundTimer)/0.8)));
+    if(countFull&&roundTimer<=countDur){
+      const num=Math.min(3,Math.max(1,Math.ceil(Math.max(0,roundTimer)/(countDur/3))));
       if(num!==lastCountNum){ lastCountNum=num;playSfx('count'); }
     }
     if(roundTimer<=0){ roundState='fight';goFlashT=0.55;playSfx('go'); }
@@ -10644,7 +10724,13 @@ setInterval(()=>{
   }
 },250);
 document.addEventListener('visibilitychange',()=>{ last=performance.now(); fit(); });
+addEventListener('keydown',e=>{
+  const t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  if(skipVs())e.preventDefault();
+});
 cv.addEventListener('pointerdown',()=>{
+  if(skipVs())return;
   if(roundState==='over'){
     if(mode==='online'){
       if(online.role==='host'){ startOnlineMatch('host');onlineSend(onlineSnapshot()); }
