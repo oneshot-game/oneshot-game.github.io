@@ -782,7 +782,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-volume';
+const BUILD_VERSION='v2026.12.26-stream-distance';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4773,15 +4773,15 @@ function streamGenome(kind){
   // 長引く拮抗戦: 両方とも除けまくり・カウンター多用・狙いは甘め・撃つ頻度は控えめ。
   // 動き自体は高速で派手（ダッシュ・二段ジャンプ・タップストレイフ最大）。
   if(kind==='acrobat')return clampGenome(Object.assign(base,{
-    reaction:0.10,aimError:0.20,range:245,shootProb:0.36,jumpProb:0.85,dashProb:0.50,
-    counterProb:0.94,dropProb:0.70,lead:0.26,heightPref:0.55,aggression:0.80,
-    punish:0.48,tapStrafe:1,centerPref:0.60,bandSwitch:0.92,kite:0.42,
-    counterBait:0.90,evade:1,ceilingSense:0.96,ceilingPress:0.55,counterReserve:0.22}));
+    reaction:0.10,aimError:0.20,range:390,shootProb:0.36,jumpProb:0.85,dashProb:0.50,
+    counterProb:0.94,dropProb:0.70,lead:0.26,heightPref:0.55,aggression:0.32,
+    punish:0.22,tapStrafe:1,centerPref:0.38,bandSwitch:0.92,kite:1,
+    counterBait:0.40,evade:1,ceilingSense:0.96,ceilingPress:0.55,counterReserve:0.22}));
   return clampGenome(Object.assign(base,{
-    reaction:0.10,aimError:0.20,range:295,shootProb:0.33,jumpProb:0.85,dashProb:0.50,
-    counterProb:0.95,dropProb:0.65,lead:0.20,heightPref:0.28,aggression:0.66,
-    punish:0.40,tapStrafe:1,centerPref:0.78,bandSwitch:0.82,kite:0.62,
-    counterBait:0.98,evade:1,ceilingSense:0.96,ceilingPress:0.45,counterReserve:0.35}));
+    reaction:0.10,aimError:0.20,range:400,shootProb:0.33,jumpProb:0.85,dashProb:0.50,
+    counterProb:0.95,dropProb:0.65,lead:0.20,heightPref:0.28,aggression:0.28,
+    punish:0.18,tapStrafe:1,centerPref:0.45,bandSwitch:0.82,kite:1,
+    counterBait:0.45,evade:1,ceilingSense:0.96,ceilingPress:0.45,counterReserve:0.35}));
 }
 function startSpectate(stream,auto){
   streamMode=!!stream;
@@ -7288,13 +7288,24 @@ function cpuInput(f,foe,dt){
     else if(f.counterCd<=0)want-=18*(par.counterBait||0);
     if(foe.counterCd>0.4)want-=42*(par.punish||0);
     if(habit)want+=(habit.shootT*75-habit.counterT*40)*hs;
-    want=clamp(want,130,400+45*speedRatio)+(rand()-0.5)*70;
-    if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
+    const streamDist=(mode==='spectate'&&streamMode);
+    if(streamDist)want=Math.max(want,455+55*speedRatio); // 配信用: 距離を取って撃ち合う（詰め込まない）
+    want=clamp(want,130,(streamDist?540:400)+45*speedRatio)+(rand()-0.5)*(streamDist?40:70);
+    if(streamDist){
+      // 配信用は近づかない: 340未満は必ず離れ、間合い内ではその場で避け合う
+      if(Math.abs(dx)<340)ai.act.move=-Math.sign(dx)||(f.x<WORLD_CX?-1:1);
+      else if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
+      else ai.act.move=rand()<0.18?(rand()<0.5?-1:1):0;
+    }
+    else if(Math.abs(dx)>want)ai.act.move=Math.sign(dx);
     else if(Math.abs(dx)<150+(par.kite||0)*85)ai.act.move=-Math.sign(dx); // 近すぎたら離れる（至近即当て防止＋カイト）
     else ai.act.move=rand()<0.25+par.aggression*0.4?Math.sign(dx):0;
     // 中央支配: 端に寄ったら中央へ戻る（場外・壁際の不利を避ける）
+    // 配信用は相手に近づく方向の中央戻りはしない（距離優先）
     const cx=f.x+f.w/2;
-    if((cx<300||cx>940)&&rand()<(par.centerPref||0)*0.6)ai.act.move=cx<WORLD_CX?1:-1;
+    if((cx<300||cx>940)&&rand()<(par.centerPref||0)*0.6
+      &&!(streamDist&&Math.abs(dx)<380&&Math.sign(dx)===(cx<WORLD_CX?1:-1)))
+      ai.act.move=cx<WORLD_CX?1:-1;
     // 高さ: 相手の高さ／よくいる段へ寄せる。加えて数秒ごとに目標の段を変えて
     // 足場を移り、地上に張り付かないようにする。
     ai.bandT-=ai.t+0.15;
@@ -7349,10 +7360,10 @@ function cpuInput(f,foe,dt){
     }
     // ダッシュは使いどころで決める: 間合いを詰める／離れる／上下へ移る
     const dashP=par.dashProb+par.aggression*0.05;
-    if(Math.abs(dx)>want+110&&rand()<dashP){
+    if(Math.abs(dx)>want+(streamDist?190:110)&&rand()<dashP){
       ai.act.dash=true;ai.act.move=Math.sign(dx);
       ai.act.dashY=dy<-70?-1:(dy>90?1:0);
-    }else if(Math.abs(dx)<130&&rand()<dashP*(0.4+(par.kite||0))){
+    }else if(Math.abs(dx)<(streamDist?310:130)&&rand()<dashP*(0.4+(par.kite||0))){
       ai.act.dash=true;ai.act.move=-Math.sign(dx);ai.act.dashY=0;
     }else if(!f.ground&&dy<-110&&rand()<dashP*0.7){
       ai.act.dash=true;ai.act.dashY=-1;
@@ -7360,7 +7371,7 @@ function cpuInput(f,foe,dt){
     if(f.slideT>0&&rand()<0.16+par.aggression*0.18)ai.act.jump=true; // スライディングジャンプは時々
     if(!f.ground&&f.vy>620&&f.dashStock>0&&rand()<0.55){
       ai.act.dash=true;ai.act.dashY=rand()<0.5?-1:0; // 急降下キャンセル
-      ai.act.move=Math.sign(dx);
+      ai.act.move=(mode==='spectate'&&streamMode&&Math.abs(dx)<380)?-Math.sign(dx):Math.sign(dx);
     }
     // 空中からの撃ち下ろしも狙う
     if(!f.ground&&Math.abs(dx)>130&&rand()<par.shootProb*0.55)ai.act.shoot=true;
@@ -7410,14 +7421,14 @@ function cpuInput(f,foe,dt){
       // 相手が上の段にいる時だけ跳んで上がる
       ai.act.shoot=false;
       if(f.ground&&dy<-60&&rand()<par.jumpProb)ai.act.jump=true;
-      if(rand()<0.75)ai.act.move=Math.sign(dx)||ai.act.move;
+      if(rand()<0.75&&!(mode==='spectate'&&streamMode&&Math.abs(dx)<380))ai.act.move=Math.sign(dx)||ai.act.move;
     }else if(aligned&&foe.counterCd<=0&&ai.feintCd<=0&&f.shootCd<=0&&
              rand()<(par.punish||0)*(foe.dashStock>=2?0.50:0.38)){
       // フェイント: 相手のカウンターが使える時は、撃つ素振りで詰める／跳んで
       // 空振りを誘い、タイミングをずらしてから撃つ。連発はしない
       ai.feintCd=1.6+rand()*0.8;
       ai.act.shoot=false;
-      ai.act.move=Math.sign(dx);
+      if(!(mode==='spectate'&&streamMode&&Math.abs(dx)<380))ai.act.move=Math.sign(dx);
       if(f.ground&&rand()<0.5)ai.act.jump=true;
       else if(f.dashStock>0&&rand()<0.45){ ai.act.dash=true;ai.act.dashY=0; }
     }else if(aligned&&rand()<clamp(shootP,0.05,0.95)){
