@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-legs-drawn';
+const BUILD_VERSION='v2026.12.26-stream-clear';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -8274,6 +8274,7 @@ function drawFighter(f){
     ctx.restore();
   }
   ctx.save();ctx.translate(cx,cy);
+  if(mode==='spectate'&&streamMode){ ctx.translate(0,-5);ctx.scale(1.20,1.20); } // 配信用だけ大きく（判定不変）
   const sliding=f.slideT>0;
   const squash=f.ground?1+Math.sin(f.anim*6)*0.03:1+Math.max(-0.12,Math.min(0.16,-f.vy/4200));
   const run=f.ground&&Math.abs(f.vx)>40;
@@ -8395,9 +8396,23 @@ function drawFighter(f){
   }
   // name + dash cooldown pip
   const hudLift=charSkin.img?28:(charSkin.anime?10:0);
-  ctx.font='bold 12px sans-serif';ctx.textAlign='center';
-  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(f.name,cx+1,f.y-11-hudLift);
-  ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-12-hudLift);
+  ctx.textAlign='center';
+  if(mode==='spectate'&&streamMode){
+    // 配信用: 色つき名前プレートを大きく、暗い下地で読めるように
+    ctx.font='bold 17px sans-serif';
+    const nw=ctx.measureText(f.name).width+22;
+    ctx.fillStyle='rgba(4,6,20,.78)';
+    roundRect(cx-nw/2,f.y-38-hudLift,nw,24,12);ctx.fill();
+    ctx.strokeStyle=f.color;ctx.lineWidth=2.5;roundRect(cx-nw/2,f.y-38-hudLift,nw,24,12);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-20-hudLift);
+    // 足元の色リング（どっちがどっちか一目で分かる）
+    ctx.strokeStyle=f.color;ctx.lineWidth=3.5;
+    ctx.beginPath();ctx.ellipse(cx,f.y+f.h+3,26,7,0,0,7);ctx.stroke();
+  }else{
+    ctx.font='bold 12px sans-serif';
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(f.name,cx+1,f.y-11-hudLift);
+    ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-12-hudLift);
+  }
   // ダッシュストック（2つ）。相手の残りを見て撃つ読み合いの材料なので
   // 大きめに描き、切れている時は暗くする
   for(let i=0;i<2;i++){
@@ -8512,6 +8527,30 @@ function drawHUD(){
     }
     return;
   }
+  if(mode==='spectate'&&streamMode){
+    // 配信用スコアボード: 大きく・暗い下地・色分け（操作ボタンは映さない）
+    ctx.fillStyle='rgba(4,6,20,.80)';
+    roundRect(W/2-330,6,660,84,18);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
+    roundRect(W/2-330,6,660,84,18);ctx.stroke();
+    ctx.font='bold 24px sans-serif';
+    ctx.fillStyle='#35d6ff';ctx.fillText(p1.name,W/2-205,42);
+    ctx.fillStyle='#ff6fb5';ctx.fillText(p2.name,W/2+205,42);
+    ctx.font='bold 52px sans-serif';ctx.fillStyle='#fff';
+    ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=6;
+    ctx.strokeText(p1.score+' - '+p2.score,W/2,58);
+    ctx.fillText(p1.score+' - '+p2.score,W/2,58);
+    for(let i=0;i<WIN_SCORE;i++){
+      ctx.beginPath();ctx.arc(W/2-205-52+i*26,72,10,0,7);
+      ctx.fillStyle=i<p1.score?'#35d6ff':'rgba(255,255,255,.18)';ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;ctx.stroke();
+      ctx.beginPath();ctx.arc(W/2+205+52-i*26,72,10,0,7);
+      ctx.fillStyle=i<p2.score?'#ff6fb5':'rgba(255,255,255,.18)';ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;ctx.stroke();
+    }
+    ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffe9a8';
+    ctx.fillText(WIN_SCORE+'本先取　第'+Math.max(1,streamMatches)+'試合'+(roundState==='over'?'　次の試合へ…':''),W/2,82);
+  }else{
   // score pips
   for(let i=0;i<WIN_SCORE;i++){
     ctx.fillStyle=i<p1.score?'#22c8f5':'rgba(255,255,255,.22)';
@@ -8536,6 +8575,7 @@ function drawHUD(){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
   }else if(cpuDifficulty==='learn'){
     ctx.fillText('CPU学習 Lv'+learnLevel()+'　対戦'+learn.matches+'回・'+learn.rounds+'ラウンド・学習'+learn.samples+'回',W/2,66);
+  }
   }
   if(frameError){
     ctx.font='11px monospace';ctx.fillStyle='#ff8080';ctx.textAlign='left';
@@ -8567,11 +8607,11 @@ function drawHUD(){
     ctx.restore();
   }
   if(roundState==='roundEnd'&&!winner){
-    ctx.font='bold 40px sans-serif';ctx.fillStyle='#fff';
+    ctx.font='bold '+((mode==='spectate'&&streamMode)?58:40)+'px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=7;
     const localWin=mode==='online'?(online.role==='host'?p1.alive:p2.alive):p1.alive;
     const t=(p1.alive||p2.alive)
-      ?(mode==='spectate'?(p1.alive?'CPU-Aの勝ち！':'CPU-Bの勝ち！')
+      ?(mode==='spectate'?((p1.alive?p1.name:p2.name)+'の勝ち！')
         :(localWin?'あなたの勝ち！':(mode==='online'?'相手の勝ち':'CPUの勝ち')))
       :'引き分け';
     ctx.strokeText(t,W/2,H/2+128);ctx.fillText(t,W/2,H/2+128); // ドパバナーと重ねない
@@ -8586,8 +8626,8 @@ function drawHUD(){
     const winText=mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
     ctx.strokeText(winText,0,0);ctx.fillText(winText,0,0);
     ctx.restore();ctx.shadowBlur=0;
-    ctx.font='bold 20px sans-serif';ctx.fillStyle='#fff';
-    ctx.fillText(p1.score+' - '+p2.score,W/2,H/2+18);
+    ctx.font='bold '+((mode==='spectate'&&streamMode)?40:20)+'px sans-serif';ctx.fillStyle='#fff';
+    ctx.fillText(p1.score+' - '+p2.score,W/2,H/2+((mode==='spectate'&&streamMode)?42:18));
   }
 }
 function draw(){
@@ -8612,6 +8652,10 @@ function draw(){
   ctx.scale(camScale*zoomPunch,camScale*zoomPunch);
   ctx.translate(-WORLD_CX,-(camTop+viewH/2));
   drawBG();
+  if(mode==='spectate'&&streamMode){ // 配信用: 背景を落としてキャラ・弾を浮かせる
+    ctx.fillStyle='rgba(4,6,20,.42)';
+    ctx.fillRect(camLeft-120,camTop-120,(camRight-camLeft)+240,viewH+240);
+  }
   for(const p of platforms)drawPlatform(p);
   for(const s of solids)drawSolid(s);
   drawPracticeTurret();
@@ -8701,7 +8745,13 @@ function draw(){
     drawTrailShape(ctx,b.x-b.vx*(0.045+0.02*bRatio),b.y-b.vy*(0.045+0.02*bRatio),
       b.x,b.y,b.owner.skinTrail||'standard',(b.id||0)+timeMs/700,
       b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color),5+2.5*bRatio);
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,4.2+1.3*bRatio,0,7);ctx.fill();
+    if(mode==='spectate'&&streamMode){
+      ctx.fillStyle=b.owner.color;ctx.beginPath();ctx.arc(b.x,b.y,8.5+2*bRatio,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,5.2+1.4*bRatio,0,7);ctx.fill();
+    }else{
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,4.2+1.3*bRatio,0,7);ctx.fill();
+    }
   }
   for(const pt of particles){
     ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(pt.rot);
