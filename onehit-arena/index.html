@@ -135,7 +135,7 @@
   /* オンライン対戦画面は廃止（2026-12-26 本人指示「この画面がいらない」
      「ロビーでわかるようにして」）。待機・コード・キャンセルはロビー内の
      バーで出す。クイック／ランク／プライベートはロビーのボタンから直接開始。 */
-  #lobbyMatchBar { position:absolute; z-index:30; left:50%; bottom:8px; transform:translateX(-50%);
+  #lobbyMatchBar { position:absolute; z-index:35; left:50%; top:54%; transform:translate(-50%,-50%);
     width:min(560px,92%); max-height:86%; overflow-y:auto; padding:6px 12px; text-align:center;
     background:#0a102c; border:2px solid rgba(141,245,255,.65); border-radius:16px;
     box-shadow:0 10px 34px rgba(0,0,0,.6); color:#fff; }
@@ -257,9 +257,11 @@
   #lobbyFoot { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   #lobbyFoot .smallBtn { font-size:clamp(12px,1.7cqw,15px); padding:6px 18px; min-height:36px; }
   /* タイトル廃止でロビーが入口。鍛える等も入れて844x390に収める */
-  #lobbyPanel { gap:4px; padding:6px 10px; overflow:hidden; }
+  #lobbyPanel { gap:4px; padding:6px 10px; overflow-y:auto; }
   #lobbyMain { min-height:0; }
-  .lobbyCard { overflow:hidden; padding:8px 10px; }
+  .lobbyCard { overflow-y:auto; overflow-x:hidden; padding:8px 10px; min-height:0; }
+  #lobbyModes { overflow-y:auto; min-height:0; padding-right:2px; }
+  #lobbyCenter { overflow:hidden; min-height:0; }
   #lobbyPreview { width:min(100%,250px); }
   .lobbyModeBtn { min-height:34px; padding:4px 9px; }
   #lobbyModes { gap:4px; align-content:start; }
@@ -296,14 +298,29 @@
      透けて見え、ボタンが重なって押されてしまう」）。
      ロビー・タッチ操作・全画面ボタンは見えなくし、一切押せない。
      パネル自体も不透明＋周囲を不透明の影で覆う。 */
-  #settingsPanel,#lockerPanel,#preregPanel,#keyBindPanel,#iosGuide {
+  #settingsPanel,#lockerPanel,#preregPanel,#keyBindPanel,#iosGuide,#accountPanel {
     box-shadow:0 0 0 100vmax #050819; }
-  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #lobbyPanel {
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden),>#accountPanel:not(.hidden)) #lobbyPanel {
     visibility:hidden; pointer-events:none; }
-  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) .touch,
-  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #fullscreenBtn,
-  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #stopBtn {
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden),>#accountPanel:not(.hidden)) .touch,
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden),>#accountPanel:not(.hidden)) #fullscreenBtn,
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden),>#accountPanel:not(.hidden)) #stopBtn,
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden),>#accountPanel:not(.hidden)) #backTitleBtn,
+  #game:has(>#overlay:not(.hidden),>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden),>#accountPanel:not(.hidden)) #practiceCenterControls {
     visibility:hidden; pointer-events:none; }
+  /* 待機バーが前面の間は裏のロビー操作部を隠して一切押せない形にする */
+  #lobbyPanel:has(>#lobbyMatchBar:not(.hidden)) #lobbyMain,
+  #lobbyPanel:has(>#lobbyMatchBar:not(.hidden)) #lobbyFoot {
+    visibility:hidden; pointer-events:none; }
+  #settingsPanel,#lockerPanel,#preregPanel,#battlePassPanel,#keyBindPanel,#accountPanel { z-index:40; }
+  #accountPanel { position:absolute; z-index:40; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(420px,94%); max-height:94%; overflow-y:auto; padding:14px 16px; text-align:center;
+    color:#fff; background:#0a102c; border:2px solid rgba(141,245,255,.7); border-radius:18px; }
+  #accountPanel h2 { font-size:18px; margin-bottom:4px; }
+  #accountPanel p { font-size:11px; color:#cfdcff; line-height:1.45; }
+  #accountPanel input { width:min(260px,86%); padding:8px 12px; margin-top:7px; font-size:15px;
+    color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; text-align:center; }
+  #accountStatus { min-height:2.2em; margin-top:7px; font-size:12px; color:#ffe9a8; line-height:1.45; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -318,12 +335,27 @@
     <div id="btnBlock" class="touch btn">カウンター</div>
     <div id="overlay" class="hidden"></div>
 
+    <div id="accountPanel" class="hidden">
+      <h2>ONE SHOT アカウント</h2>
+      <p>名前＋パスワードで登録・ログインできるよ。コイン・スキン・レベル・レートがアカウントに保存されて、端末が変わっても引き継げる。パスワードはサーバーでハッシュ化して保存する（平文では保存しない）。</p>
+      <div><input id="accountName" maxlength="16" placeholder="名前（3〜16文字）" autocomplete="username"></div>
+      <div><input id="accountPassword" type="password" maxlength="72" placeholder="パスワード（6文字以上）" autocomplete="current-password"></div>
+      <div id="accountStatus"></div>
+      <div class="btnRow">
+        <button class="smallBtn" id="accountRegisterBtn" style="border-color:#8dffb0;background:rgba(80,255,160,.25)">登録する</button>
+        <button class="smallBtn" id="accountLoginBtn" style="border-color:#ffe259;background:rgba(255,226,89,.25)">ログイン</button>
+        <button class="smallBtn hidden" id="accountLogoutBtn">ログアウト</button>
+        <button class="smallBtn" id="accountCloseBtn">閉じる</button>
+      </div>
+    </div>
+
     <div id="lobbyPanel" class="hidden">
       <div id="lobbyHead">
         <h2>ONE SHOT ロビー</h2>
         <div class="lobbyMeta">
           <span class="lobbyPill hidden" id="devBadge" style="border-color:#ff8ad8;color:#ffd6ff">DEV</span>
           <span class="lobbyPill" id="lobbyCoins">コイン 300</span>
+          <button class="lobbyPill" id="lobbyAccountBtn" style="cursor:pointer;color:#8df5ff;border-color:rgba(141,245,255,.6);background:rgba(80,200,255,.14)">アカウント</button>
           <span class="lobbyPill green" id="lobbyPreregCount">事前登録 … 人</span>
           <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-oneshot-randomcpu</div>
         </div>
@@ -336,6 +368,7 @@
           <div id="lobbyBpLevel">バトルパスLv1（最大20）</div>
           <div id="lobbyEquipList"></div>
           <div id="learnInfo">CPU学習 Lv1</div>
+          <div id="lobbyAccountName" style="font-size:11px;color:#8df5ff;margin-top:3px"></div>
         </div>
         <div id="lobbyCenter">
           <canvas id="lobbyPreview" width="500" height="340"></canvas>
@@ -592,7 +625,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-server-auth-dev';
+const BUILD_VERSION='v2026.12.26-account-fix';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -2132,7 +2165,8 @@ let devMode=(()=>{ try{
   if(q==='0'){ localStorage.removeItem(DEV_MODE_KEY);return false; }
   return localStorage.getItem(DEV_MODE_KEY)==='1';
 }catch(e){ return false; } })();
-function coinsInfinite(){ return devMode; }
+let accountDev=false; // サーバーが開発者アカウントと判定した時だけtrue
+function coinsInfinite(){ return devMode||accountDev; }
 function setDevMode(on){
   devMode=!!on;
   try{ if(devMode)localStorage.setItem(DEV_MODE_KEY,'1');else localStorage.removeItem(DEV_MODE_KEY); }catch(e){}
@@ -2142,10 +2176,123 @@ function setDevMode(on){
 }
 function syncDevBadge(){
   const b=document.getElementById('devBadge');
-  if(b)b.classList.toggle('hidden',!devMode);
+  if(b)b.classList.toggle('hidden',!(devMode||accountDev));
   const bv=document.getElementById('buildVersion');
-  if(bv)bv.textContent=BUILD_VERSION+(devMode?' DEV':'');
+  if(bv)bv.textContent=BUILD_VERSION+((devMode||accountDev)?' DEV':'');
 }
+
+// ---------- アカウント（名前＋パスワード、サーバー保存） ----------
+const ACCOUNT_TOKEN_KEY='onehit-account-token';
+const ACCOUNT_NAME_KEY='onehit-account-name';
+let accountName=null,accountSaveHash='',accountSaveBusy=false;
+function accountBase(){
+  try{ return onlineRelayBase().replace(/^ws/,'http'); }
+  catch(e){ return 'https://onehit-arena-relay.yopiki44ki04.workers.dev'; }
+}
+function accountToken(){ try{ return localStorage.getItem(ACCOUNT_TOKEN_KEY)||''; }catch(e){ return ''; } }
+function accountSetStatus(msg){ const el=document.getElementById('accountStatus');if(el)el.textContent=msg||''; }
+function accountCollectSave(){
+  return {coins:settings.coins,ownedSkins:settings.ownedSkins,skins:settings.skins,
+    bpXp:settings.bpXp||0,playerXp:playerXpTotal(),bpClaimed:settings.bpClaimed,
+    rating:loadRating()};
+}
+function accountApplySave(save){
+  if(!save)return;
+  settings.coins=Math.max(settings.coins||0,save.coins||0);
+  if(save.ownedSkins)for(const cat of Object.keys(save.ownedSkins)){
+    if(!Array.isArray(settings.ownedSkins[cat]))settings.ownedSkins[cat]=[];
+    for(const id of save.ownedSkins[cat])
+      if(!settings.ownedSkins[cat].includes(id))settings.ownedSkins[cat].push(id);
+  }
+  if(save.skins)Object.assign(settings.skins,save.skins);
+  settings.bpXp=Math.max(settings.bpXp||0,save.bpXp||0);
+  settings.playerXp=Math.max(playerXpTotal(),save.playerXp||0);
+  if(save.bpClaimed){
+    if(!settings.bpClaimed)settings.bpClaimed={free:[],premium:[]};
+    for(const tr of ['free','premium']){
+      if(!Array.isArray(settings.bpClaimed[tr]))settings.bpClaimed[tr]=[];
+      for(const lv of (save.bpClaimed[tr]||[]))
+        if(!settings.bpClaimed[tr].includes(lv))settings.bpClaimed[tr].push(lv);
+    }
+  }
+  if(save.rating){
+    const local=loadRating();
+    const serverGames=(save.rating.wins||0)+(save.rating.losses||0);
+    const localGames=(local.wins||0)+(local.losses||0);
+    if(serverGames>=localGames)
+      try{ localStorage.setItem('onehit-rating',JSON.stringify(save.rating)); }catch(e){}
+  }
+  sanitizeSkins();storageSet(SETTINGS_KEY,settings);
+  applyMatchSkins(p1);syncDevBadge();syncRewardedButtons();
+  if(typeof refreshLobby==='function')refreshLobby();
+}
+async function accountFetch(path,opts){
+  const res=await fetch(accountBase()+path,Object.assign({
+    headers:{'Content-Type':'application/json',
+      ...(accountToken()?{Authorization:'Bearer '+accountToken()}:{})}},opts||{}));
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||('通信エラー '+res.status));
+  return data;
+}
+function accountSyncUi(){
+  const el=document.getElementById('lobbyAccountName');
+  if(el)el.textContent=accountName?('ログイン中: '+accountName+(accountDev?'（DEV）':'')):'';
+  const lo=document.getElementById('accountLogoutBtn');
+  if(lo)lo.classList.toggle('hidden',!accountName);
+  const btn=document.getElementById('lobbyAccountBtn');
+  if(btn)btn.textContent=accountName?('アカウント: '+accountName):'アカウント';
+}
+async function accountAfterAuth(data){
+  accountName=data.name;accountDev=!!data.dev;
+  try{ localStorage.setItem(ACCOUNT_TOKEN_KEY,data.token);
+       localStorage.setItem(ACCOUNT_NAME_KEY,data.name); }catch(e){}
+  if(data.save)accountApplySave(data.save);
+  accountSyncUi();syncDevBadge();
+  await accountSaveNow(true);
+  accountSetStatus(data.name+' でログインしたよ。'+(accountDev?'開発者アカウントなのでDEVモード有効。':'コイン・スキン・レベル・レートを保存するよ。'));
+}
+async function accountRegisterOrLogin(kind){
+  const name=(document.getElementById('accountName').value||'').trim();
+  const password=document.getElementById('accountPassword').value||'';
+  accountSetStatus(kind==='register'?'登録してるよ…':'ログインしてるよ…');
+  try{
+    const data=await accountFetch('/account/'+kind,{method:'POST',
+      body:JSON.stringify({name,password,save:accountCollectSave()})});
+    await accountAfterAuth(data);
+  }catch(e){ accountSetStatus(e.message||'できなかったよ'); }
+}
+async function accountSaveNow(force){
+  if(!accountName||!accountToken()||accountSaveBusy)return;
+  const save=accountCollectSave();
+  const hash=JSON.stringify(save);
+  if(!force&&hash===accountSaveHash)return;
+  accountSaveBusy=true;
+  try{
+    const data=await accountFetch('/account/save',{method:'POST',body:JSON.stringify({save})});
+    accountSaveHash=hash;accountDev=!!data.dev;syncDevBadge();accountSyncUi();
+  }catch(e){ /* 次の周期で再試行 */ }
+  accountSaveBusy=false;
+}
+async function accountRestore(){
+  if(!accountToken())return;
+  try{
+    const data=await accountFetch('/account/me');
+    accountName=data.name;accountDev=!!data.dev;
+    if(data.save)accountApplySave(data.save);
+    accountSyncUi();syncDevBadge();
+    accountSaveHash=JSON.stringify(accountCollectSave());
+  }catch(e){
+    try{ localStorage.removeItem(ACCOUNT_TOKEN_KEY); }catch(e2){}
+    accountName=null;accountDev=false;accountSyncUi();syncDevBadge();
+  }
+}
+function openAccount(){
+  document.getElementById('accountPanel').classList.remove('hidden');
+  accountSyncUi();
+  if(accountName)accountSetStatus(accountName+' でログイン中だよ。'+(accountDev?'開発者アカウント（DEV有効）。':''));
+}
+function closeAccount(){ document.getElementById('accountPanel').classList.add('hidden'); }
+setInterval(()=>{ accountSaveNow(false); },5000);
 const REWARDED_COINS=100; // 報酬広告1回・広告なし特典1回でもらえるコイン
 const NO_ADS_PRICE_LABEL='500円'; // Google Play側でも同じ価格で登録する
 let rewardedBusy=false;          // 広告表示・購入処理中
@@ -2684,6 +2831,17 @@ function bindOnlineTap(id,fn){
 }
 bindOnlineTap('onlineBotBtn',()=>onlineBotMatch());
 bindOnlineTap('onlineJoinBtn',()=>onlineJoinRoom());
+bindOnlineTap('lobbyAccountBtn',()=>openAccount());
+bindOnlineTap('accountCloseBtn',()=>closeAccount());
+bindOnlineTap('accountRegisterBtn',()=>accountRegisterOrLogin('register'));
+bindOnlineTap('accountLoginBtn',()=>accountRegisterOrLogin('login'));
+bindOnlineTap('accountLogoutBtn',async()=>{
+  try{ await accountFetch('/account/logout',{method:'POST',body:'{}'}); }catch(e){}
+  try{ localStorage.removeItem(ACCOUNT_TOKEN_KEY);localStorage.removeItem(ACCOUNT_NAME_KEY); }catch(e){}
+  accountName=null;accountDev=false;accountSyncUi();syncDevBadge();
+  if(typeof refreshLobby==='function')refreshLobby();
+  accountSetStatus('ログアウトしたよ。');
+});
 bindOnlineTap('onlineWaitCancelBtn',()=>{ onlineLeave(); });
 { const joinInput=document.getElementById('onlineJoinCode');
   if(joinInput)joinInput.addEventListener('keydown',e=>{
@@ -4767,7 +4925,10 @@ function onlineMakeCode(){
   return code;
 }
 function onlineNoteRtt(r){
-  if(!(r>0&&r<2000))return;
+  // キル瞬間に固まったスナップショットが一気に届くと、古いack時刻で
+  // 何十回も計測してping表示が1000近くまで跳ねる。異常に古いサンプルは
+  // 捨て、跳ねは表示に反映しない（実遅延はpongと新しいackで測れる）。
+  if(!(r>0&&r<600))return;
   // ジッタ: RTTサンプルの揺れ幅。TCPリレーではロスが再送で隠れる代わりに
   // 到着が固まる（頭詰まり）ので、ping平均だけでは見えない引っかかりを出す。
   if(online.prevRttSample>0)online.jitter=online.jitter*0.85+Math.abs(r-online.prevRttSample)*0.15;
@@ -5078,7 +5239,10 @@ function onlineApplySnapshot(snap){
     if(iv>40)online.snapGapCount++;
   }
   online.lastSnapAt=online.lastRemoteAt;online.snapCount++;
-  if(snap.ackT)onlineNoteRtt(performance.now()-snap.ackT);
+  if(snap.ackT&&snap.ackT!==online.lastAckTSeen){
+    online.lastAckTSeen=snap.ackT;
+    onlineNoteRtt(performance.now()-snap.ackT);
+  }
   if(snap.mapId&&snap.mapId!==currentMap.id)applyMap(snap.mapId);
   if(Array.isArray(snap.skins)){ applySkinIdxArr(p1,snap.skins[0]);applySkinIdxArr(p2,snap.skins[1]); }
   const prevState=roundState;
@@ -5088,7 +5252,8 @@ function onlineApplySnapshot(snap){
   // スロー（カウンター／ギリギリ回避／決着）はホストの時間の進み方そのもの。
   // 同期しないとゲストの弾だけ等速で進んで、補正で後ろへ跳ぶ
   // （計測: 600px/sの弾で最大65pxの後ろ跳び）。残り時間を同期して合わせる。
-  if(snap.slowmo>0)slowmo=Math.max(slowmo,Math.min(0.6,snap.slowmo));
+  if(online.serverAuth)slowmo=Math.min(0.6,Math.max(0,snap.slowmo||0));
+  else if(snap.slowmo>0)slowmo=Math.max(slowmo,Math.min(0.6,snap.slowmo));
   // ラウンド開始（count入り／countを飛ばしてfight入り）では初期位置へ戻す。
   // 以前はゲスト側でリセットしておらず、自キャラは前ラウンドの位置から
   // 予測を続け、スナップショットの自キャラもackState（前ラウンドの姿）
@@ -10812,6 +10977,7 @@ applyMatchSkins(p1);
     });
   }
   syncDevBadge();
+  accountRestore();
 }
 updateLearnInfo();
 
@@ -11423,7 +11589,7 @@ window.OneHitArena={
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,openLobby,closeLobby,refreshLobby,lobbyState:()=>({open:lobbyOpen,rank:document.getElementById('lobbyRank').textContent,coins:document.getElementById('lobbyCoins').textContent,prereg:document.getElementById('lobbyPreregCount').textContent,equip:document.getElementById('lobbyEquipList').textContent}),setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
-    devMode:()=>devMode,setDevMode:(on)=>{setDevMode(on);return devMode;},
+    devMode:()=>devMode||accountDev,accountState:()=>({name:accountName,dev:accountDev}),setDevMode:(on)=>{setDevMode(on);return devMode;},
     skinState:()=>({coins:settings.coins,coinsInfinite:coinsInfinite(),devMode,noAds:settings.noAds,rewardedBusy,matchRewardClaimed,skins:Object.assign({},settings.skins),owned:JSON.parse(JSON.stringify(settings.ownedSkins)),lockerOpen,lockerTab,p1:{char:p1.skinChar,weapon:p1.skinWeapon,trail:p1.skinTrail,bullet:p1.skinBullet,aura:p1.skinAura,motion:p1.skinMotion,foot:p1.skinFoot,kill:p1.skinKill,bg:p1.skinBg},p2:{char:p2.skinChar,weapon:p2.skinWeapon,trail:p2.skinTrail,bullet:p2.skinBullet,aura:p2.skinAura,motion:p2.skinMotion,foot:p2.skinFoot,kill:p2.skinKill,bg:p2.skinBg}}),
     practiceDelayState:()=>({delayMs:settings.practiceDelayMs,options:PRACTICE_DELAY_OPTIONS.slice(),queue:practiceDelayQueue.length,clock:+practiceDelayClock.toFixed(3),delayedInput:Object.assign({},practiceDelayedInput)}),
     stickSensitivityState:()=>({value:settings.stickSensitivity,factor:+stickSensFactor().toFixed(3),
@@ -11514,7 +11680,11 @@ function updateCounterButton(){
   }
 }
 function step(now){
-  const realDt=Math.min(0.1,Math.max(0,(now-last)/1000)); last=now; timeMs=now;
+  const rawDt=Math.max(0,(now-last)/1000);
+  const realDt=Math.min(0.1,rawDt); last=now; timeMs=now;
+  // スローは実時間で解除する。フレームが重くてdt上限(0.1)に当たると
+  // 減りが遅れて「ずっとスロー」になるため、ここで実経過ぶん減らす。
+  if(slowmo>0)slowmo=Math.max(0,slowmo-rawDt);
   lastRealDt=realDt;
   applyMouseAim();
   // 固定タイムステップ分割: 描画が30fpsに落ちてもゲーム時間が半分に
@@ -11530,7 +11700,7 @@ function step(now){
 }
 function simStep(rawDt,now){
   let dt=rawDt;
-  if(slowmo>0){ slowmo-=dt; dt*=0.32; }
+  if(slowmo>0){ dt*=0.32; } // 残り時間の減算はstep()側で実時間ぶん行う
   shake=Math.max(0,shake-fxVal(46,62)*dt);
 
   if(roundState==='count'&&mode==='online'&&(online.role==='guest'||online.serverAuth)){
