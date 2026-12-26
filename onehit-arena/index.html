@@ -808,7 +808,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-mouse';
+const BUILD_VERSION='v2026.12.26-stream-player-kb';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -7363,10 +7363,10 @@ function upwardActionUnsafe(f,par,vyAfter){
 
 // ---------- 配信用キーボード音 ----------
 // OtoLogic「PC-Keyboard06」（CC BY 4.0、本人が送った素材）の打鍵を切り出して組み合わせる。
-// 左CPUは近距離素材（Arrow/Single/Space/Shift/Enter）、右CPUはFar素材で、左右に振り分ける。
+// キーボード音はplayer側（左）だけ鳴らす。達人CPU側（右）のキーボード音は鳴らさない（2026-12-26本人指示）。
 // 移動=Arrow系、射撃=Single系、ジャンプ=Space、ダッシュ=Shift、カウンター=Enter。
 // 主素材にGentle/Singleを薄く重ね、毎回同じ音にならないよう候補から選ぶ。
-let streamKbCount=0;const streamKbPrev=[null,null],streamKbLast=[0,0],streamKbPick=[-1,-1],streamKbHoldNext=[0,0];
+let streamKbCount=0;const streamKbSideCount=[0,0],streamKbPrev=[null,null],streamKbLast=[0,0],streamKbPick=[-1,-1],streamKbHoldNext=[0,0];
 function playKeyboardSlice(key,side,gain,delay,rate){
   const off=KEYBOARD_SLICES[key]; if(off===undefined||!keyboardSampleBuf)return false;
   const src=audioCtx.createBufferSource(); src.buffer=keyboardSampleBuf;
@@ -7384,7 +7384,7 @@ function playKeyboardClick(kind,side,delay,gainScale){
   const now=performance.now();
   if(!delay&&now-streamKbLast[side]<30)return; // 連打でも耳障りにならない間隔
   if(!delay)streamKbLast[side]=now;
-  streamKbCount++;keyboardLastKind=kind;
+  streamKbCount++;streamKbSideCount[side]++;keyboardLastKind=kind;
   const vol=(settings.keyboardVolume/100)*(side?0.78:0.98)*(gainScale||1);
   if(keyboardSampleBuf){
     const f=side?'f':'';
@@ -7415,7 +7415,7 @@ function playKeyboardClick(kind,side,delay,gainScale){
 }
 // 配信用マウス音: 打った時（射撃時）にクリック音。移動等はキーボード音のまま。
 // OtoLogic「PC-Mouse06」（CC BY 4.0、本人が送った素材）のクリックを切り出して組み合わせる。
-const streamMousePick=[-1,-1],streamMouseLast=[0,0];
+const streamMousePick=[-1,-1],streamMouseLast=[0,0],streamMouseSideCount=[0,0];
 function playMouseClick(side,delay,gainScale){
   if(!settings.mouseOn||settings.muted||!settings.soundOn)return false;
   if(!audioCtx||audioCtx.state!=='running')return false;
@@ -7434,13 +7434,13 @@ function playMouseClick(side,delay,gainScale){
     if(audioCtx.createStereoPanner){ const pan=audioCtx.createStereoPanner(); pan.pan.value=side?0.45:-0.45; g.connect(pan); out=pan; }
     src.connect(g); out.connect(audioClean||audioMaster);
     src.start(audioCtx.currentTime+(delay||0),MOUSE_SLICES[idx],0.26);
-    mouseSamplePlays++;
+    mouseSamplePlays++;streamMouseSideCount[side]++;
     return true;
   }
   loadMouseSample();
   // サンプル読み込み前だけ合成クリックでつなぐ
   sfxNoise(0.02,vol*0.22,'bandpass',side?2600:2200,900,delay||0);
-  mouseSamplePlays++;
+  mouseSamplePlays++;streamMouseSideCount[side]++;
   return true;
 }
 function streamKeyboardFromInputs(in1,in2){
@@ -7451,8 +7451,9 @@ function streamKeyboardFromInputs(in1,in2){
     if(prev){
       // 押した音: 同時に複数押したら少しずらして両方鳴らす（実際の打鍵らしく）
       let n=0;
-      const press=(kind)=>{ playKeyboardClick(kind,side,n*0.035,n?0.8:1);n++; };
-      if(inp.shoot&&!prev.shoot){ // 打った時はマウス音（オフならキーボード音で代用）
+      const kbSide=side===0; // キーボード音はplayer側（左）だけ。達人CPU側（右）は鳴らさない
+      const press=(kind)=>{ if(!kbSide)return; playKeyboardClick(kind,side,n*0.035,n?0.8:1);n++; };
+      if(inp.shoot&&!prev.shoot){ // 打った時はマウス音（両側とも維持。オフ時のキーボード代用はplayer側だけ）
         if(!playMouseClick(side,n*0.035,n?0.8:1))press('shoot'); else n++;
       }
       if(inp.counter&&!prev.counter)press('counter');
@@ -7461,14 +7462,14 @@ function streamKeyboardFromInputs(in1,in2){
       if(Math.sign(inp.x)!==Math.sign(prev.x)&&inp.x!==0)press('move');
       if(Math.sign(inp.y)!==Math.sign(prev.y)&&inp.y!==0)press('move');
       // 離した音: キーを戻す小さな音（押した音より弱く）
-      if((!inp.jump&&prev.jump)||(!inp.dash&&prev.dash)||
+      if(kbSide&&((!inp.jump&&prev.jump)||(!inp.dash&&prev.dash)||
          (!inp.counter&&prev.counter)||
-         (inp.x===0&&prev.x!==0))
+         (inp.x===0&&prev.x!==0)))
         playKeyboardClick('release',side,0.02,0.7);
       // 押し続け: 方向キーを押し直すような小さな再タップ音を不定期に足す
       const nowMs=performance.now();
       if((inp.x!==0||inp.y!==0)&&nowMs>=streamKbHoldNext[side]){
-        if(streamKbHoldNext[side])playKeyboardClick('move',side,0,0.45);
+        if(kbSide&&streamKbHoldNext[side])playKeyboardClick('move',side,0,0.45);
         streamKbHoldNext[side]=nowMs+190+Math.random()*260;
       }
       if(inp.x===0&&inp.y===0)streamKbHoldNext[side]=0;
@@ -12091,8 +12092,8 @@ window.OneHitArena={
   animeIllust:()=>CHAR_SKINS.filter(v=>v.img).map(v=>({id:v.id,label:v.label,price:v.price,loaded:!!(ANIME_ATLAS.complete&&ANIME_ATLAS.naturalWidth)})),
   playSfxTest:(name,opt)=>{ playSfx(name,opt||{});return Object.assign({},lastSfx,{count:sfxCount}); },
   killSampleState:()=>Object.fromEntries(Object.keys(KILL_SAMPLE_B64).map(k=>[k,killSampleBuf[k]?+killSampleBuf[k].duration.toFixed(2):null])),
-  keyboardSampleState:()=>({loaded:!!keyboardSampleBuf,duration:keyboardSampleBuf?+keyboardSampleBuf.duration.toFixed(2):null,plays:keyboardSamplePlays,lastKind:keyboardLastKind,slices:Object.keys(KEYBOARD_SLICES).length}),
-  mouseSampleState:()=>({loaded:!!mouseSampleBuf,duration:mouseSampleBuf?+mouseSampleBuf.duration.toFixed(2):null,plays:mouseSamplePlays,slices:MOUSE_SLICES.length,on:settings.mouseOn,volume:settings.mouseVolume}),
+  keyboardSampleState:()=>({loaded:!!keyboardSampleBuf,duration:keyboardSampleBuf?+keyboardSampleBuf.duration.toFixed(2):null,plays:keyboardSamplePlays,sidePlays:streamKbSideCount.slice(),lastKind:keyboardLastKind,slices:Object.keys(KEYBOARD_SLICES).length}),
+  mouseSampleState:()=>({loaded:!!mouseSampleBuf,duration:mouseSampleBuf?+mouseSampleBuf.duration.toFixed(2):null,plays:mouseSamplePlays,sidePlays:streamMouseSideCount.slice(),slices:MOUSE_SLICES.length,on:settings.mouseOn,volume:settings.mouseVolume}),
   weaponSampleState:()=>Object.fromEntries(Object.keys(WEAPON_SAMPLE_B64).map(k=>[k,weaponSampleBuf[k]?+weaponSampleBuf[k].duration.toFixed(2):null])),
   bulletSpeed:()=>currentBulletSpeed(),
   bulletSpeedInfo:()=>bulletSpeedProgress(),
