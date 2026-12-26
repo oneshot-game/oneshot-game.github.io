@@ -401,7 +401,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-prereg-confirm';
+const BUILD_VERSION='v2026.12.26-xmas-trail-kill';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1277,6 +1277,8 @@ const TRAIL_SKINS=[
  {id:'heart',label:'ハート',price:250},
  {id:'note',label:'音符',price:250},
  {id:'ribbon',label:'リボンスター',price:350},
+ // クリスマス弾道(2026-12-26 本人指示「弾道スキンと切るモーションもつけて」)。末尾追加
+ {id:'xmas',label:'聖夜の雪結晶',price:650},
 ];
 const AURA_SKINS=[
  {id:'none',label:'なし',price:0},
@@ -1322,6 +1324,8 @@ const KILL_SKINS=[
  {id:'galaxy',label:'銀河爆発',price:600},
  {id:'void',label:'深淵に吸い込まれる',price:650},
  {id:'divine',label:'神罰',price:null,reward:'大会報酬'},
+ // クリスマスキルモーション(2026-12-26 本人指示)。末尾追加でindex不変
+ {id:'xmas',label:'聖夜のプレゼント',price:650},
 ];
 const BG_SKINS=[
  {id:'fantasy',label:'幻想夜空',price:0},
@@ -3134,6 +3138,18 @@ function playSfx(name,opt){
           bell(147,0.80,0.040,1.05);
           melody([[440,1],[415,1],[349,1],[330,2],[262,3]],0.64,0.048,0.70,0.15,null,true); // 深淵に沈むメロディ
           sfxNoise(0.80,0.050,'lowpass',460,70,0.70);               // 闇のうなり
+        }else if(kid==='xmas'){ // 聖夜のプレゼント: 箱のポン→鈴→雪→聖夜の鐘メロディ
+          sfxNoise(0.05,0.150,'bandpass',700,2400);                 // 箱が開くポンッ
+          sfxSub(300,44,0.44,0.185);sfxRich(98,0.02,0.072,0.55);    // 圧は強く
+          sfxNoise(0.55,0.040,'bandpass',1600,3400,0.03);           // 雪と紙の舞い
+          // そりの鈴（細かく刻む）
+          for(let i=0;i<9;i++)bell(2637+(i%3)*440,0.05+i*0.085,0.020,0.34);
+          // 聖夜の鐘メロディ（オリジナル）
+          melody([[784,1],[988,1],[1175,2],[988,1],[1319,2],[1175,1],[988,1],[784,3]],
+            0.08,0.050,0.95,0.13,null,true);
+          [392,494,587,784].forEach(fq=>pad(fq,0.42,0.017,1.0));    // 温かい和音
+          bell(2093,0.86,0.032,0.75);                               // 決めの鐘
+          sfxGrain(0.85,0.034,1400,3200,0.08,26);                   // 雪のきらめき
         }else if(kid==='divine'){ // 神罰（LEGEND）: 宣告の鐘→下降する弦楽→光が開く（短く・割れない形）
           // 旧版は約3.35秒・数百ノード同時発音で、次ラウンドに被って音割れ／ザラつきが出ていた。
           // ノード数を大きく減らし、全体を約2.1秒に収め、重ねる音量も下げた。
@@ -5431,7 +5447,7 @@ function spawnKillFx(scorer,victim){
   if(id==='none')return;
   playSfx('killMotion',{kill:id}); // キルモーションごとの専用音
   killFx.push({x:victim.x+victim.w/2,y:victim.y+victim.h/2,id,t:0,
-    life:id==='confetti'||id==='sakura'?1.35:1.15,
+    life:id==='confetti'||id==='sakura'||id==='xmas'?1.35:1.15,
     color:skinItem('char',scorer.skinChar).color||scorer.color,
     seed:Math.random()*1000});
   if(killFx.length>4)killFx.splice(0,killFx.length-4);
@@ -5609,6 +5625,70 @@ function drawKillFxShape(c,id,x,y,p,seed,baseColor,scale){
       c.globalAlpha=fade;c.fillStyle=i%3?'#c77dff':'#ffffff';
       c.beginPath();c.arc(Math.cos(a)*dist,Math.sin(a)*dist*0.72,2.8*(1-p)+0.8,0,7);c.fill();
     }
+  }else if(id==='xmas'){
+    // 聖夜のプレゼント: 箱が開いて星・雪・オーナメントが舞い上がる
+    // 足元の雪の輪
+    c.globalAlpha=fade*0.9;c.strokeStyle='#eaf6ff';c.lineWidth=4;
+    c.shadowColor='#bfe6ff';c.shadowBlur=12;
+    c.beginPath();c.ellipse(0,30,24+ease*104,(24+ease*104)*0.3,0,0,7);c.stroke();
+    c.shadowBlur=0;
+    // 箱から出る光の柱（開くにつれて強く）
+    const open=Math.min(1,p*2.6), openEase=1-Math.pow(1-open,3);
+    const lg=c.createLinearGradient(0,14,0,-150);
+    lg.addColorStop(0,'rgba(255,240,190,'+(0.75*fade*openEase)+')');
+    lg.addColorStop(1,'rgba(255,210,61,0)');
+    c.globalAlpha=1;c.fillStyle=lg;
+    c.beginPath();c.moveTo(-20,14);c.lineTo(-44,-150*openEase);
+    c.lineTo(44,-150*openEase);c.lineTo(20,14);c.closePath();c.fill();
+    // 舞い上がる星・雪・オーナメント
+    const cols=['#c62f3b','#2e7d4f','#ffd23d','#eaf6ff'];
+    for(let i=0;i<46;i++){
+      const a=R(i)*Math.PI*2, sp=34+R(i+60)*175;
+      const px=Math.cos(a)*sp*ease+Math.sin(p*7+i*1.9)*13*p;
+      const py=6+Math.sin(a)*sp*0.55*ease-150*p+170*p*p;
+      c.globalAlpha=fade;
+      if(i%3===0){ c.fillStyle='#ffd23d';drawStarOn(c,px,py,4.6+R(i+90)*2.6); }
+      else if(i%3===1){ // 雪の結晶
+        c.save();c.translate(px,py);c.rotate(R(i+120)*6+p*5);
+        c.strokeStyle='#eaf6ff';c.lineWidth=1.6;c.lineCap='round';
+        for(let k=0;k<3;k++){const aa=k*Math.PI/3;
+          c.beginPath();c.moveTo(-Math.cos(aa)*5.4,-Math.sin(aa)*5.4);
+          c.lineTo(Math.cos(aa)*5.4,Math.sin(aa)*5.4);c.stroke();}
+        c.restore();
+      }else{ // オーナメント（丸＋小さな金具）
+        c.fillStyle=cols[i%4];c.beginPath();c.arc(px,py,4.6,0,7);c.fill();
+        c.fillStyle='#ffd23d';c.fillRect(px-1.6,py-7.4,3.2,3);
+        c.fillStyle='rgba(255,255,255,.75)';
+        c.beginPath();c.arc(px-1.5,py-1.5,1.4,0,7);c.fill();
+      }
+    }
+    // 大きな星が箱の上へ昇る
+    c.globalAlpha=fade;c.fillStyle='#ffd23d';
+    c.shadowColor='#ffb03d';c.shadowBlur=20;
+    drawStarOn(c,0,-24-86*openEase,17*(0.4+openEase*0.75));
+    c.shadowBlur=0;
+    // プレゼント箱（本体）
+    const pop=0.55+ease*0.45, bw=66*pop, bh=46*pop, by=30-bh;
+    c.globalAlpha=fade;
+    c.fillStyle='#a31621';roundRectOn(c,-bw/2,by,bw,bh,5);c.fill();
+    c.fillStyle='rgba(255,255,255,.16)';c.fillRect(-bw/2,by,bw,7*pop);
+    c.fillStyle='#2e7d4f';c.fillRect(-5.5*pop,by,11*pop,bh);       // 縦リボン
+    c.fillStyle='#ffd23d';c.fillRect(-bw/2,by+bh*0.52,bw,5*pop);   // 横の金帯
+    c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=2;
+    roundRectOn(c,-bw/2,by,bw,bh,5);c.stroke();
+    // 蓋（開いて飛んでいく）
+    const lidX=-58*openEase, lidY=by-9*pop-74*openEase+52*p*p, lidRot=-0.9*openEase;
+    c.save();c.translate(lidX,lidY);c.rotate(lidRot);
+    c.fillStyle='#c62f3b';roundRectOn(c,-bw*0.56,-8*pop,bw*1.12,15*pop,4);c.fill();
+    c.fillStyle='#2e7d4f';c.fillRect(-5.5*pop,-8*pop,11*pop,15*pop);
+    c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=2;
+    roundRectOn(c,-bw*0.56,-8*pop,bw*1.12,15*pop,4);c.stroke();
+    // リボンの結び目
+    c.fillStyle='#ffd23d';
+    for(const d of [-1,1]){c.beginPath();
+      c.ellipse(d*9*pop,-13*pop,9*pop,5.4*pop,d*0.5,0,7);c.fill();}
+    c.beginPath();c.arc(0,-12*pop,4.4*pop,0,7);c.fill();
+    c.restore();
   }else if(id==='divine'){
     // 神罰: 金の光柱＋後光＋降りる天使の輪
     const hgt=340*ease;
@@ -8019,6 +8099,7 @@ function trailColorAt(id,t){
   if(id==='heart')return '#ff5f8f';
   if(id==='note')return '#54d8ff';
   if(id==='ribbon')return t<0.5?'#ff7ac8':'#ffe259';
+  if(id==='xmas')return ['#e33b3b','#2e9d5b','#ffd23d'][Math.floor(t*3)%3]; // 赤・緑・金の縞
   return null;
 }
 function drawTrailShape(c,x1,y1,x2,y2,skinId,seed,baseColor,width){
@@ -8057,7 +8138,7 @@ function drawTrailShape(c,x1,y1,x2,y2,skinId,seed,baseColor,width){
     c.strokeStyle='rgba(255,255,255,.9)';
     for(let i=0;i<n;i++){
       const t0=i/n,t1=(i+1)/n;
-      c.lineWidth=Math.max(1,width*0.34*(1-t0*0.5));
+      c.lineWidth=Math.max(1,width*(id==='xmas'?0.16:0.34)*(1-t0*0.5)); // 聖夜は色の縞を見せるため芯を細く
       c.beginPath();c.moveTo(x1+dx*t0,y1+dy*t0);c.lineTo(x1+dx*t1,y1+dy*t1);c.stroke();
     }
     // 飾り: 星・結晶・花びら・紙吹雪を軌跡に散らす
@@ -8081,6 +8162,21 @@ function drawTrailShape(c,x1,y1,x2,y2,skinId,seed,baseColor,width){
       else if(id==='ribbon'){c.save();c.translate(px,py);c.rotate(seed+i);
         for(const d of [-1,1]){c.beginPath();c.moveTo(0,0);c.lineTo(d*7,-4);c.lineTo(d*7,4);c.closePath();c.fill();}
         c.beginPath();c.arc(0,0,2.2,0,7);c.fill();c.restore();}
+      else if(id==='xmas'){
+        if(i%2===0){ // 雪の結晶（6方向の枝）
+          c.save();c.translate(px,py);c.rotate(seed+i*0.7);
+          c.strokeStyle='#eaf6ff';c.lineWidth=1.7;c.lineCap='round';
+          for(let k=0;k<3;k++){const a=k*Math.PI/3;
+            c.beginPath();c.moveTo(-Math.cos(a)*4.4,-Math.sin(a)*4.4);
+            c.lineTo(Math.cos(a)*4.4,Math.sin(a)*4.4);c.stroke();
+            for(const d of [-1,1]){const bx=Math.cos(a)*2.7*d,by=Math.sin(a)*2.7*d;
+              c.beginPath();c.moveTo(bx,by);
+              c.lineTo(bx+Math.cos(a+2.5)*2.2*d,by+Math.sin(a+2.5)*2.2*d);
+              c.moveTo(bx,by);
+              c.lineTo(bx+Math.cos(a-2.5)*2.2*d,by+Math.sin(a-2.5)*2.2*d);c.stroke();}}
+          c.restore();
+        }else{ c.fillStyle='#ffd23d';drawStarOn(c,px,py,3.9); }
+      }
     }
   }
   c.restore();
