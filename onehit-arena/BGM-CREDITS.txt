@@ -17,3 +17,18 @@ Synth BGM: original, generated with WebAudio.
 
 Keyboard sound (stream): OtoLogic "PC-Keyboard06" https://otologic.jp/ / CC BY 4.0
 Mouse sound (stream): OtoLogic "PC-Mouse06" https://otologic.jp/ / CC BY 4.0
+
+
+Stream ASMR BGM (sleepy tracks, selectable in stream volume panel; played from each distributor's MP3):
+Nightwalker (loop) by < e s c p > / FSM Team | Music by https://www.free-stock-music.com / CC BY 4.0
+The Sea Organ Of Zadar by FSM Team | Music by https://www.free-stock-music.com / CC BY 4.0
+Lullaby by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 3.0 Unported License (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/deed.en_US
+日本庭園 (Japanese Garden) by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 3.0 Unported License (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/deed.en_US
+Winter Spa by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 3.0 Unported License (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/deed.en_US
+Dream State - Music: Purrple Cat (purrplecat.com), licensed under CC BY 4.0
+Fading - Music: Purrple Cat (purrplecat.com), licensed under CC BY 4.0
+Lullaby - Music: Purrple Cat (purrplecat.com), licensed under CC BY 4.0
+The Things That Keep Us Here by Scott Buckley | https://soundcloud.com/scottbuckley / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 4.0 International (CC BY 4.0) https://creativecommons.org/licenses/by/4.0/
+Melancholic Trip by | e s c p | https://www.escp.space https://escp-music.bandcamp.com / CC BY 4.0
+BGM：「まどろみの毛布」 フリーBGMライブラリ BGMOTION https://bgm.kurashi-dougu-memo.com/tracks/madoromi-no-moufu
+BGM：「眠れない夜の静かな星時計」 フリーBGMライブラリ BGMOTION https://bgm.kurashi-dougu-memo.com/tracks/nemurenai-yoru-no-shizukana-hoshidokei

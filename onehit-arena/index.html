@@ -56,7 +56,7 @@
   /* 配信用の宣伝バナー: 画面下に小さく出す（操作は邪魔しない） */
   #streamPromo { display:none; position:absolute; z-index:20; left:58%; bottom:8px; transform:translateX(-50%); max-width:92%; padding:7px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.82); border:2px solid rgba(255,226,89,.75); border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden; }
   body.streamPreset #streamPromo:not(.hidden) { display:block; }
-  #streamCredit { display:none; position:absolute; z-index:20; left:8px; bottom:8px; max-width:28%; padding:4px 8px; color:rgba(255,255,255,.92); background:rgba(10,16,44,.68); border:1px solid rgba(255,255,255,.35); border-radius:8px; font-size:clamp(9px,1.15cqw,12px); line-height:1.35; pointer-events:none; overflow-wrap:anywhere; }
+  #streamCredit { display:none; position:absolute; z-index:20; left:8px; bottom:8px; max-width:34%; padding:4px 8px; color:rgba(255,255,255,.92); background:rgba(10,16,44,.68); border:1px solid rgba(255,255,255,.35); border-radius:8px; font-size:clamp(9px,1.15cqw,12px); line-height:1.35; pointer-events:none; overflow-wrap:anywhere; }
   body.streamPreset #streamCredit { display:block; }
   #streamPromo b { color:#ffe259; letter-spacing:.08em; }
   #streamPromo .promoMsg { font-weight:bold; font-size:clamp(11px,1.6cqw,16px); }
@@ -817,7 +817,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-backjump-anim';
+const BUILD_VERSION='v2026.12.26-stream-asmr-all';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1635,7 +1635,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,keyboardOn:true,keyboardVolume:80,mouseOn:true,mouseVolume:80,streamBanner:true,streamBgmTrack:'auto',camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,keyboardOn:true,keyboardVolume:80,mouseOn:true,mouseVolume:80,streamBanner:true,streamBgmTrack:'asmr',streamAsmrMigrated:false,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
@@ -4607,18 +4607,44 @@ const BGM_TRACKS=[
  {id:"mountain",label:"Mountain Trials（チップチューン）",credit:"Mountain Trials by Joshua McLean | http://mrjoshuamclean.com / Royalty Free Music by https://www.free-stock-music.com / CC BY-SA 4.0",src:'bgm/mountain.js'},
  {id:"letsrock",label:"Let's Rock（ロック）",credit:"Let's Rock by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / CC BY 3.0",src:'bgm/letsrock.js'},
 ];
+
+// 配信用ASMR（眠くなる曲12曲）。通常BGMとは分け、配信用の右上「音量」から
+// 「ASMR自動（眠くなる12曲）」または1曲ずつ選べる。音源は各公式配布元のMP3を
+// 直接再生し、流れている曲のクレジットを配信用画面左下と音量パネルに表示する。
+const STREAM_ASMR_TRACKS=[
+ {id:"asmr_nightwalker",label:"ASMR：Nightwalker (loop) / < e s c p >",credit:"Nightwalker (loop) by < e s c p > / FSM Team | Music by https://www.free-stock-music.com / CC BY 4.0",url:"https://www.free-stock-music.com/music/fsm-team/mp3/fsm-team-nightwalker-loop.mp3"},
+ {id:"asmr_sea_organ",label:"ASMR：The Sea Organ Of Zadar / FSM Team",credit:"The Sea Organ Of Zadar by FSM Team | Music by https://www.free-stock-music.com / CC BY 4.0",url:"https://www.free-stock-music.com/music/fsm-team/mp3/the-sea-organ-of-zadar.mp3"},
+ {id:"asmr_alex_lullaby",label:"ASMR：Lullaby / Alex-Productions",credit:"Lullaby by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 3.0 Unported License (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/deed.en_US",url:"https://www.free-stock-music.com/music/alex-productions/mp3/alex-productions-lullaby.mp3"},
+ {id:"asmr_japanese_garden",label:"ASMR：日本庭園 (Japanese Garden) / Alex-Productions",credit:"日本庭園 (Japanese Garden) by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 3.0 Unported License (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/deed.en_US",url:"https://www.free-stock-music.com/music/alex-productions/mp3/alex-productions-japanese-garden.mp3"},
+ {id:"asmr_winter_spa",label:"ASMR：Winter Spa / Alex-Productions",credit:"Winter Spa by Alex-Productions | https://onsound.eu/ / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 3.0 Unported License (CC BY 3.0) https://creativecommons.org/licenses/by/3.0/deed.en_US",url:"https://www.free-stock-music.com/music/alex-productions/mp3/alex-productions-winter-spa.mp3"},
+ {id:"asmr_dream_state",label:"ASMR：Dream State / Purrple Cat",credit:"Dream State — Music: Purrple Cat (purrplecat.com), licensed under CC BY 4.0",url:"https://purrplecat-audio.pages.dev/audio/sleep-tight/06-dream-state.mp3"},
+ {id:"asmr_fading",label:"ASMR：Fading / Purrple Cat",credit:"Fading — Music: Purrple Cat (purrplecat.com), licensed under CC BY 4.0",url:"https://purrplecat-audio.pages.dev/audio/sleep-tight/04-fading.mp3"},
+ {id:"asmr_purrple_lullaby",label:"ASMR：Lullaby / Purrple Cat",credit:"Lullaby — Music: Purrple Cat (purrplecat.com), licensed under CC BY 4.0",url:"https://purrplecat-audio.pages.dev/audio/bloom/10-lullaby.mp3"},
+ {id:"asmr_things_keep_us",label:"ASMR：The Things That Keep Us Here / Scott Buckley",credit:"The Things That Keep Us Here by Scott Buckley | https://soundcloud.com/scottbuckley / Royalty Free Music by https://www.free-stock-music.com / Creative Commons / Attribution 4.0 International (CC BY 4.0) https://creativecommons.org/licenses/by/4.0/",url:"https://www.free-stock-music.com/music/scott-buckley/mp3/scott-buckley-the-things-that-keep-us-here.mp3"},
+ {id:"asmr_melancholic_trip",label:"ASMR：Melancholic Trip / FSM Team feat. < e s c p >",credit:"Melancholic Trip by | e s c p | https://www.escp.space https://escp-music.bandcamp.com / CC BY 4.0",url:"https://www.free-stock-music.com/music/fsm-team/mp3/melancholic-trip.mp3"},
+ {id:"asmr_madoromi_blanket",label:"ASMR：まどろみの毛布 / BGMOTION",credit:"BGM：「まどろみの毛布」 フリーBGMライブラリ BGMOTION https://bgm.kurashi-dougu-memo.com/tracks/madoromi-no-moufu",url:"https://bgm.kurashi-dougu-memo.com/_emdash/api/media/file/01M61WHPXS6NQ987YP0XD9013G.mp3"},
+ {id:"asmr_star_clock",label:"ASMR：眠れない夜の静かな星時計 / BGMOTION",credit:"BGM：「眠れない夜の静かな星時計」 フリーBGMライブラリ BGMOTION https://bgm.kurashi-dougu-memo.com/tracks/nemurenai-yoru-no-shizukana-hoshidokei",url:"https://bgm.kurashi-dougu-memo.com/_emdash/api/media/file/01M7SSKHJJR6HZ96PGN6ZMRTJA.mp3"},
+];
+const ALL_BGM_TRACKS=[...BGM_TRACKS,...STREAM_ASMR_TRACKS];
+function isAsmrTrackId(id){ return STREAM_ASMR_TRACKS.some(t=>t.id===id); }
+function bgmPlaylistFor(id){
+  if(isStreamPreset()&&streamBgmMode()==='asmr')return STREAM_ASMR_TRACKS;
+  if(isStreamPreset()&&streamBgmMode()==='auto')return BGM_TRACKS;
+  return isAsmrTrackId(id)?STREAM_ASMR_TRACKS:BGM_TRACKS;
+}
 let bgmAudio=null,bgmAudioTrack=null;
 let bgmCurrentTrack=null; // つなげ再生で今鳴っている曲（選択した曲から順に進む）
-// 配信用（?stream=1）だけBGMを別に選べる。既定は自動（12曲つなげ再生）で、
-// RUN!RUN!RUN!だけが流れ続けない形。曲を選んだらその曲をループ、オフも選べる。
+// 配信用（?stream=1）だけBGMを別に選べる。既定はASMR自動（眠くなる12曲つなげ再生）。
+// 通常12曲の自動再生も残し、曲を選んだらその曲をループ、オフも選べる。
 // 通常モードのBGM設定（bgmTrack/bgmLoop）には触らない。
 function isStreamPreset(){ return !!(document.body&&document.body.classList.contains('streamPreset')); }
-function streamBgmMode(){ return settings.streamBgmTrack||'auto'; }
-function bgmLoopEffective(){ return isStreamPreset()?streamBgmMode()!=='auto':!!settings.bgmLoop; }
+function streamBgmMode(){ return settings.streamBgmTrack||'asmr'; }
+function bgmLoopEffective(){ return isStreamPreset()?(streamBgmMode()!=='auto'&&streamBgmMode()!=='asmr'):!!settings.bgmLoop; }
 function bgmEffectiveOn(){ return isStreamPreset()?streamBgmMode()!=='off':(settings.bgmOn&&settings.bgmTrack!=='off'); }
 function bgmInitialTrackId(){
   if(isStreamPreset()){
     const m=streamBgmMode();
+    if(m==='asmr')return STREAM_ASMR_TRACKS[Math.floor(Math.random()*STREAM_ASMR_TRACKS.length)].id; // 開くたび違うASMR曲から始まる
     if(m==='auto')return BGM_TRACKS[Math.floor(Math.random()*BGM_TRACKS.length)].id; // 開くたび違う曲から始まる
     return m;
   }
@@ -4627,8 +4653,14 @@ function bgmInitialTrackId(){
 function ensureBgmCurrentTrack(){
   try{
     if(bgmCurrentTrack&&bgmTrackInfo(bgmCurrentTrack)){
-      if(isStreamPreset()&&streamBgmMode()!=='auto'&&streamBgmMode()!=='off'&&bgmCurrentTrack!==streamBgmMode())
-        bgmCurrentTrack=streamBgmMode();
+      if(isStreamPreset()){
+        const m=streamBgmMode();
+        if(m!=='auto'&&m!=='asmr'&&m!=='off'&&bgmCurrentTrack!==m)bgmCurrentTrack=m;
+        else if(m==='asmr'&&!isAsmrTrackId(bgmCurrentTrack))
+          bgmCurrentTrack=STREAM_ASMR_TRACKS[Math.floor(Math.random()*STREAM_ASMR_TRACKS.length)].id;
+        else if(m==='auto'&&isAsmrTrackId(bgmCurrentTrack))
+          bgmCurrentTrack=BGM_TRACKS[Math.floor(Math.random()*BGM_TRACKS.length)].id;
+      }
       return bgmCurrentTrack;
     }
     const id=bgmInitialTrackId();
@@ -4639,9 +4671,10 @@ function ensureBgmCurrentTrack(){
 function syncStreamCredit(){
   try{
     const info=bgmEffectiveOn()?bgmTrackInfo(ensureBgmCurrentTrack()):null;
-    const bgmLine=info?('BGM：'+info.credit):'BGM：オフ';
+    const bgmLine=info?(info.credit.startsWith('BGM：')?info.credit:'BGM：'+info.credit):'BGM：オフ';
     const el=document.getElementById('streamCredit');
-    if(el)el.innerHTML='キーボード音：OtoLogic「PC-Keyboard06」<br>マウス音：OtoLogic「PC-Mouse06」（CC BY 4.0）<br>'+bgmLine;
+    const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if(el)el.innerHTML='キーボード音：OtoLogic「PC-Keyboard06」<br>マウス音：OtoLogic「PC-Mouse06」（CC BY 4.0）<br>'+esc(bgmLine);
     const pc=document.getElementById('streamBgmCredit');
     if(pc)pc.textContent=bgmLine;
   }catch(e){}
@@ -4651,7 +4684,7 @@ function syncStreamBgmSelect(){
     const sel=document.getElementById('streamBgmSelect');
     if(sel){
       if(!sel.options.length){
-        const opts=[['auto','自動（12曲つなげ再生）'],...BGM_TRACKS.map(t=>[t.id,t.label]),['off','オフ']];
+        const opts=[['asmr','ASMR自動（12曲）'],['auto','自動（通常12曲）'],...STREAM_ASMR_TRACKS.map(t=>[t.id,t.label]),...BGM_TRACKS.map(t=>[t.id,t.label]),['off','オフ']];
         for(const [v,label] of opts){
           const o=document.createElement('option');o.value=v;o.textContent=label;sel.appendChild(o);
         }
@@ -4662,31 +4695,33 @@ function syncStreamBgmSelect(){
   }catch(e){}
 }
 function setStreamBgmTrack(id){
-  if(id!=='auto'&&id!=='off'&&!bgmTrackInfo(id))id='auto';
+  if(id!=='auto'&&id!=='asmr'&&id!=='off'&&!bgmTrackInfo(id))id='asmr';
   settings.streamBgmTrack=id;
+  settings.streamAsmrMigrated=true; // 本人が選んだ配信用BGMを次回も尊重する
   storageSet(SETTINGS_KEY,settings);
-  bgmFileMissing=false;
+  bgmFileMissing=false; bgmFailStreak=0;
   if(id==='off'){ stopBgm(); }
   else{
-    if(id!=='auto')bgmCurrentTrack=id; // 選んだ曲から始める。自動は今の曲からつなげ再生
-    else ensureBgmCurrentTrack();
+    if(id!=='auto'&&id!=='asmr')bgmCurrentTrack=id; // 選んだ曲から始める
+    else ensureBgmCurrentTrack(); // 自動/ASMR自動は同じ系統の今の曲からつなげ再生
     bgmAudioTrack=null;
     initAudio(); updateBgm();
   }
   syncStreamBgmSelect(); syncBgmStatus();
 }
 function nextStreamBgm(){
-  if(streamBgmMode()==='off'){ setStreamBgmTrack('auto'); return; }
-  const next=bgmNextTrackId(ensureBgmCurrentTrack()||BGM_TRACKS[0].id);
-  if(streamBgmMode()==='auto'){
+  if(streamBgmMode()==='off'){ setStreamBgmTrack('asmr'); return; }
+  const next=bgmNextTrackId(ensureBgmCurrentTrack()||STREAM_ASMR_TRACKS[0].id);
+  if(streamBgmMode()==='auto'||streamBgmMode()==='asmr'){
     bgmCurrentTrack=next; bgmAudioTrack=null; bgmFileMissing=false;
     initAudio(); updateBgm(); syncStreamBgmSelect(); syncBgmStatus();
   }else setStreamBgmTrack(next);
 }
 const bgmPreloaded=new Set();
 function bgmNextTrackId(id){
-  const i=BGM_TRACKS.findIndex(t=>t.id===id);
-  return BGM_TRACKS[(i+1+BGM_TRACKS.length)%BGM_TRACKS.length].id;
+  const list=bgmPlaylistFor(id);
+  const i=list.findIndex(t=>t.id===id);
+  return list[(i+1+list.length)%list.length].id;
 }
 function loadBgmData(info,onload,onerror){
   // 長い曲はbase64を複数ファイル（bgm/<id>-1.js ...）に分けて置き、全部読んでからつなぐ。
@@ -4724,7 +4759,7 @@ function preloadNextBgm(id){
   const next=bgmNextTrackId(id);
   if((window.__BGM_DATA||{})[next]||bgmPreloaded.has(next))return;
   bgmPreloaded.add(next);
-  const info=bgmTrackInfo(next); if(!info)return;
+  const info=bgmTrackInfo(next); if(!info||info.url)return; // 外部MP3は再生時に読み込む
   loadBgmData(info,()=>{},()=>bgmPreloaded.delete(next));
 }
 function advanceBgmPlaylist(){
@@ -4737,12 +4772,17 @@ function advanceBgmPlaylist(){
   syncBgmSelect();
   updateBgm();
 }
-function bgmTrackInfo(id){ return BGM_TRACKS.find(t=>t.id===id)||null; }
-if(settings.bgmTrack!=='off'&&!bgmTrackInfo(settings.bgmTrack)) // 旧設定の合成BGM('synth')もここで既定曲へ移行
+function bgmTrackInfo(id){ return ALL_BGM_TRACKS.find(t=>t.id===id)||null; }
+if(settings.bgmTrack!=='off'&&(!bgmTrackInfo(settings.bgmTrack)||isAsmrTrackId(settings.bgmTrack))) // ASMR曲は配信用だけ。通常BGMには入れない
   settings.bgmTrack=settings.bgmOn===false?'off':'cyber16';
 settings.bgmOn=settings.bgmTrack!=='off';
-if(settings.streamBgmTrack!=='auto'&&settings.streamBgmTrack!=='off'&&!bgmTrackInfo(settings.streamBgmTrack))
-  settings.streamBgmTrack='auto'; // 配信用BGMの既定は自動（12曲つなげ再生）
+if(settings.streamBgmTrack!=='auto'&&settings.streamBgmTrack!=='asmr'&&settings.streamBgmTrack!=='off'&&!bgmTrackInfo(settings.streamBgmTrack))
+  settings.streamBgmTrack='asmr'; // 配信用BGMの既定はASMR自動（眠くなる12曲つなげ再生）
+// 旧版で通常12曲の自動再生だった保存設定は、今回だけASMR自動へ移す。
+// 右上「音量」で通常自動や1曲を選べば、その選択を次回も尊重する。
+if(settings.streamBgmTrack==='auto'&&!settings.streamAsmrMigrated){
+  settings.streamBgmTrack='asmr'; settings.streamAsmrMigrated=true;
+}
 function syncBgmStatus(){
   const el=document.getElementById('bgmStatus');
   if(!el)return;
@@ -4781,9 +4821,15 @@ function bgmIsPlaying(){
   if(!bgmEffectiveOn()||bgmFileMissing)return true;
   return !!(bgmAudio&&!bgmAudio.paused&&bgmAudioTrack===ensureBgmCurrentTrack());
 }
+let bgmFailStreak=0;
 function mp3BgmFailed(trackId){
   // 古い曲の読み込みエラーで、今選んでいる曲まで失敗扱いにしない
   if(ensureBgmCurrentTrack()!==trackId||bgmFileMissing)return;
+  // 配信用の自動/ASMR自動では、読めない曲があっても止まらず次の曲へ進む。
+  if(isStreamPreset()&&(streamBgmMode()==='auto'||streamBgmMode()==='asmr')&&++bgmFailStreak<12){
+    bgmCurrentTrack=bgmNextTrackId(trackId); bgmAudioTrack=null;
+    syncStreamBgmSelect(); updateBgm(); return;
+  }
   bgmFileMissing=true; stopMp3Bgm(); syncBgmSelect(); updateBgm();
 }
 function updateMp3Bgm(){
@@ -4792,14 +4838,18 @@ function updateMp3Bgm(){
   if(!info)return false;
   if(!bgmAudio){ bgmAudio=new Audio(); bgmAudio.loop=bgmLoopEffective(); bgmAudio.preload='auto';
     bgmAudio.addEventListener('error',()=>mp3BgmFailed(bgmAudioTrack));
-    bgmAudio.addEventListener('ended',advanceBgmPlaylist); }
+    bgmAudio.addEventListener('playing',()=>{bgmFailStreak=0;}); bgmAudio.addEventListener('ended',advanceBgmPlaylist); }
   if(bgmAudioTrack!==info.id){
     bgmAudioTrack=info.id;
     try{ bgmAudio.pause(); }catch(e){}
-    // BGMはbase64テキストのJS（bgm/<id>.js）として置き、読み込んでから再生する。
+    if(info.url){ // 配信用ASMRは公式配布元のMP3を直接再生する
+      bgmAudio.src=info.url; try{bgmAudio.currentTime=0;}catch(e){} bgmAudio.load();
+    }
+    // 通常BGMはbase64テキストのJS（bgm/<id>.js）として置き、読み込んでから再生する。
     // GitHub Pages等でバイナリを直接置けない経路でも全曲が鳴る形。長い曲は分割ファイル。
-    const data=(window.__BGM_DATA||{})[info.id];
-    if(data){ bgmAudio.src=data; try{bgmAudio.currentTime=0;}catch(e){} bgmAudio.load(); }
+    else if((window.__BGM_DATA||{})[info.id]){
+      bgmAudio.src=window.__BGM_DATA[info.id]; try{bgmAudio.currentTime=0;}catch(e){} bgmAudio.load();
+    }
     else{
       const trackId=info.id;
       loadBgmData(info,
@@ -12302,7 +12352,7 @@ window.OneHitArena={
   audioPeak:()=>{ if(!audioAnalyser)return 0; const d=new Float32Array(audioAnalyser.fftSize);
     audioAnalyser.getFloatTimeDomainData(d); let m=0; for(const v of d)m=Math.max(m,Math.abs(v)); return m; },
   bgmState:()=>({on:settings.bgmOn,track:settings.bgmTrack,streamTrack:settings.streamBgmTrack,currentTrack:bgmCurrentTrack,loopEffective:bgmLoopEffective(),effectiveOn:bgmEffectiveOn(),streamCredit:(document.getElementById('streamCredit')||{}).textContent||'',streamOptions:[...(document.getElementById('streamBgmSelect')||{options:[]}).options].map(o=>o.value),
-    tracks:[...BGM_TRACKS.map(t=>t.id),'off'],
+    tracks:[...BGM_TRACKS.map(t=>t.id),'off'],asmrTracks:STREAM_ASMR_TRACKS.map(t=>t.id),
     playing:!!(bgmAudio&&!bgmAudio.paused), fileMissing:bgmFileMissing,
     mp3Track:bgmAudioTrack,mp3Time:bgmAudio?+bgmAudio.currentTime.toFixed(2):0,
     mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null,mp3Loop:bgmAudio?bgmAudio.loop:null,mp3Duration:bgmAudio&&isFinite(bgmAudio.duration)?+bgmAudio.duration.toFixed(1):null}),
@@ -12543,8 +12593,9 @@ try{
     if(qp.get('dopa')==='1')settings.dopaMode=true;
     if(qp.get('bgm')==='off'){ settings.bgmOn=false; settings.bgmTrack='off'; settings.streamBgmTrack='off'; }
     else if(qp.get('bgm')==='auto')settings.streamBgmTrack='auto';
+    else if(qp.get('bgm')==='asmr')settings.streamBgmTrack='asmr';
     else if(qp.get('bgm')&&bgmTrackInfo(qp.get('bgm')))settings.streamBgmTrack=qp.get('bgm');
-    if(settings.streamBgmTrack==='auto'){ bgmCurrentTrack=null; bgmAudioTrack=null; } // 自動は開くたび違う曲から
+    if(settings.streamBgmTrack==='auto'||settings.streamBgmTrack==='asmr'){ bgmCurrentTrack=null; bgmAudioTrack=null; } // 自動は開くたび違う曲から
     syncStreamBgmSelect();
     const bv=Number(qp.get('bgmvol')),sv=Number(qp.get('sfxvol'));
     if(qp.has('bgmvol')&&isFinite(bv))settings.bgmVolume=clamp(Math.round(bv),0,150);
