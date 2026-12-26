@@ -50,7 +50,7 @@
   /* ボタン配置設定: 編集中は実物のボタンをドラッグできる */
   #game.layoutEditing .touch { z-index:16; outline:2px dashed rgba(255,226,89,.9); outline-offset:3px; cursor:grab; }
   #game.layoutEditing .touch.dragging { outline-style:solid; background-color:rgba(255,226,89,.28); }
-  #layoutOverlay { position:absolute; inset:0; z-index:12; background:rgba(5,8,25,.55); border-radius:10px; color:#fff; pointer-events:none; }
+  #layoutOverlay { position:absolute; inset:0; z-index:22; background:rgba(5,8,25,.55); border-radius:10px; color:#fff; pointer-events:none; }
   #layoutPanel { position:absolute; left:50%; top:4%; transform:translateX(-50%); width:min(620px,92%); text-align:center; background:rgba(10,16,44,.88); border:2px solid rgba(255,255,255,.35); border-radius:16px; padding:10px 14px; pointer-events:auto; }
   #layoutPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:2px; }
   #layoutPanel p { font-size:clamp(10px,1.7cqw,13px); color:#cfdcff; line-height:1.45; }
@@ -180,6 +180,10 @@
   #lobbyRank { margin-top:2px; font-size:clamp(12px,1.8cqw,16px); font-weight:bold; color:#ffe9a8; }
   #lobbyEquipList { margin-top:6px; display:flex; flex-direction:column; gap:4px; font-size:clamp(11px,1.55cqw,14px); line-height:1.35; }
   #lobbyEquipList b { color:#8df5ff; }
+  #lobbyPanel #learnInfo { margin-top:8px; font-size:clamp(10px,1.4cqw,12px); line-height:1.45; color:#cfdcff; }
+  #lobbyPanel #trainCountRow { justify-content:center; }
+  #lobbyPanel #trainProgressWrap { margin-left:auto; margin-right:auto; }
+  #lobbyPanel #trainStatus { text-align:center; }
   #lobbyCenter { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; }
   #lobbyPreview { width:min(100%,300px); height:auto; aspect-ratio:500/340; background:linear-gradient(180deg,#16265e,#0b1026); border:2px solid rgba(141,245,255,.5); border-radius:16px; }
   #lobbyCharName { font-size:clamp(13px,2cqw,18px); font-weight:bold; color:#ffe9a8; text-align:center; }
@@ -197,6 +201,35 @@
   #lobbyDiffRow .diffBtn { flex:1; padding:5px 4px; font-size:clamp(11px,1.5cqw,13px); }
   #lobbyFoot { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   #lobbyFoot .smallBtn { font-size:clamp(12px,1.7cqw,15px); padding:6px 18px; min-height:36px; }
+  /* タイトル廃止でロビーが入口。鍛える等も入れて844x390に収める */
+  #lobbyPanel { gap:4px; padding:6px 10px; overflow:hidden; }
+  #lobbyMain { min-height:0; }
+  .lobbyCard { overflow:hidden; padding:8px 10px; }
+  #lobbyPreview { width:min(100%,250px); }
+  .lobbyModeBtn { min-height:34px; padding:4px 9px; }
+  #lobbyModes { gap:4px; align-content:start; }
+  #lobbyModes #trainCountRow { grid-column:1/-1; flex-wrap:nowrap; gap:4px; margin:0; }
+  #lobbyModes #trainCountRow .smallBtn { font-size:11px; padding:5px 8px; white-space:nowrap; }
+  #lobbyModes #trainProgressWrap { grid-column:1/-1; width:100%; margin:0; }
+  #lobbyModes #trainStatus { grid-column:1/-1; min-height:0; font-size:10px; }
+  #lobbyFoot { flex-wrap:nowrap; }
+  #lobbyFoot .smallBtn { min-height:32px; padding:4px 14px; white-space:nowrap; }
+  #lobbyHead h2 { font-size:19px; }
+  .lobbyPill { font-size:11px; padding:3px 10px; }
+  #buildVersion { font-size:10px !important; }
+  #lobbyProfileName { font-size:16px; } #lobbyRank { font-size:13px; }
+  #lobbyEquipList { font-size:11px; gap:2px; margin-top:4px; }
+  #lobbyPanel #learnInfo { font-size:10px; margin-top:5px; line-height:1.35; }
+  #lobbyPreview { width:min(100%,205px); }
+  #lobbyCharName { font-size:13px; }
+  #lobbyModes h3 { font-size:13px; }
+  .lobbyModeBtn { font-size:13px; min-height:30px; padding:3px 8px; border-radius:11px; }
+  .lobbyModeBtn small { font-size:9px; }
+  #lobbyDiffRow .diffBtn { font-size:11px; padding:3px 4px; min-height:26px; }
+  #lobbyModes #trainCountRow .smallBtn { font-size:10px; padding:3px 6px; min-height:24px; }
+  #lobbyModes #trainCountRow span { font-size:10px !important; white-space:nowrap; }
+  #lobbyFoot .smallBtn { font-size:12px; min-height:28px; padding:3px 12px; }
+
   .hidden { display:none !important; }
 </style>
 </head>
@@ -209,22 +242,7 @@
     <div id="btnJump" class="touch btn">ジャンプ</div>
     <div id="btnDash" class="touch btn">ダッシュ</div>
     <div id="btnBlock" class="touch btn">カウンター</div>
-    <div id="overlay">
-      <h1>ONE SHOT</h1>
-      <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-oneshot-randomcpu</div>
-      <div id="learnInfo">CPU学習 Lv1</div>
-      <div class="btnRow" id="diffRow">
-        <button class="smallBtn diffBtn" data-diff="normal">通常CPU</button>
-        <button class="smallBtn diffBtn" data-diff="learn">癖を学ぶCPU</button>
-        <button class="smallBtn diffBtn" data-diff="strongest">最強CPU</button>
-      </div>
-      <button id="startBtn">対戦スタート</button>
-      <div class="btnRow">
-        <button class="smallBtn" id="practiceBtn" style="font-size:13px;padding:7px 18px">訓練場（キャラコン練習）</button>
-        <button class="smallBtn" id="onlineBtn" style="font-size:13px;padding:7px 18px">オンライン対戦</button>
-        <button class="smallBtn" id="spectateBtn" style="font-size:13px;padding:7px 18px;border-color:#8df5ff;background:rgba(80,200,255,.28)">ボット同士の対戦（最強CPU同士を観る）</button>
-        <button class="smallBtn" id="streamBtn" style="font-size:13px;padding:7px 18px;border-color:#ff8ad8;background:rgba(255,80,180,.30)">配信用CPU同士（見せプレイ）</button>
-      </div>
+    <div id="overlay" class="hidden">
       <div id="onlinePanel" class="hidden">
         <h2>オンライン対戦（1v1）</h2>
         <p>部屋を作った人がホスト（青・左）、参加した人がゲスト（ピンク・右）。判定はホスト側で行う。マップはホストの設定になる。</p>
@@ -240,7 +258,7 @@
           <button class="smallBtn" id="onlineCreateBtn">部屋を作る</button>
           <input id="onlineJoinCode" maxlength="6" placeholder="コード" autocomplete="off" autocapitalize="characters">
           <button class="smallBtn" id="onlineJoinBtn">コードで参加</button>
-          <button class="smallBtn" id="onlineCancelBtn">タイトルへ戻る</button>
+          <button class="smallBtn" id="onlineCancelBtn">ロビーへ戻る</button>
         </div>
         <div id="onlineCode"></div>
         <div id="onlineStatus">部屋を作るか、相手の6文字コードを入れて参加しよう。まず直接接続を試して、ダメならサーバー経由に自動で切り替わる。</div>
@@ -258,21 +276,6 @@
           </div>
         </div>
       </div>
-      <div class="btnRow" id="trainCountRow">
-        <span style="font-size:13px;color:#ffe9a8;font-weight:bold">鍛える試合数</span>
-        <button class="smallBtn trainCountBtn" data-count="100">100試合</button>
-        <button class="smallBtn trainCountBtn" data-count="1000">1000試合</button>
-        <button class="smallBtn" id="trainBtn">CPU同士で鍛える（100試合）</button>
-        <button class="smallBtn hidden" id="trainStopBtn">鍛錬を止める</button>
-      </div>
-      <div class="btnRow">
-        <button class="smallBtn" id="lobbyBtn" style="font-size:14px;padding:8px 26px;border-color:#8df5ff;background:rgba(80,200,255,.30)">ロビーへ</button>
-        <button class="smallBtn" id="settingsBtn" style="font-size:13px;padding:7px 22px">設定</button>
-        <button class="smallBtn" id="lockerBtn" style="font-size:13px;padding:7px 22px;border-color:#ffe259;background:rgba(255,226,89,.22)">スキン／ショップ</button>
-        <button class="smallBtn" id="preregBtn" style="font-size:13px;padding:7px 22px;border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
-      </div>
-      <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
-      <div id="trainStatus"></div>
     </div>
 
     <div id="lobbyPanel" class="hidden">
@@ -281,7 +284,7 @@
         <div class="lobbyMeta">
           <span class="lobbyPill" id="lobbyCoins">コイン ∞</span>
           <span class="lobbyPill green" id="lobbyPreregCount">事前登録 … 人</span>
-          <button class="smallBtn" id="lobbyBackBtn" style="font-size:13px;padding:7px 18px">タイトルへ</button>
+          <div id="buildVersion" style="font-size:10px;color:#8df5ff;font-weight:bold">v2026.12.25-oneshot-randomcpu</div>
         </div>
       </div>
       <div id="lobbyMain">
@@ -289,6 +292,7 @@
           <div id="lobbyProfileName">あなた</div>
           <div id="lobbyRank">ブロンズ 1000</div>
           <div id="lobbyEquipList"></div>
+          <div id="learnInfo">CPU学習 Lv1</div>
         </div>
         <div id="lobbyCenter">
           <canvas id="lobbyPreview" width="500" height="340"></canvas>
@@ -307,6 +311,15 @@
           <button class="lobbyModeBtn" id="lobbyRoomBtn">ルームコード<small>部屋／コード参加</small></button>
           <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
           <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
+      <div class="btnRow" id="trainCountRow">
+        <span style="font-size:13px;color:#ffe9a8;font-weight:bold">鍛錬</span>
+        <button class="smallBtn trainCountBtn" data-count="100">100試合</button>
+        <button class="smallBtn trainCountBtn" data-count="1000">1000試合</button>
+        <button class="smallBtn" id="trainBtn">鍛える（100試合）</button>
+        <button class="smallBtn hidden" id="trainStopBtn">鍛錬を止める</button>
+      </div>
+      <div id="trainProgressWrap" class="hidden"><div id="trainProgressBar"></div></div>
+      <div id="trainStatus"></div>
         </div>
       </div>
       <div id="lobbyFoot">
@@ -314,6 +327,7 @@
         <button class="smallBtn" id="lobbySettingsBtn">設定</button>
         <button class="smallBtn" id="lobbyPreregBtn" style="border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
         <button class="smallBtn" id="lobbyStreamBtn" style="border-color:#ff8ad8;background:rgba(255,80,180,.25)">配信用CPU同士</button>
+        <button class="smallBtn" id="lobbyFullscreenBtn">全画面</button>
       </div>
     </div>
     <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
@@ -396,6 +410,7 @@
         <button class="smallBtn" id="jumpBtnToggle">ジャンプボタン：表示</button>
         <button class="smallBtn" id="layoutBtn">ボタン配置</button>
         <button class="smallBtn" id="attackModeToggle">攻撃：スティック</button>
+        <button class="smallBtn" id="tapAimToggle">タップエイム：オン</button>
         <button class="smallBtn" id="keyBindBtn">キー設定</button>
       </div>
       <div class="btnRow" id="mapBgmRow">
@@ -451,12 +466,12 @@
         <button class="smallBtn" id="keyBindCloseBtn">閉じる</button>
       </div>
     </div>
-    <button id="stopBtn" class="hidden">タイトルへ</button>
+    <button id="stopBtn" class="hidden">ロビーへ</button>
     <div id="endPanel" class="hidden">
       <div id="rankResult" class="hidden" style="position:absolute;left:50%;top:-54px;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:bold;color:#ffe259;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <button id="rematchBtn">再戦</button>
       <button id="rewardedBtn">広告を見て +100コイン</button>
-      <button id="backTitleBtn">タイトルへ戻る</button>
+      <button id="backTitleBtn">ロビーへ戻る</button>
       <div id="rewardedStatus"></div>
     </div>
     <button id="practiceTurretBtn" class="hidden">練習装置：オン</button>
@@ -486,7 +501,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-lobby';
+const BUILD_VERSION='v2026.12.26-lobby-start';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -796,25 +811,28 @@ addEventListener('pointerup',e=>{
 },true);
 const touch={x:0,y:0,jump:false,dash:false,shoot:false,counter:false,jumpPulseUntil:0,shootQueued:false,counterQueued:false,aimX:0,aimY:0,aimActive:false};
 // スマホのタップエイム（2026-12-26 本人指示「スマホ版たっぷで銃の向きかえれるようにして」
-// 「they are comingみたいなかんじ」）。They Are Coming式に、ボタン以外の画面を
-// タップした方向へ銃を向けて撃つ。左スティック移動・右ボタンはそのまま。
-// 狙いスティックを倒している間はそちら優先。タップ方向は次に変えるまで保持。
-const tapAim={active:false,x:1,y:0,wx:0,wy:0,at:0,pointerId:null,held:false};
+// 「they are comingみたいなかんじ」「スマホのタップ操作パソコンみたいにして」）。
+// PCのマウス操作と同じ感覚にする: タップ位置＝マウスカーソル位置として
+// 画面座標(gx,gy)で保持し、毎フレーム自キャラからカーソルへの方向へ狙う。
+// 押しっぱなし＝左クリック長押しで撃ち続け、ドラッグでカーソルが追従する。
+// 指を離してもカーソル位置は残る（マウスカーソルがその場に残るのと同じ）。
+// 左スティック移動・右ボタンはそのまま。狙いスティックを倒している間はそちら優先。
+// 設定「タップエイム」でON/OFFできる（既定オン）。
+let tapAimEnabled=true; // 設定読み込み後に同期
+const tapAim={active:false,gx:W/2,gy:H/2,at:0,pointerId:null,held:false};
+function tapWorldPos(){
+  return {x:camCX+(tapAim.gx-W/2)/camScale, y:camTop+tapAim.gy/camScale};
+}
 function updateTapAim(e){
   if(!mouseRect)mouseRect=cv.getBoundingClientRect();
   const r=mouseRect;if(!r.width||!r.height)return false;
   const u=(e.clientX-r.left)/r.width, v=(e.clientY-r.top)/r.height;
-  const gx=(rotated?v:u)*W, gy=(rotated?(1-u):v)*H;
-  const wx=camCX+(gx-W/2)/camScale, wy=camTop+gy/camScale;
-  const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
-  if(!self)return false;
-  const dx=wx-(self.x+self.w/2), dy=wy-(self.y+27), m=Math.hypot(dx,dy);
-  if(m<6)return false;
-  tapAim.active=true;tapAim.x=dx/m;tapAim.y=dy/m;tapAim.wx=wx;tapAim.wy=wy;tapAim.at=performance.now();
+  tapAim.gx=(rotated?v:u)*W; tapAim.gy=(rotated?(1-u):v)*H;
+  tapAim.active=true;tapAim.at=performance.now();
   return true;
 }
 addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch')return;
+  if(e.pointerType!=='touch'||!tapAimEnabled)return;
   if(typeof mode==='undefined'||mode==='spectate')return;
   if(typeof overlayEl!=='undefined'&&overlayEl&&!overlayEl.classList.contains('hidden'))return;
   if(e.target&&e.target.closest&&
@@ -1003,8 +1021,14 @@ function playerInput(){
   let aim={active:false,x:0,y:0};
   if(attackMode!=='button'&&touch.aimActive){
     aim={active:true,x:touch.aimX||0,y:touch.aimY||0};
-  }else if(tapAim.active){
-    aim={active:true,x:tapAim.x,y:tapAim.y};
+  }else if(tapAimEnabled&&tapAim.active&&typeof p1!=='undefined'){
+    // PCマウスと同じく、カーソル位置から毎フレーム方向を出し直す
+    // （キャラやカメラが動いてもカーソルの場所を狙い続ける）
+    const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
+    const tw=tapWorldPos();
+    const dx=tw.x-(self.x+self.w/2), dy=tw.y-(self.y+27);
+    const m=Math.hypot(dx,dy);
+    if(m>4)aim={active:true,x:dx/m,y:dy/m};
   }else if(mouseAim.seen&&typeof p1!=='undefined'){
     const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
     const mw=mouseWorldPos();
@@ -1018,7 +1042,7 @@ function playerInput(){
     // 高く跳べる（はじいた瞬間だけ跳んで、入れっぱなしでは再発動しない）。
     jumpHeld:!!(jumpKey||jumpPulse||touch.y<-0.62/stickSensFactor()),
     dash:!!(actionDown('dash')||touch.dash),
-    shoot:!!(actionDown('shoot')||(keys.Mouse0&&!codeClaimedByOther('Mouse0','shoot'))||touch.shoot||tapAim.held||consumeShootQueue()),
+    shoot:!!(actionDown('shoot')||(keys.Mouse0&&!codeClaimedByOther('Mouse0','shoot'))||touch.shoot||(tapAimEnabled&&tapAim.held)||consumeShootQueue()),
     aimActive:aim.active,aimX:aim.x,aimY:aim.y,
     counter:!!(actionDown('counter')||touch.counter)};
 }
@@ -1298,9 +1322,11 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',bgmVolume:100,sfxVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
+if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
+tapAimEnabled=settings.tapAim;
 if(!MAPS.some(m=>m.id===settings.mapId))settings.mapId='arena';
 applyMap(settings.mapId);
 if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と別設定
@@ -1948,6 +1974,9 @@ function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
   const hand=animeHandPos(charSkin,r,p);
   // 奥の腕（元イラストの腕を切り分けて、少し上・後ろへずらして暗く）
   drawAnimeIllust(c,charSkin,0,p,r,'far');
+  // 手前の腕・手は武器より先に描く（2026-12-26 本人報告「武器の見た目が消えてる」対策。
+  // 腕レイヤーが武器を覆って消えたように見える組み合わせをなくす）
+  drawAnimeIllust(c,charSkin,0,p,r,'near');
   // 武器本体。武器ごとのグリップ中心が拳の中心に来るよう置く
   // （旧配置は全武器でグリップが拳の左上へずれ、銃が顔の高さに浮いていた）。
   const wsc=weaponScaleFor(weaponSkin)*(scaleMul||1);
@@ -1957,8 +1986,6 @@ function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
   drawAnimatedWeapon(c,weaponSkin,charSkin.dark||'#0d6e96',p,
     hand.x-grip[0]*wsc+((charSkin.img==='img_silver'?4:charSkin.img==='img_magical'?2:0)*(r.size/74)),hand.y-grip[1]*wsc,scaleMul); // 拳が体に近い2体だけ銃身後端が顔に被らないよう前へ
   c.restore();
-  // 手前の腕・手（元イラストそのまま。グリップの上に重なる）
-  drawAnimeIllust(c,charSkin,0,p,r,'near');
   // 顔は武器より前に出して常に見えるようにする
   drawAnimeFace(c,charSkin,p,r);
 }
@@ -2397,6 +2424,20 @@ function toggleAttackMode(){
   applyAttackModeSetting();
   playSfx('ui');
 }
+function applyTapAimSetting(){
+  tapAimEnabled=settings.tapAim!==false;
+  if(!tapAimEnabled){ tapAim.active=false;tapAim.held=false;tapAim.pointerId=null; }
+  const t=document.getElementById('tapAimToggle');
+  if(t){ t.textContent='タップエイム：'+(tapAimEnabled?'オン':'オフ');
+    t.classList.toggle('active',tapAimEnabled);
+    t.setAttribute('aria-pressed',tapAimEnabled?'true':'false'); }
+}
+function toggleTapAim(){
+  settings.tapAim=settings.tapAim===false?true:false;
+  storageSet(SETTINGS_KEY,settings);
+  applyTapAimSetting();
+  playSfx('ui');
+}
 let bgmFileMissing=false; // BGM別ファイルが読めない環境ではBGMを止める（合成BGMは廃止）
 function toggleBgm(){
   // 旧API互換: オフ⇔既定曲の切り替え
@@ -2472,7 +2513,7 @@ function closeLayoutEditor(save){
   gameEl.classList.remove('layoutEditing');
   syncLayoutSizeUI();
   document.getElementById('layoutOverlay').classList.add('hidden');
-  document.getElementById('overlay').classList.remove('hidden');
+  document.getElementById('overlay').classList.add('hidden'); // タイトル廃止: 戻り先はロビー／設定
   if(settingsOpen)document.getElementById('settingsPanel').classList.remove('hidden');
 applyLayout(settings.layout);
   applyJumpButtonSetting();
@@ -2519,10 +2560,7 @@ bindOnlineTap('onlineRankedBtn',()=>onlineMatchmake(true));
 bindOnlineTap('onlineBotBtn',()=>onlineBotMatch());
 bindOnlineTap('onlineCreateBtn',()=>onlineCreateRoom(0));
 bindOnlineTap('onlineJoinBtn',()=>onlineJoinRoom());
-bindOnlineTap('onlineCancelBtn',()=>{
-  onlineLeave();
-  document.getElementById('onlinePanel').classList.add('hidden');
-});
+bindOnlineTap('onlineCancelBtn',()=>{ onlineLeave(); });
 bindOnlineTap('onlineManualToggle',()=>{
   document.getElementById('onlineManual').classList.toggle('hidden');
 });
@@ -4139,7 +4177,7 @@ function startMatch(){
   startVsCount(1.5,2.4);
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='タイトルへ';
+  stopBtn.textContent='ロビーへ';
   stopBtn.classList.remove('hidden');
   updateLearnInfo();
   updateBgm();
@@ -4209,7 +4247,7 @@ function startSpectate(stream,auto){
   startVsCount(streamMode?(auto?0.9:1.2):1.2,(streamMode&&auto)?1.6:2.4); // 配信用は短めで流れを止めない
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='タイトルへ';
+  stopBtn.textContent='ロビーへ';
   stopBtn.classList.remove('hidden');
   updateBgm();
 }
@@ -4314,7 +4352,7 @@ function startPractice(){
   practicePrev=practiceSnapshot();
   document.getElementById('overlay').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='タイトルへ';
+  stopBtn.textContent='ロビーへ';
   stopBtn.classList.remove('hidden');
   const turretBtn=document.getElementById('practiceTurretBtn');
   turretBtn.textContent='練習装置：'+(practiceTurretOn?'オン':'オフ');
@@ -4341,16 +4379,18 @@ function updatePracticeTurret(dt){
 function stopToTitle(){
   streamMode=false;p1.showy=false;p2.showy=false;
   mode='player';gameEl.classList.remove('spectating');roundState='title';winner=null;
-  document.getElementById('stopBtn').textContent='タイトルへ';
+  document.getElementById('stopBtn').textContent='ロビーへ';
   p1.isCPU=false;p1.name='あなた';p2.isCPU=true;p2.name='CPU';
   p1.score=0;p2.score=0;resetPositions();
   document.getElementById('stopBtn').classList.add('hidden');
   document.getElementById('practiceTurretBtn').classList.add('hidden');
   document.getElementById('practiceDelayBtn').classList.add('hidden');
-  document.getElementById('overlay').classList.remove('hidden');
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('onlinePanel').classList.add('hidden');
   document.getElementById('endPanel').classList.add('hidden');
   updateLearnInfo();
   updateBgm();
+  openLobby(); // タイトル画面は廃止。戻り先はロビー（2026-12-26 本人指示「タイトルいらなくね」）
 }
 // 対戦終了画面のボタン（再戦／タイトルへ戻る）。
 // 勝敗が決まったら必ず中央に出し、それ以外の状態では隠す。
@@ -4556,7 +4596,7 @@ function startOnlineMatch(role){
   document.getElementById('practiceTurretBtn').classList.add('hidden');
   document.getElementById('practiceDelayBtn').classList.add('hidden');
   const stopBtn=document.getElementById('stopBtn');
-  stopBtn.textContent='タイトルへ';
+  stopBtn.textContent='ロビーへ';
   stopBtn.classList.remove('hidden');
   updateBgm();
 }
@@ -5533,8 +5573,9 @@ async function onlineJoinRoom(attempt,skipRelay){
 function onlineLeave(){
   onlineSend({t:'bye'});
   onlineCleanup();
-  if(mode==='online')stopToTitle();
-  onlineOpenPanel();
+  if(mode==='online')stopToTitle(); // ロビーへ戻る
+  else { document.getElementById('overlay').classList.add('hidden');
+    document.getElementById('onlinePanel').classList.add('hidden');openLobby(); }
   onlineSetStatus('オンラインを出たよ。部屋を作るか、相手の6文字コードを入れて参加しよう。','');
 }
 // --- 手動コード交換（ブローカー不要の予備） ---
@@ -5886,9 +5927,9 @@ function onStartTap(e){
   fit();
   startMatch();
 }
-const startBtnEl=document.getElementById('startBtn');
-startBtnEl.addEventListener('pointerdown',onStartTap);
-startBtnEl.addEventListener('click',onStartTap);
+const startBtnEl=document.getElementById('startBtn'); // タイトル廃止で開始ボタンはロビーのCPU戦へ移行
+if(startBtnEl){ startBtnEl.addEventListener('pointerdown',onStartTap);
+  startBtnEl.addEventListener('click',onStartTap); }
 
 function burst(x,y,color,n,speed){
   if(simMode)return;
@@ -8548,7 +8589,7 @@ function drawAnimeCharacter(c,skin,anim,legSwing){
 
 function drawWeaponShape(c,skin,gripColor){
   const w=skin||WEAPON_SKINS[0];
-  c.save();
+  c.save();c.globalAlpha=1; // 前の演出の透明度を引き継いで武器が消えないように
   if(w.shape==='img'&&w.img){
     // 3D武器4種（横向きに焼いた絵。キャラとは別スキン）
     const im=WEAPON_IMGS[w.img];
@@ -9515,48 +9556,42 @@ function draw(){
   }else if(mode==='online'&&online.role==='guest'&&online.selfOff&&(online.selfOff.x||online.selfOff.y)){
     ctx.save();ctx.translate(online.selfOff.x,online.selfOff.y);drawFighter(p2);ctx.restore();
   }else drawFighter(p2);
-  // PCマウスエイム表示: 自キャラからマウス方向へ点線＋照準
-  if(mouseAim.seen&&mode!=='spectate'&&
-     overlayEl.classList.contains('hidden')&&
-     (roundState==='fight'||roundState==='count')){
-    const self=(mode==='online'&&online.role==='guest')?p2:p1;
-    if(self.alive){
-      const mw=mouseWorldPos();
-      const sx=self.x+self.w/2, sy=self.y+27;
-      const dx=mw.x-sx, dy=mw.y-sy, m=Math.hypot(dx,dy);
-      if(m>4){
-        ctx.save();
-        ctx.strokeStyle='rgba(255,226,89,.75)';ctx.lineWidth=2/camScale;
-        ctx.setLineDash([7/camScale,7/camScale]);
-        ctx.beginPath();ctx.moveTo(sx+dx/m*30,sy+dy/m*30);
-        ctx.lineTo(sx+dx/m*Math.min(m,150),sy+dy/m*Math.min(m,150));ctx.stroke();
-        ctx.setLineDash([]);
-        const cr=11/camScale;
-        ctx.beginPath();ctx.arc(mw.x,mw.y,cr,0,7);ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(mw.x-cr*1.5,mw.y);ctx.lineTo(mw.x-cr*0.45,mw.y);
-        ctx.moveTo(mw.x+cr*0.45,mw.y);ctx.lineTo(mw.x+cr*1.5,mw.y);
-        ctx.moveTo(mw.x,mw.y-cr*1.5);ctx.lineTo(mw.x,mw.y-cr*0.45);
-        ctx.moveTo(mw.x,mw.y+cr*0.45);ctx.lineTo(mw.x,mw.y+cr*1.5);
-        ctx.stroke();
-        ctx.restore();
+  // エイムカーソル表示（PCマウス／スマホのタップ共通）。
+  // 自キャラからカーソル方向へ点線＋照準。スマホはタップ位置が
+  // マウスカーソルの代わりで、指を離してもその場に残って見える。
+  {
+    const useTap=tapAimEnabled&&tapAim.active;
+    if((useTap||mouseAim.seen)&&mode!=='spectate'&&
+       overlayEl.classList.contains('hidden')&&
+       (roundState==='fight'||roundState==='count')){
+      const self=(mode==='online'&&online.role==='guest')?p2:p1;
+      if(self.alive){
+        const mw=useTap?tapWorldPos():mouseWorldPos();
+        const sx=self.x+self.w/2, sy=self.y+27;
+        const dx=mw.x-sx, dy=mw.y-sy, m=Math.hypot(dx,dy);
+        if(m>4){
+          const held=useTap&&tapAim.held;
+          ctx.save();
+          ctx.strokeStyle=held?'rgba(255,226,89,.95)':'rgba(255,226,89,.75)';
+          ctx.lineWidth=(held?2.6:2)/camScale;
+          ctx.setLineDash([7/camScale,7/camScale]);
+          ctx.beginPath();ctx.moveTo(sx+dx/m*30,sy+dy/m*30);
+          ctx.lineTo(sx+dx/m*Math.min(m,150),sy+dy/m*Math.min(m,150));ctx.stroke();
+          ctx.setLineDash([]);
+          // マウスカーソルみたいな照準（円＋十字＋中心点）
+          const cr=(held?12.5:11)/camScale;
+          ctx.beginPath();ctx.arc(mw.x,mw.y,cr,0,7);ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(mw.x-cr*1.5,mw.y);ctx.lineTo(mw.x-cr*0.45,mw.y);
+          ctx.moveTo(mw.x+cr*0.45,mw.y);ctx.lineTo(mw.x+cr*1.5,mw.y);
+          ctx.moveTo(mw.x,mw.y-cr*1.5);ctx.lineTo(mw.x,mw.y-cr*0.45);
+          ctx.moveTo(mw.x,mw.y+cr*0.45);ctx.lineTo(mw.x,mw.y+cr*1.5);
+          ctx.stroke();
+          ctx.fillStyle=held?'#ffe259':'rgba(255,226,89,.85)';
+          ctx.beginPath();ctx.arc(mw.x,mw.y,1.8/camScale,0,7);ctx.fill();
+          ctx.restore();
+        }
       }
-    }
-  }
-  // タップエイムの照準マーカー（タップした場所に短く出る）
-  if(tapAim.active&&mode!=='spectate'&&(roundState==='fight'||roundState==='count')){
-    const age=performance.now()-tapAim.at;
-    if(age<900){
-      ctx.save();ctx.globalAlpha=Math.max(0,1-age/900);
-      ctx.strokeStyle='#ffe259';ctx.lineWidth=2.4/camScale;
-      const cr=(13-age/900*4)/camScale;
-      ctx.beginPath();ctx.arc(tapAim.wx,tapAim.wy,cr,0,7);ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(tapAim.wx-cr*1.6,tapAim.wy);ctx.lineTo(tapAim.wx-cr*0.5,tapAim.wy);
-      ctx.moveTo(tapAim.wx+cr*0.5,tapAim.wy);ctx.lineTo(tapAim.wx+cr*1.6,tapAim.wy);
-      ctx.moveTo(tapAim.wx,tapAim.wy-cr*1.6);ctx.lineTo(tapAim.wx,tapAim.wy-cr*0.5);
-      ctx.moveTo(tapAim.wx,tapAim.wy+cr*0.5);ctx.lineTo(tapAim.wx,tapAim.wy+cr*1.6);
-      ctx.stroke();ctx.restore();
     }
   }
   for(const b of bullets){
@@ -9842,7 +9877,7 @@ function updateLearnInfo(){
     btn.classList.toggle('active',Number(btn.dataset.count)===settings.trainMatches);
   });
   const trainBtn=document.getElementById('trainBtn');
-  if(trainBtn)trainBtn.textContent='CPU同士で鍛える（'+settings.trainMatches+'試合）';
+  if(trainBtn)trainBtn.textContent='鍛える（'+settings.trainMatches+'試合）';
 }
 function updateTrainUI(done,total,msg){
   const wrap=document.getElementById('trainProgressWrap');
@@ -10118,6 +10153,10 @@ bindTitleTap('dopaModeToggle',()=>toggleDopaMode());
 document.getElementById('attackModeToggle').addEventListener('pointerdown',e=>{
   e.preventDefault();toggleAttackMode();
 });
+document.getElementById('tapAimToggle').addEventListener('pointerdown',e=>{
+  e.preventDefault();toggleTapAim();
+});
+applyTapAimSetting();
 document.getElementById('bgmSelect').addEventListener('change',e=>{
   setBgmTrack(e.target.value);
 });
@@ -10173,7 +10212,6 @@ addEventListener('keydown',e=>{
   }
   if(lockerOpen&&e.code==='Escape'){ closeLocker();return; }
   if(settingsOpen&&e.code==='Escape'){ closeSettings();return; }
-  if(typeof lobbyOpen!=='undefined'&&lobbyOpen&&e.code==='Escape'){ closeLobby();return; }
   if(e.code==='Escape'&&mode==='online')onlineLeave();
   else if(e.code==='Escape'&&(mode==='spectate'||mode==='practice'))stopToTitle();
 });
@@ -10646,7 +10684,7 @@ function lobbyToOnlinePanel(){
   updateRankInfo();
 }
 bindTitleTap('lobbyBtn',()=>openLobby());
-bindTitleTap('lobbyBackBtn',()=>{ closeLobby();playSfx('ui'); });
+bindTitleTap('lobbyFullscreenBtn',()=>{ toggleFullscreen(); });
 bindTitleTap('lobbyCpuBtn',()=>{ if(training)return;closeLobby();startMatch(); });
 bindTitleTap('lobbyQuickBtn',()=>{ lobbyToOnlinePanel();onlineMatchmake(false); });
 bindTitleTap('lobbyRankedBtn',()=>{ lobbyToOnlinePanel();onlineMatchmake(true); });
@@ -10729,6 +10767,7 @@ window.OneHitArena={
   settings:()=>JSON.parse(JSON.stringify(settings)),
   keyBinds:()=>Object.assign({},keyBinds),
   mouseAim:()=>({seen:mouseAim.seen,gx:mouseAim.gx,gy:mouseAim.gy,world:mouseWorldPos()}),
+  tapAimState:()=>({enabled:tapAimEnabled,active:tapAim.active,held:tapAim.held,gx:tapAim.gx,gy:tapAim.gy,world:tapWorldPos()}),toggleTapAim,
   playerInput:()=>playerInput(),
   layout:()=>JSON.parse(JSON.stringify(settings.layout)),
   layoutEditing:()=>layoutEditing,
@@ -10971,8 +11010,10 @@ try{
     if(qp.get('dopa')==='1')settings.dopaMode=true;
     if(qp.get('bgm')==='off'){ settings.bgmOn=false; settings.bgmTrack='off'; }
     startSpectate(true);
+  }else{
+    openLobby(); // 起動したらロビーから始まる（タイトル画面は廃止）
   }
-}catch(e){}
+}catch(e){ try{ openLobby(); }catch(e2){} }
 scheduleFrame();
 // rAFが止まった環境向けの保険: 0.5秒以上フレームが来なければ手動で1フレーム進める。
 // （通常時はrAFが回っているので何もしない）
