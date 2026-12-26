@@ -817,7 +817,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-cpu-noname';
+const BUILD_VERSION='v2026.12.26-slide-anim-all';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1960,9 +1960,17 @@ function animePose(f){
   if(f.slideT>0){
     p.state='slide';
     const k=Math.min(1,speed/600);
-    p.sy=0.84;p.sx=1.09;p.lean=-0.10*k;p.bob=1.0;
-    p.legSwing=Math.sin(p.runPhase)*0.4;p.hairLag=-2.2*k;p.airTrail=-vxLocal*0.002;
-    p.wx=-2.5*k;p.wy=-2;p.wrot=-0.28*k;
+    // スライディング専用コマ（12列目、サンタ含むイラスト全11体）に
+    // 滑っている間の動きを付ける（2026-12-26 本人確認「さんたすきんって
+    // スライディングアニメーションない？」）。入りで沈み、滑走中は
+    // 小さく揺れて、終わり際に起き上がり始める。見た目だけ。
+    const sp=clamp01(1-f.slideT/0.42); // 0=入り 1=終わり
+    const dip=Math.sin(Math.min(1,sp*1.15)*Math.PI);
+    const wob=Math.sin(now*26)*k*(1-sp*0.6);
+    p.sy=0.84-0.05*dip+0.012*wob;p.sx=1.09+0.04*dip-0.008*wob;
+    p.lean=(-0.10-0.07*dip)*k+0.018*wob;p.bob=1.0+2.2*dip+0.5*wob;
+    p.legSwing=Math.sin(p.runPhase)*0.4;p.hairLag=(-2.2-1.2*dip)*k;p.airTrail=-vxLocal*0.002;
+    p.wx=-2.5*k;p.wy=-2+1.4*dip+0.4*wob;p.wrot=(-0.28-0.10*dip)*k+0.03*wob;
   }else if(f.dashT>0||f.strafeT>0){
     p.state='dash';
     const dir=vxLocal>=0?1:-1,k=Math.min(1,Math.hypot(f.vx,f.vy)/700);
@@ -9374,7 +9382,7 @@ function drawCharHat(c,skin,anim){
 
 // アニメ風スキン：元の丸キャラの体に、髪・小さい目・衣装を乗せる。
 // 白目の大きな目は小さい画面で怖く見えるので、瞳だけの小さい目にする。
-function drawAnimeCharacter(c,skin,anim,legSwing){
+function drawAnimeCharacter(c,skin,anim,legSwing,sliding){
   if(!skin||!skin.anime)return;
   const hc=skin.hairColor||'#333333';
   const hd=skin.hairDark||'#1d1d2b';
@@ -9462,10 +9470,18 @@ function drawAnimeCharacter(c,skin,anim,legSwing){
     outfit==='miko'?'#c92f3d':
     outfit==='dress'?'#c93d7d':
     outfit==='idol'?'#ff5f9e':'#252038';
-  limb(-5,12,-5+lp,20,skin.dark||'#333344',6.4);
-  limb(6,12,6-lp,20,skin.dark||'#333344',6.4);
-  ellipse(-4+lp,21.5,4.6,2.8,shoeColor);
-  ellipse(7-lp,21.5,4.6,2.8,shoeColor);
+  if(sliding){
+    // スライディング: 前脚を前へ伸ばし、後脚は畳んで引きずる
+    limb(4,12,16,19,skin.dark||'#333344',6.4);
+    limb(-4,12,3,20.5,skin.dark||'#333344',6.4);
+    ellipse(18,19.5,5,2.8,shoeColor);
+    ellipse(4.5,21.5,4.6,2.6,shoeColor);
+  }else{
+    limb(-5,12,-5+lp,20,skin.dark||'#333344',6.4);
+    limb(6,12,6-lp,20,skin.dark||'#333344',6.4);
+    ellipse(-4+lp,21.5,4.6,2.8,shoeColor);
+    ellipse(7-lp,21.5,4.6,2.8,shoeColor);
+  }
 
   // ---- 後ろ腕 ----
   limb(-9,1,-15,8,skin.color,6.2);
@@ -10179,6 +10195,25 @@ function drawFighter(f){
     ctx.fillText('!',cx,wy+8);
     ctx.restore();
   }
+  // スライディングの土煙と速度線（全スキン共通。2026-12-26 追加）
+  if(f.slideT>0&&f.ground){
+    const dir=Math.sign(f.vx)||f.face,sk=Math.min(1,Math.abs(f.vx)/600);
+    ctx.save();ctx.lineCap='round';
+    for(let i=0;i<5;i++){
+      const ph=((timeMs/130)+i/5)%1;
+      const px2=cx-dir*(16+ph*46*sk),py2=f.y+f.h-2-ph*7-(i%3)*3;
+      ctx.globalAlpha=(1-ph)*0.5*sk;ctx.fillStyle='#ffffff';
+      ctx.beginPath();ctx.ellipse(px2,py2,4+ph*9,2+ph*3.4,0,0,7);ctx.fill();
+    }
+    ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2.4;
+    for(let i=0;i<3;i++){
+      const ph=((timeMs/110)+i/3)%1;
+      const ly=cy+6+i*8,lx=cx-dir*(20+ph*34*sk);
+      ctx.globalAlpha=(1-ph)*0.65*sk;
+      ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx-dir*(14+18*sk),ly);ctx.stroke();
+    }
+    ctx.restore();ctx.globalAlpha=1;
+  }
   ctx.save();ctx.translate(cx,cy);
   if(mode==='spectate'&&streamMode){ ctx.translate(0,-5);ctx.scale(1.20,1.20); } // 配信用だけ大きく（判定不変）
   const sliding=f.slideT>0;
@@ -10219,19 +10254,31 @@ function drawFighter(f){
   }else if(charSkin.anime){
     ctx.translate(0,28.5);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（足元は新しい判定下端）
     ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
-    drawAnimeCharacter(ctx,charSkin,f.anim,lp);
+    if(sliding)ctx.rotate(-0.16+Math.sin(timeMs/55)*0.02); // 後ろへ倒れて滑る
+    drawAnimeCharacter(ctx,charSkin,f.anim,sliding?0:lp,sliding);
   }else{
   ctx.translate(0,28.5);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（足元は新しい判定下端）
   ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
-  // legs + shoes
+  if(sliding)ctx.rotate(-0.16+Math.sin(timeMs/55)*0.02); // 後ろへ倒れて滑る
+  // legs + shoes（スライディング中は前脚を伸ばし後脚を畳む専用ポーズ）
   ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(-5,12);ctx.lineTo(-5+lp,21);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(6-lp,21);ctx.stroke();
-  ctx.fillStyle=charSkin.accent||'#ffe259';
-  ctx.beginPath();ctx.ellipse(-3+lp,22,5,2.8,0,0,7);ctx.fill();
-  ctx.beginPath();ctx.ellipse(8-lp,22,5,2.8,0,0,7);ctx.fill();
-  ctx.fillStyle='rgba(255,255,255,.75)';
-  ctx.fillRect(-7+lp,23.4,9,1.5);ctx.fillRect(4-lp,23.4,9,1.5);
+  if(sliding){
+    ctx.beginPath();ctx.moveTo(4,12);ctx.lineTo(16,19);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-4,12);ctx.lineTo(3,20.5);ctx.stroke();
+    ctx.fillStyle=charSkin.accent||'#ffe259';
+    ctx.beginPath();ctx.ellipse(18,19.5,5.4,2.8,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(4.5,21.5,5,2.6,0,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(13.5,20.9,9,1.5);ctx.fillRect(0.5,22.9,8,1.5);
+  }else{
+    ctx.beginPath();ctx.moveTo(-5,12);ctx.lineTo(-5+lp,21);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(6,12);ctx.lineTo(6-lp,21);ctx.stroke();
+    ctx.fillStyle=charSkin.accent||'#ffe259';
+    ctx.beginPath();ctx.ellipse(-3+lp,22,5,2.8,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.ellipse(8-lp,22,5,2.8,0,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    ctx.fillRect(-7+lp,23.4,9,1.5);ctx.fillRect(4-lp,23.4,9,1.5);
+  }
   // body（スキンで色・模様が変わる。判定・大きさは不変）
   const gradKey=charSkin.id+bodyColor+bodyDark;
   if(!f._grad||f._gradKey!==gradKey){ const gr=ctx.createLinearGradient(0,-21,0,16);
