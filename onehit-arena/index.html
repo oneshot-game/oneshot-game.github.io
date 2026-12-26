@@ -371,6 +371,11 @@
         <span class="volVal" id="sfxVolumeVal">100%</span>
       </div>
       <div class="volRow">
+        <label for="gunVolumeRange">銃声音量</label>
+        <input type="range" id="gunVolumeRange" min="0" max="150" step="5" value="100">
+        <span class="volVal" id="gunVolumeVal">100%</span>
+      </div>
+      <div class="volRow">
         <label for="killVolumeRange">キルモーション音量</label>
         <input type="range" id="killVolumeRange" min="0" max="150" step="5" value="100">
         <span class="volVal" id="killVolumeVal">100%</span>
@@ -504,7 +509,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-practice-center';
+const BUILD_VERSION='v2026.12.26-gun-volume';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1322,7 +1327,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
@@ -1333,6 +1338,7 @@ if(typeof settings.bgmOn!=='boolean')settings.bgmOn=true; // BGMは効果音と�
 if(typeof settings.bgmLoop!=='boolean')settings.bgmLoop=true; // 既定は1曲ループ（OFFで全曲つなげ再生）
 settings.bgmVolume=isFinite(settings.bgmVolume)?clamp(settings.bgmVolume,0,150):100;
 settings.sfxVolume=isFinite(settings.sfxVolume)?clamp(settings.sfxVolume,0,150):100;
+settings.gunVolume=isFinite(settings.gunVolume)?clamp(settings.gunVolume,0,150):100; // 銃声だけの音量（既定100%）
 settings.killVolume=isFinite(settings.killVolume)?clamp(settings.killVolume,0,150):100; // キルモーション音だけの音量（既定100%）
 settings.camFollow=isFinite(settings.camFollow)?clamp(settings.camFollow,0,150):100; // 視点の寄せ（既定100%、0で固定視点）
 if(typeof settings.muted!=='boolean')settings.muted=false;
@@ -2306,17 +2312,21 @@ function toggleSound(){
 // 保存済み設定が100%のままでも小さく聞こえ、設定スライダーで上げ直せる。
 function bgmVolumeMul(){ return settings.muted?0:settings.bgmVolume/100; }
 function sfxVolumeMul(){ return settings.muted?0:settings.sfxVolume/100; }
+function gunVolumeMul(){ return settings.muted?0:settings.gunVolume/100; }
 function killVolumeMul(){ return settings.muted?0:settings.killVolume/100; }
 function sfxBaseGain(){ return 0.58*sfxVolumeMul(); }
 function applyVolumeSetting(){
   const br=document.getElementById('bgmVolumeRange'),bv=document.getElementById('bgmVolumeVal');
   const sr=document.getElementById('sfxVolumeRange'),sv=document.getElementById('sfxVolumeVal');
+  const gr=document.getElementById('gunVolumeRange'),gv=document.getElementById('gunVolumeVal');
   const kr=document.getElementById('killVolumeRange'),kv=document.getElementById('killVolumeVal');
   const mt=document.getElementById('muteToggle');
   if(br)br.value=settings.bgmVolume;
   if(bv)bv.textContent=settings.bgmVolume+'%';
   if(sr)sr.value=settings.sfxVolume;
   if(sv)sv.textContent=settings.sfxVolume+'%';
+  if(gr)gr.value=settings.gunVolume;
+  if(gv)gv.textContent=settings.gunVolume+'%';
   if(kr)kr.value=settings.killVolume;
   if(kv)kv.textContent=settings.killVolume+'%';
   if(mt){ mt.textContent='ミュート：'+(settings.muted?'オン':'オフ');
@@ -2331,7 +2341,7 @@ function applyVolumeSetting(){
 }
 function setVolume(kind,val){
   const v=clamp(Math.round(val),0,150);
-  if(kind==='bgm')settings.bgmVolume=v;else if(kind==='kill')settings.killVolume=v;else settings.sfxVolume=v;
+  if(kind==='bgm')settings.bgmVolume=v;else if(kind==='gun')settings.gunVolume=v;else if(kind==='kill')settings.killVolume=v;else settings.sfxVolume=v;
   storageSet(SETTINGS_KEY,settings);
   applyVolumeSetting();
 }
@@ -3480,7 +3490,7 @@ function playSfx(name,opt){
           ruby_flint:0.87,rei_revolver:1.31,sora_raygun:2.00,kon_wa_pistol:1.91,xmas_snowman:2.24,trophy:0.88};
         if(weaponSampleBuf[wid]){ // 実楽器サンプル版（SSR・LEGENDのみ）。音量は効果音音量に追従し、連射でも割れない上限付き
           const wGain=audioCtx.createGain();
-          wGain.gain.value=Math.min(sfxVolumeMul(),1.20)*0.53*k;
+          wGain.gain.value=Math.min(sfxVolumeMul()*gunVolumeMul(),1.20)*0.53*k; // 銃声音量スライダー反映、効果音音量と合わせても合計1.20で頭打ち
           wGain.connect(audioClean||audioMaster);
           if(audioVerbIn)wGain.connect(audioVerbIn);
           const src=audioCtx.createBufferSource(); src.buffer=weaponSampleBuf[wid];
@@ -3491,7 +3501,7 @@ function playSfx(name,opt){
         loadWeaponSamples(); // 未読込なら従来合成で鳴らし、次回からサンプル
         // SSR・LEGEND以外は全部スタンダードと同じ音（2026-12-26 本人指示「SSR以外はスタンダードとおなじおとにして」）
         const synthWid=WEAPON_SAMPLE_B64[wid]?wid:'standard';
-        const wBus=audioCtx.createGain(); wBus.gain.value=(WEAPON_GAIN[synthWid]||1)*0.85; // 2026-12-26 本人指示で武器音を少し小さく
+        const wBus=audioCtx.createGain(); wBus.gain.value=(WEAPON_GAIN[synthWid]||1)*0.85*Math.min(gunVolumeMul(),sfxVolumeMul()>0?1.20/sfxVolumeMul():1.5); // 銃声音量反映（マスター側の効果音音量と合わせて合計1.20で頭打ち）・武器音は少し小さく
         wBus.connect(audioMaster); sfxBus=wBus;
         const bang=(v,lo,at)=>{ // 発砲の芯（武器ごとに重さ・鋭さを変える）
           sfxNoise(0.04,v,'highpass',1900*pk,900*pk,at||0);
@@ -10164,6 +10174,8 @@ bindTitleTap('settingsCloseBtn',()=>closeSettings());
 document.getElementById('bgmVolumeRange').addEventListener('input',e=>setVolume('bgm',Number(e.target.value)));
 document.getElementById('sfxVolumeRange').addEventListener('input',e=>setVolume('sfx',Number(e.target.value)));
 document.getElementById('sfxVolumeRange').addEventListener('change',()=>playSfx('ui'));
+document.getElementById('gunVolumeRange').addEventListener('input',e=>setVolume('gun',Number(e.target.value)));
+document.getElementById('gunVolumeRange').addEventListener('change',()=>{ initAudio();playSfx('shoot',{weapon:(settings.skins&&settings.skins.weapon)||'standard'}); });
 document.getElementById('killVolumeRange').addEventListener('input',e=>setVolume('kill',Number(e.target.value)));
 document.getElementById('killVolumeRange').addEventListener('change',()=>{ initAudio();playSfx('killMotion',{kill:(settings.skins&&settings.skins.kill)||'xmas'}); });
 document.getElementById('camFollowRange').addEventListener('input',e=>setCamFollow(Number(e.target.value)));
@@ -10815,7 +10827,7 @@ window.OneHitArena={
       shaped:{'0.1':+shapedStickMagnitude(0.1).toFixed(3),'0.25':+shapedStickMagnitude(0.25).toFixed(3),
         '0.5':+shapedStickMagnitude(0.5).toFixed(3),'0.75':+shapedStickMagnitude(0.75).toFixed(3),
         '1':+shapedStickMagnitude(1).toFixed(3)}}),
-    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,killVolume:settings.killVolume,camFollow:settings.camFollow,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
+    volumeState:()=>({bgmVolume:settings.bgmVolume,sfxVolume:settings.sfxVolume,gunVolume:settings.gunVolume,killVolume:settings.killVolume,camFollow:settings.camFollow,muted:settings.muted,settingsOpen}),mapState:()=>({id:currentMap.id,label:currentMap.label,maps:MAPS.map(m=>m.id),worldWidth:WORLD_W,wallL:WALL_L,wallR:WALL_R,platforms:platforms.map(p=>({...p})),solids:solids.map(p=>({...p})),spawn:currentMap.spawn}),
   sfxCount:()=>sfxCount,
   sfxState:()=>Object.assign({},lastSfx,{count:sfxCount,audioState:audioCtx?audioCtx.state:'none',masterGain:audioMaster?+audioMaster.gain.value.toFixed(3):null,baseGain:+sfxBaseGain().toFixed(3),soundOn:settings.soundOn,muted:settings.muted,sfxVolume:settings.sfxVolume}),
   weaponSoundId:(id)=>weaponSoundId(id),
