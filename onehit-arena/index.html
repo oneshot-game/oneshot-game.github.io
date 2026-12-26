@@ -607,7 +607,7 @@
         <button id="streamVolCloseBtn">閉じる</button>
       </div>
     </div>
-    <div id="streamCredit">キーボード音：OtoLogic「PC-Keyboard06」（CC BY 4.0）</div>
+    <div id="streamCredit">キーボード音：OtoLogic「PC-Keyboard06」（CC BY 4.0）<br>BGM「RUN!RUN!RUN!」音楽：魔王魂</div>
     <div id="streamPromo" aria-hidden="true"><span class="promoMsg"><b>ONE SHOT</b>　<span id="streamPromoMsg">弾1発即死の1v1シューティング</span></span><span class="promoUrl">oneshot-game.github.io/onehit-arena</span></div>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <div id="battlePassPanel" class="hidden">
@@ -802,7 +802,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-attack';
+const BUILD_VERSION='v2026.12.26-stream-credits';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -3970,7 +3970,7 @@ function sfxArp(notes,delay,step,vol,dur,type){
 function sfxChord(notes,delay,vol,dur){ notes.forEach(fq=>sfxPad(fq,delay,vol,dur||1)); }
 const SFX_GAP={shoot:70,dash:90,jump:70,doubleJump:70,wallJump:90,slide:120,
   strafe:110,counter:90,counterWhiff:90,graze:200,hit:250,fallout:250,
-  count:200,go:300,win:400,lose:400,ui:60,land:120,footstep:40,fastFall:180,wallSlide:220,killMotion:200,streak:300,matchPoint:300};
+  count:200,go:300,win:400,lose:400,ui:60,land:120,footstep:40,fastFall:180,wallSlide:220,killMotion:200,streak:300,matchPoint:300,streamPoint:250,streamWin:400};
 function playSfx(name,opt){
   if(simMode||!settings.soundOn||settings.muted)return;
   if(!audioCtx||audioCtx.state!=='running'){ initAudio(); return; } // 解錠を試して次から鳴らす
@@ -4448,6 +4448,23 @@ function playSfx(name,opt){
         sfxTone('sine',320,170,0.035,0.022);
         sfxGrain(0.04,0.014,900,1600,0,3);
         sfxNote(740,0,0.028,0.14);sfxNote(1109,0.045,0.024,0.16);break;
+      case 'streamPoint':{ // 配信用: ポイント奪取の決め音（衝撃＋上がる二音＋歓声っぽいざわめき）
+        const sc=clamp((opt&&opt.score)||1,1,5);
+        const base=[523,587,659,784,880][sc-1]||659; // 点が増えるほど高くなる
+        sfxDuck(0.10,0.03);
+        sfxNoise(0.05,0.16,'highpass',1700,850,0.02);
+        sfxSub(230,36,0.34,0.18,0.02);
+        sfxMelody([[base,1],[base*1.5,2]],0.05,0.075,0.45,0.11);
+        sfxBell(base*3,0.16,0.045,0.9);
+        sfxNoise(0.55,0.045,'bandpass',600,1900,0.08); // 歓声っぽいざわめき
+        sfxGrain(0.5,0.036,900,2600,0.08,22);break;}
+      case 'streamWin':{ // 配信用: 試合終了の優勝ファンファーレ（winに重ねる）
+        sfxDuck(0.16,0.04);
+        sfxMelody([[659,1],[784,1],[1047,1],[1319,2],[1047,1],[1319,1],[1568,3]],0.12,0.075,0.55,0.12);
+        sfxChord([523,659,784,1047],0.75,0.026,1.4);sfxBell(2093,0.8,0.045,1.1);sfxBell(2637,1.0,0.038,1.0);
+        sfxNoise(0.9,0.05,'bandpass',550,2000,0.1);
+        sfxGrain(0.9,0.04,1100,3200,0.1,30);
+        sfxSub(260,64,0.24,0.11,0.55);sfxSub(310,82,0.22,0.09,0.75);break;}
       case 'streak':{ // 連勝ジングル（連勝数が増えるほど高く派手に）
         const st=clamp((opt&&opt.streak)||2,2,5),d0=(opt&&opt.delay)||0.38;
         const base=[523,587,659,784,880][st-2]||784;
@@ -4838,6 +4855,9 @@ function startSpectate(stream,auto){
   if(streamMode)streamMatches=auto?streamMatches+1:1;
   streamAutoT=0;
   applyMatchSkins(null,true);
+  // 配信用は左側CPUのスキンを固定（装備中スキンのまま試合ごとに変えない）。
+  // 右側CPUだけ試合ごとにランダムに変わる。
+  if(streamMode)applySkinsToFighter(p1,localSkinPayload());
   mode='spectate';gameEl.classList.add('spectating');
   p1.isCPU=true;p2.isCPU=true;
   p1.showy=streamMode;p2.showy=streamMode;
@@ -4846,12 +4866,13 @@ function startSpectate(stream,auto){
     p2.name='トリックスター';p2.params=streamGenome('trickster');
     // 見た目も派手に: キルは「なし」以外からランダム（オーラ・足元は削除済み）。
     // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
-    for(const f of [p1,p2]){
+    for(const f of [p2]){ // 左側は固定なのでキルモーションも変えない
       const pick=(list)=>list[1+Math.floor(Math.random()*(list.length-1))].id;
       f.skinAura='none';f.skinMotion='none';f.motionHist=[];
       f.skinFoot='none';f.skinKill=pick(KILL_SKINS);
       f.ai.trickCd=0.3+Math.random()*0.6;f.ai.trickQueue=null;f.ai.trickCount=0;
     }
+    p1.ai.trickCd=0.3+Math.random()*0.6;p1.ai.trickQueue=null;p1.ai.trickCount=0;
   }else{
     p1.name='CPU-A';p1.params=Object.assign({},champion.genome);
     p2.name='CPU-B';p2.params=Object.assign({},champion.genome);
@@ -7189,6 +7210,7 @@ function kill(victim,scorer,cause){
     dopaKill(scorer,victim,label);
     if(cause==='fall'||cause==='top')playSfx('fallout');
     else if(!scorer.skinKill||scorer.skinKill==='none')playSfx('hit'); // キル音はspawnKillFx側
+    if(mode==='spectate'&&streamMode)playSfx('streamPoint',{score:scorer.score}); // 配信用: 奪取が聞こえる決め音
     floaters.push({x:victim.x+victim.w/2,y:victim.y-24,text:label,t:0,color:'#ffe259'});
     if(mode==='player'){
       countRound(scorer===p1);
@@ -7318,7 +7340,7 @@ function upwardActionUnsafe(f,par,vyAfter){
 // 左CPUは近距離素材（Arrow/Single/Space/Shift/Enter）、右CPUはFar素材で、左右に振り分ける。
 // 移動=Arrow系、射撃=Single系、ジャンプ=Space、ダッシュ=Shift、カウンター=Enter。
 // 主素材にGentle/Singleを薄く重ね、毎回同じ音にならないよう候補から選ぶ。
-let streamKbCount=0;const streamKbPrev=[null,null],streamKbLast=[0,0],streamKbPick=[-1,-1];
+let streamKbCount=0;const streamKbPrev=[null,null],streamKbLast=[0,0],streamKbPick=[-1,-1],streamKbHoldNext=[0,0];
 function playKeyboardSlice(key,side,gain,delay,rate){
   const off=KEYBOARD_SLICES[key]; if(off===undefined||!keyboardSampleBuf)return false;
   const src=audioCtx.createBufferSource(); src.buffer=keyboardSampleBuf;
@@ -7330,29 +7352,31 @@ function playKeyboardSlice(key,side,gain,delay,rate){
   src.start(audioCtx.currentTime+(delay||0),off,0.26);
   return true;
 }
-function playKeyboardClick(kind,side){
+function playKeyboardClick(kind,side,delay,gainScale){
   if(!settings.keyboardOn||settings.muted||!settings.soundOn)return;
   if(!audioCtx||audioCtx.state!=='running')return;
   const now=performance.now();
-  if(now-streamKbLast[side]<42)return; // 連打でも耳障りにならない間隔
-  streamKbLast[side]=now;streamKbCount++;keyboardLastKind=kind;
-  const vol=(settings.keyboardVolume/100)*(side?0.62:0.78);
+  if(!delay&&now-streamKbLast[side]<30)return; // 連打でも耳障りにならない間隔
+  if(!delay)streamKbLast[side]=now;
+  streamKbCount++;keyboardLastKind=kind;
+  const vol=(settings.keyboardVolume/100)*(side?0.78:0.98)*(gainScale||1);
   if(keyboardSampleBuf){
     const f=side?'f':'';
     const pools={move:[f+'move0',f+'move1',f+'move2',f+'move3',f+'move4',f+'move5'],
       shoot:[f+'shoot0',f+'shoot1',f+'shoot2',f+'shoot3'],
       jump:[f+'jump0',f+'jump1'],dash:[f+'dash0'],counter:[f+'counter0',f+'counter1']};
-    const pool=(pools[kind]||pools.move).filter(k=>KEYBOARD_SLICES[k]!==undefined);
+    const pool=(pools[kind==='release'?'move':kind]||pools.move).filter(k=>KEYBOARD_SLICES[k]!==undefined);
     let idx=Math.floor(Math.random()*pool.length);
     if(pool.length>1&&idx===streamKbPick[side])idx=(idx+1)%pool.length; // 同じ打鍵の連続を避ける
     streamKbPick[side]=idx;
-    const baseGain=kind==='move'?0.55:kind==='counter'?0.85:kind==='shoot'?0.75:0.8;
-    if(playKeyboardSlice(pool[idx],side,vol*baseGain,0,0.97+Math.random()*0.06)){
+    const baseGain=kind==='move'?0.72:kind==='release'?0.42:kind==='counter'?0.9:kind==='shoot'?0.82:0.85;
+    if(playKeyboardSlice(pool[idx],side,vol*baseGain,delay||0,0.95+Math.random()*0.1)){
       keyboardSamplePlays++;
       // 組み合わせ: Gentleを薄く重ねて筐体の響きを足す（射撃・カウンターは少し遅らせて二度打ち感）
       const layer=side?'gentle1':'gentle0';
-      if(kind==='shoot'||kind==='counter')playKeyboardSlice(layer,side,vol*0.28,0.018,0.94+Math.random()*0.05);
-      else if(kind==='jump'||kind==='dash')playKeyboardSlice(layer,side,vol*0.22,0.01,0.9+Math.random()*0.05);
+      if(kind==='shoot'||kind==='counter')playKeyboardSlice(layer,side,vol*0.3,(delay||0)+0.018,0.94+Math.random()*0.05);
+      else if(kind==='jump'||kind==='dash')playKeyboardSlice(layer,side,vol*0.24,(delay||0)+0.01,0.9+Math.random()*0.05);
+      else if(kind==='move'&&Math.random()<0.5)playKeyboardSlice(layer,side,vol*0.16,(delay||0)+0.012,0.92+Math.random()*0.06);
       return;
     }
   }
@@ -7369,12 +7393,27 @@ function streamKeyboardFromInputs(in1,in2){
   for(let side=0;side<2;side++){
     const inp=ins[side],prev=streamKbPrev[side];
     if(prev){
-      if(inp.shoot&&!prev.shoot)playKeyboardClick('shoot',side);
-      else if(inp.counter&&!prev.counter)playKeyboardClick('counter',side);
-      else if(inp.dash&&!prev.dash)playKeyboardClick('dash',side);
-      else if(inp.jump&&!prev.jump)playKeyboardClick('jump',side);
-      else if(Math.sign(inp.x)!==Math.sign(prev.x)&&inp.x!==0)playKeyboardClick('move',side);
-      else if(Math.sign(inp.y)!==Math.sign(prev.y)&&inp.y!==0)playKeyboardClick('move',side);
+      // 押した音: 同時に複数押したら少しずらして両方鳴らす（実際の打鍵らしく）
+      let n=0;
+      const press=(kind)=>{ playKeyboardClick(kind,side,n*0.035,n?0.8:1);n++; };
+      if(inp.shoot&&!prev.shoot)press('shoot');
+      if(inp.counter&&!prev.counter)press('counter');
+      if(inp.dash&&!prev.dash)press('dash');
+      if(inp.jump&&!prev.jump)press('jump');
+      if(Math.sign(inp.x)!==Math.sign(prev.x)&&inp.x!==0)press('move');
+      if(Math.sign(inp.y)!==Math.sign(prev.y)&&inp.y!==0)press('move');
+      // 離した音: キーを戻す小さな音（押した音より弱く）
+      if((!inp.jump&&prev.jump)||(!inp.dash&&prev.dash)||
+         (!inp.shoot&&prev.shoot)||(!inp.counter&&prev.counter)||
+         (inp.x===0&&prev.x!==0))
+        playKeyboardClick('release',side,0.02,0.7);
+      // 押し続け: 方向キーを押し直すような小さな再タップ音を不定期に足す
+      const nowMs=performance.now();
+      if((inp.x!==0||inp.y!==0)&&nowMs>=streamKbHoldNext[side]){
+        if(streamKbHoldNext[side])playKeyboardClick('move',side,0,0.45);
+        streamKbHoldNext[side]=nowMs+190+Math.random()*260;
+      }
+      if(inp.x===0&&inp.y===0)streamKbHoldNext[side]=0;
     }
     streamKbPrev[side]={x:inp.x,y:inp.y,jump:inp.jump,dash:inp.dash,shoot:inp.shoot,counter:inp.counter};
   }
@@ -12141,6 +12180,7 @@ function simStep(rawDt,now){
         winner=p1.score>=WIN_SCORE?p1:p2; roundState='over';
         if(mode==='spectate'&&streamMode)streamAutoT=2.4; // 優勝演出を見せてから次試合へ
         playSfx(mode==='spectate'||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
+        if(mode==='spectate'&&streamMode)playSfx('streamWin'); // 配信用: 優勝ファンファーレを重ねる
       }else{
         resetPositions();
         if(mode==='online'&&online.role==='host')online.ackState=null; // 前ラウンドのack姿を送らない
