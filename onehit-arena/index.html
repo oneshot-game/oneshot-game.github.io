@@ -126,6 +126,8 @@
   .coinPackBtn b { font-size:15px; color:#ffe259; }
   .coinPackPrice { color:#ffe9a8; }
   .coinPackSoon { font-size:10px; color:#9fb4e8; }
+  .skinCard.setPackCard { border-color:rgba(255,210,61,.75); background:rgba(255,210,61,.10); }
+  .skinCard.setPackCard.selected { border-color:#ffe259; box-shadow:0 0 0 2px rgba(255,226,89,.55); }
   #noAdsBtn { border-color:#ffd6ff; background:rgba(176,107,255,.25); }
   #practiceCenterControls { position:absolute; z-index:8; left:50%; bottom:12px; transform:translateX(-50%); display:flex; gap:10px; justify-content:center; align-items:center; }
   #practiceTurretBtn { padding:10px 18px; min-height:44px; font-size:14px; font-weight:bold; color:#fff; background:rgba(10,16,44,.78); border:2px solid rgba(255,255,255,.45); border-radius:999px; cursor:pointer; white-space:nowrap; }
@@ -177,7 +179,7 @@
   #lockerMain { display:flex; gap:12px; align-items:flex-start; justify-content:center; margin-top:8px; flex-wrap:wrap; }
   #lockerPreviewBox { width:250px; }
   #lockerPreview { width:250px; height:170px; background:linear-gradient(180deg,#16265e,#0b1026); border:2px solid rgba(141,245,255,.5); border-radius:14px; }
-  #lockerPreviewName { font-weight:bold; color:#ffe9a8; margin-top:4px; font-size:13px; min-height:1.3em; }
+  #lockerPreviewName { font-weight:bold; color:#ffe9a8; margin-top:4px; font-size:12px; line-height:1.35; min-height:1.3em; }
   #lockerActionBtn { margin-top:4px; padding:8px 22px; font-size:14px; font-weight:bold; color:#08122e; background:linear-gradient(180deg,#ffe259,#ffa751); border:none; border-radius:999px; cursor:pointer; }
   #lockerActionBtn:disabled { opacity:.5; cursor:default; }
   #lockerStatus { font-size:12px; color:#8dffb0; min-height:1.4em; margin-top:3px; font-weight:bold; }
@@ -246,6 +248,8 @@
   .lobbyPill { font-size:11px; padding:3px 10px; }
   #buildVersion { font-size:10px !important; }
   #lobbyProfileName { font-size:16px; } #lobbyRank { font-size:13px; }
+  #lobbyLevel { font-size:13px; white-space:nowrap; font-weight:bold; color:#8dffb0; margin-top:1px; }
+  #lobbyBpLevel { font-size:10px; line-height:1.3; font-weight:bold; color:#cfdcff; }
   #lobbyEquipList { font-size:11px; gap:2px; margin-top:4px; }
   #lobbyPanel #learnInfo { font-size:10px; margin-top:5px; line-height:1.35; }
   #lobbyPreview { width:min(100%,205px); }
@@ -325,7 +329,9 @@
       <div id="lobbyMain">
         <div class="lobbyCard">
           <div id="lobbyProfileName">あなた</div>
-          <div id="lobbyRank">ブロンズ 1000</div>
+          <div id="lobbyLevel">プレイヤーLv1</div>
+          <div id="lobbyRank">ランク ブロンズ 1000</div>
+          <div id="lobbyBpLevel">バトルパスLv1（最大20）</div>
           <div id="lobbyEquipList"></div>
           <div id="learnInfo">CPU学習 Lv1</div>
         </div>
@@ -489,6 +495,7 @@
       <div id="lockerCoins">コイン ∞</div>
       <div id="lockerNote">今はコイン無限。全部のスキンを買えるよ。</div>
       <div class="btnRow">
+        <button class="smallBtn lockerTab" data-cat="setpack" style="border-color:#ffd23d">一式パック</button>
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
@@ -505,11 +512,6 @@
           <div id="lockerStatus"></div>
         </div>
         <div id="lockerGrid"></div>
-      </div>
-      <div id="coinPackBox">
-        <h3>一式パック</h3>
-        <div id="coinPackNote">キャラ＋武器＋玉＋弾道＋キルモーション＋背景が揃ったテーマ別パック。全パック1,000コイン＝1,000円均一。単品で揃えるより50〜300コイン安いよ。今はコイン無限で買えるよ。</div>
-        <div id="coinPackGrid"></div>
       </div>
       <div class="btnRow" style="margin-top:8px">
         <button class="smallBtn" id="rewardedLockerBtn">広告を見て +100コイン</button>
@@ -564,7 +566,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-battlepass-set';
+const BUILD_VERSION='v2026.12.26-setpack-level-rank';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4597,8 +4599,9 @@ function syncEndPanel(){
   if(show&&!_endPanelShown){
     const meWon=mode==='online'?(winner===(online.role==='host'?p1:p2)):(mode==='player'&&winner===p1);
     if(meWon)addCoins(50); // 試合勝利ボーナス
-    if(mode!=='spectate'){ const xp=100+(meWon?50:0); settings.bpXp=(settings.bpXp||0)+xp; storageSet(SETTINGS_KEY,settings);
-      const ex=document.getElementById('endXp'); if(ex)ex.textContent='バトルパス経験値 +'+xp+'（Lv'+bpLevel()+'）'; }
+    if(mode!=='spectate'){ const xp=100+(meWon?50:0); settings.bpXp=(settings.bpXp||0)+xp;
+      settings.playerXp=playerXpTotal()+xp; storageSet(SETTINGS_KEY,settings);
+      const ex=document.getElementById('endXp'); if(ex)ex.textContent='経験値 +'+xp+'（プレイヤーLv'+playerLevel()+'／バトルパスLv'+bpLevel()+'）'; }
     // 試合の合間の報酬広告は1試合に1回。観戦では出さない。
     matchRewardClaimed=(mode==='spectate');
     setRewardedStatus('');
@@ -4675,7 +4678,7 @@ const ONLINE_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 // オンライン遅延対策モード: replay=入力タイムライン+リプレイ調停（本命）、
 // adaptive=適応補正のみ、old=従来。?netmode= で切替（計測・切り分け用）。
 const ONLINE_NET_MODE=(()=>{ try{ return new URLSearchParams(location.search).get('netmode')||'replay'; }catch(e){ return 'replay'; } })();
-const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,ratingApplied:false,matchmaking:false,
+const online={role:null,peer:null,conn:null,pc:null,dc:null,ws:null,queueWs:null,transport:null,gen:0,code:'',ranked:false,oppRating:1000,myRating:1000,oppLevel:null,oppRatingKnown:false,ratingApplied:false,matchmaking:false,
   connected:false,connecting:false,remoteInput:{x:0,y:0,jump:false,jumpHeld:false,dash:false,shoot:false,counter:false},
   lastRemoteAt:0,lastSentAt:0,seq:0,inputSeq:0,lastSnapSeq:0,lastInputSeq:0,rtt:60,ackT:0,localInput:null,targets:null,prevScores:[0,0],prevBulletIds:new Set(),
   pendingEdges:null,prevLocalInput:null,counterSeq:0,lastCounterSeq:0,lastPingAt:0,sentCount:0,recvCount:0,peerLegacy:false,rttMin:9999,
@@ -5141,21 +5144,21 @@ function onlineOnData(data){
     if(online.transport!=='direct')online.transport=online.ws?'relay':online.transport;
     online.peerLegacy=!msg.v;
     if(msg.epoch&&msg.epoch!==online.epoch)onlineGuestEpochReset(msg.epoch);
-    if(isFinite(msg.rating))online.oppRating=msg.rating;
+    if(isFinite(msg.rating)){online.oppRating=msg.rating;online.oppRatingKnown=true;} if(isFinite(msg.level))online.oppLevel=msg.level;
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(msg.mapId)applyMap(msg.mapId);
     if(mode!=='online')startOnlineMatch('guest');
     if(msg.skins)applySkinsToFighter(p1,msg.skins); // ホストのスキン（旧版は申告なし）
-    onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+    onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
   }else if(msg.t==='ready'&&online.role==='host'){
     online.peerLegacy=!msg.v;
     // 遮蔽物マップを知らない旧版ゲストとは、そのマップを使わず
     // スタンダードで対戦する（相手の画面と食い違わせない）。
     if((msg.v||0)<(MAP_MIN_VERSION[currentMap.id]||0)){
       applyMap('arena');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
     }
-    if(isFinite(msg.rating))online.oppRating=msg.rating;
+    if(isFinite(msg.rating)){online.oppRating=msg.rating;online.oppRatingKnown=true;} if(isFinite(msg.level))online.oppLevel=msg.level;
     if(msg.ranked!==undefined)online.ranked=!!msg.ranked;
     if(mode!=='online')startOnlineMatch('host');
     if(msg.skins)applySkinsToFighter(p2,msg.skins); // ゲストのスキン（旧版は申告なし）
@@ -5218,11 +5221,11 @@ function onlineWireConn(conn,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
     }
   });
   conn.on('close',()=>{
@@ -5272,7 +5275,7 @@ function onlineStartRelayMatch(){
   online.rtcState=null;online.transport='relay';
   onlineSetStatus('相手が来た！対戦を始めるよ。',online.code);
   startOnlineMatch('host');
-  onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+  onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
   onlineSend(onlineSnapshot());
 }
 function onlineHostPeerArrived(){
@@ -5299,15 +5302,15 @@ function onlineWireDirectChannel(dc,role){
       // 対戦中に直接接続が開いた: 送信経路だけ切り替える（試合はそのまま）
       onlineSetStatus('直接接続に切り替えたよ。','');
       if(role==='host')onlineSend(onlineSnapshot());
-      else onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      else onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
     }else if(role==='host'){
       onlineSetStatus('直接接続できた！対戦を始めるよ。',online.code);
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('直接接続できた！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -5438,7 +5441,7 @@ function onlineTryRelay(role,code){
           onlineSetStatus('サーバー経由でつながった！ホストの開始を待ってるよ。','');
           // 直接接続対応を伝える（対戦はサーバー経由で開始し、開けば切り替える）
           onlineRelaySend({t:'rtc-cap',v:4});
-          onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+          onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
           done(true);
         }else{
           try{ws.close();}catch(err){} if(online.ws===ws)online.ws=null; done(false);
@@ -5497,10 +5500,24 @@ function rankName(rating){
   for(const [min,name] of RANK_TIERS)if(rating>=min)return name;
   return 'ブロンズ';
 }
+// プレイヤーレベル（2026-12-26 本人指示「レベルを表示しようあとランク」）。
+// バトルパスLv（最大20）とは別の通算レベル。経験値は試合終了+100／勝利+50で
+// バトルパスと同じだけ増えるが、こちらに上限はない。既存分はバトルパス経験値から引き継ぐ。
+const PLAYER_XP_PER_LEVEL=300;
+function playerXpTotal(){
+  if(!isFinite(settings.playerXp))settings.playerXp=settings.bpXp||0;
+  return settings.playerXp;
+}
+function playerLevel(){ return Math.floor(playerXpTotal()/PLAYER_XP_PER_LEVEL)+1; }
+function playerLevelText(){
+  const xp=playerXpTotal(),inLv=xp%PLAYER_XP_PER_LEVEL;
+  return 'プレイヤーLv'+playerLevel()+'（次まで'+(PLAYER_XP_PER_LEVEL-inLv)+'）';
+}
+function rankText(r){ return 'ランク '+rankName(r.rating)+' '+r.rating+'（'+r.wins+'勝'+r.losses+'敗）'; }
 function updateRankInfo(){
   const el=onlineEl('rankInfo'); if(!el)return;
   const r=loadRating();
-  el.textContent=rankName(r.rating)+' '+r.rating+'（'+r.wins+'勝'+r.losses+'敗）';
+  el.textContent='プレイヤーLv'+playerLevel()+'　'+rankText(r);
 }
 function applyRankedResult(){
   if(mode!=='online'||!online.ranked||online.ratingApplied||!winner)return;
@@ -5557,7 +5574,7 @@ function onlineMatchmake(ranked){
     try{ws.close();}catch(err){}
     if(online.queueWs===ws)online.queueWs=null;
     online.matchmaking=false;
-    online.oppRating=isFinite(msg.oppRating)?msg.oppRating:1000;
+    online.oppRating=isFinite(msg.oppRating)?msg.oppRating:1000;online.oppRatingKnown=isFinite(msg.oppRating);
     onlineSetStatus('相手が見つかった！対戦部屋に入ってるよ…','');
     if(msg.role==='host'){
       if(await onlineTryRelay('host',msg.code)){ online.connecting=false;return; }
@@ -5807,11 +5824,11 @@ function onlineWireDataChannel(dc,role){
     if(role==='host'){
       onlineSetStatus('相手が来た！対戦を始めるよ。','');
       startOnlineMatch('host');
-      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'hello',v:3,epoch:online.epoch,mapId:currentMap.id,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
       onlineSend(onlineSnapshot());
     }else{
       onlineSetStatus('つながった！ホストの開始を待ってるよ。','');
-      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,ranked:online.ranked,skins:localSkinPayload()});
+      onlineSend({t:'ready',v:3,rating:online.myRating||loadRating().rating,level:playerLevel(),ranked:online.ranked,skins:localSkinPayload()});
     }
   };
   dc.onmessage=e=>onlineOnData(e.data);
@@ -9526,6 +9543,16 @@ function drawFighter(f){
     ctx.font='bold 12px sans-serif';
     ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(f.name,cx+1,f.y-11-hudLift);
     ctx.fillStyle='#fff';ctx.fillText(f.name,cx,f.y-12-hudLift);
+    // 名前の上にレベル／ランク（2026-12-26 本人指示）
+    const isSelf=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
+    let lvText='';
+    if(isSelf){ const r=loadRating(); lvText='Lv'+playerLevel()+' '+rankName(r.rating)+' '+r.rating; }
+    else if(mode==='online'){ const parts=[]; if(isFinite(online.oppLevel))parts.push('Lv'+online.oppLevel); if(online.oppRatingKnown)parts.push(rankName(online.oppRating)+' '+online.oppRating); lvText=parts.join(' '); }
+    if(lvText){
+      ctx.font='bold 10px sans-serif';
+      ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillText(lvText,cx+1,f.y-23-hudLift);
+      ctx.fillStyle='#8dffb0';ctx.fillText(lvText,cx,f.y-24-hudLift);
+    }
   }
   // ダッシュストック（2つ）。相手の残りを見て撃つ読み合いの材料なので
   // 大きめに描き、切れている時は暗くする
@@ -9643,11 +9670,19 @@ function drawVsBanner(){
     ctx.fillText(cs.label,sd.x,156);
     ctx.font='14px sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';
     ctx.fillText(ws.label,sd.x,438);
-    if(mode==='online'&&online.ranked){
-      const isSelf=(online.role==='guest')?(f===p2):(f===p1);
-      const rating=isSelf?(online.myRating||loadRating().rating):(online.oppRating||1000);
-      ctx.font='bold 19px sans-serif';ctx.fillStyle='#8dffb0';
-      ctx.fillText(rankName(rating)+' '+rating,sd.x,182);
+    {
+      const isSelf=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
+      ctx.font='bold 18px sans-serif';ctx.fillStyle='#8dffb0';
+      if(isSelf){
+        const rating=online.myRating||loadRating().rating;
+        ctx.fillText('プレイヤーLv'+playerLevel()+'・'+rankName(rating)+' '+rating,sd.x,182);
+      }else if(mode==='online'){
+        // 旧版相手はレベル未送信＝レベル部分だけ出さない（壊れない）
+        const parts=[];
+        if(isFinite(online.oppLevel))parts.push('プレイヤーLv'+online.oppLevel);
+        if(online.oppRatingKnown)parts.push(rankName(online.oppRating)+' '+online.oppRating);
+        if(parts.length)ctx.fillText(parts.join('・'),sd.x,182);
+      }else ctx.fillText('CPU',sd.x,182);
     }
     ctx.restore();
   }
@@ -10431,7 +10466,7 @@ function bpClaim(track,lv){
 }
 function renderBattlePass(){
   const lv=bpLevel(), xp=settings.bpXp||0, inLv=xp%BP_XP_PER_LEVEL;
-  document.getElementById('bpLevel').textContent='Lv'+lv+(lv>=BP_MAX_LEVEL?'（最大）':'');
+  document.getElementById('bpLevel').textContent='バトルパスLv'+lv+(lv>=BP_MAX_LEVEL?'（最大）':'')+'（プレイヤーLv'+playerLevel()+'とは別）';
   document.getElementById('bpBar').style.width=(lv>=BP_MAX_LEVEL?100:inLv/BP_XP_PER_LEVEL*100)+'%';
   document.getElementById('bpXpLabel').textContent=lv>=BP_MAX_LEVEL?('経験値 '+xp):('次のレベルまで '+(BP_XP_PER_LEVEL-inLv));
   document.getElementById('bpPremiumBtn').textContent=settings.bpPremium?'有料枠 解放済み':'有料枠 500円（準備中）';
@@ -10532,7 +10567,12 @@ document.getElementById('preregEmail').addEventListener('keydown',e=>{
 bindTitleTap('lockerCloseBtn',()=>closeLocker());
 bindTitleTap('lockerCloseTopBtn',()=>closeLocker());
 document.querySelectorAll('.lockerTab').forEach(b=>b.addEventListener('pointerdown',e=>{
-  e.preventDefault();lockerTab=b.dataset.cat;renderLocker();playSfx('ui');
+  e.preventDefault();lockerTab=b.dataset.cat;
+  if(lockerTab==='setpack'){
+    if(!lockerSelectedPack)lockerSelectedPack=(SET_PACKS.find(p=>setPackEquipped(p))||SET_PACKS[0]).id;
+    lockerPreview=Object.assign({},settings.skins,setPackById(lockerSelectedPack).items);
+  }else lockerPreview=Object.assign({},settings.skins);
+  renderLocker();playSfx('ui');
 }));
 document.getElementById('lockerActionBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();lockerAction();
@@ -10590,7 +10630,18 @@ const SET_PACKS=[
  {id:'abyss',label:'深淵一式',price:1000,items:{char:'img_witch',weapon:'moon_witch',bullet:'galaxy',trail:'galaxy',kill:'void',bg:'ocean'}},
  {id:'magical',label:'魔法少女一式',price:1000,items:{char:'img_magical',weapon:'wand',bullet:'heart',trail:'heart',kill:'heart',bg:'sakura'}},
  {id:'wa',label:'和風一式',price:1000,items:{char:'img_kon',weapon:'kon_wa_pistol',bullet:'sakura',trail:'sakura',kill:'sakura',bg:'sakura'}},
+ {id:'aurora_post',label:'オーロラ郵便一式',price:1000,badge:'バトルパス一式',items:{char:'img_aurora',weapon:'aurora_post',bullet:'aurora_post',trail:'aurora_post',kill:'aurora_post',bg:'aurora_post'}},
 ];
+let lockerSelectedPack=null;
+function setPackById(id){ return SET_PACKS.find(p=>p.id===id)||SET_PACKS[0]; }
+function setPackEquipped(pack){ return Object.entries(pack.items).every(([cat,id])=>settings.skins[cat]===id); }
+function setPackOwned(pack){ return Object.entries(pack.items).every(([cat,id])=>settings.ownedSkins[cat].includes(id)); }
+function setPackPriceText(pack){
+  const total=setPackSingleTotal(pack);
+  return total>pack.price
+    ? pack.price.toLocaleString()+'コイン（単品合計 '+total.toLocaleString()+'コイン・'+(total-pack.price).toLocaleString()+'コインお得）'
+    : pack.price.toLocaleString()+'コイン（単品はバトルパス報酬）';
+}
 function setPackSingleTotal(pack){
   return Object.entries(pack.items).reduce((sum,[cat,id])=>sum+(skinItem(cat,id).price||0),0);
 }
@@ -10619,7 +10670,8 @@ function buySetPack(pack){
     settings.skins[cat]=id;
   }
   storageSet(SETTINGS_KEY,settings);
-  lockerPreview=Object.assign({},settings.skins);
+  lockerSelectedPack=pack.id;
+  lockerPreview=Object.assign({},settings.skins,pack.items);
   renderLocker();syncRewardedButtons();
   if(typeof lobbyOpen!=='undefined'&&lobbyOpen)refreshLobby();
   setRewardedStatus(pack.label+'を装備したよ（'+pack.price.toLocaleString()+'コイン'+(COINS_INFINITE?'／今はコイン無限':'')+'）。');
@@ -10942,19 +10994,30 @@ function drawLockerPreview(){
     drawBulletShape(c,436,trailY-31,combo.bullet||'standard',-0.17,performance.now()/700,11,
       skinItem('char',combo.char).color||'#22c8f5');
   }
-  const item=skinItem(lockerTab,combo[lockerTab]);
   const nameEl=document.getElementById('lockerPreviewName');
-  if(nameEl)nameEl.textContent=(skinRarity(item)?'【'+skinRarity(item)+'】':'')+item.label+
-    (item.reward?'（'+item.reward+'）':item.price?'　'+item.price+'コイン':'')+
-    (lockerTab==='weapon'&&weaponSoundId(item.id)?'　【専用銃声】':lockerTab==='kill'&&item.id!=='none'?'　【専用キル音】':'');
   const btn=document.getElementById('lockerActionBtn');
-  if(btn){
-    const owned=settings.ownedSkins[lockerTab].includes(item.id);
-    const equipped=settings.skins[lockerTab]===item.id;
-    btn.disabled=equipped||(!owned&&item.reward&&!COINS_INFINITE);
-    btn.textContent=equipped?'装備中':owned?'装備する':
-      COINS_INFINITE?'購入して装備（コイン無限）':
-      item.reward?item.reward+'（未入手）':'購入して装備（'+item.price+'コイン）';
+  if(lockerTab==='setpack'){
+    const pack=setPackById(lockerSelectedPack);
+    if(nameEl)nameEl.textContent=(pack.badge?'【'+pack.badge+'】':'【一式パック】')+pack.label+'　'+setPackPriceText(pack);
+    if(btn){
+      const equipped=setPackEquipped(pack),owned=setPackOwned(pack);
+      btn.disabled=equipped;
+      btn.textContent=equipped?'一式装備中':owned?'一式を装備する':
+        COINS_INFINITE?'購入して一式装備（1,000コイン／コイン無限）':'購入して一式装備（1,000コイン）';
+    }
+  }else{
+    const item=skinItem(lockerTab,combo[lockerTab]);
+    if(nameEl)nameEl.textContent=(skinRarity(item)?'【'+skinRarity(item)+'】':'')+item.label+
+      (item.reward?'（'+item.reward+'）':item.price?'　'+item.price+'コイン':'')+
+      (lockerTab==='weapon'&&weaponSoundId(item.id)?'　【専用銃声】':lockerTab==='kill'&&item.id!=='none'?'　【専用キル音】':'');
+    if(btn){
+      const owned=settings.ownedSkins[lockerTab].includes(item.id);
+      const equipped=settings.skins[lockerTab]===item.id;
+      btn.disabled=equipped||(!owned&&item.reward&&!COINS_INFINITE);
+      btn.textContent=equipped?'装備中':owned?'装備する':
+        COINS_INFINITE?'購入して装備（コイン無限）':
+        item.reward?item.reward+'（未入手）':'購入して装備（'+item.price+'コイン）';
+    }
   }
   const coinsEl=document.getElementById('lockerCoins');
   if(coinsEl)coinsEl.textContent=coinsLabel();
@@ -11006,11 +11069,51 @@ function drawSkinCard(cv2,cat,item){
     drawBulletShape(c,cv2.width-18,cv2.height/2-18,combo.bullet||'standard',-0.17,2,8,'#22c8f5');
   }
 }
+function drawSetPackCard(cv2,pack){
+  const c=cv2.getContext('2d');
+  c.clearRect(0,0,cv2.width,cv2.height);
+  const combo=Object.assign({},settings.skins,pack.items);
+  const th=BG_SKIN_THEMES[combo.bg]||BG_THEMES.arena;
+  const gr=c.createLinearGradient(0,0,0,cv2.height);
+  gr.addColorStop(0,th.sky[0]);gr.addColorStop(0.55,th.sky[1]);gr.addColorStop(1,th.sky[2]);
+  c.fillStyle=gr;c.fillRect(0,0,cv2.width,cv2.height);
+  drawBgPreviewDecor(c,cv2.width,cv2.height,combo.bg,th);
+  drawTrailShape(c,86,cv2.height/2+14,cv2.width-34,cv2.height/2-12,combo.trail,2,'#ffe259',6);
+  drawBulletShape(c,cv2.width-26,cv2.height/2-14,combo.bullet,-0.17,2,11,'#ffe259');
+  drawKillFxShape(c,combo.kill,cv2.width-30,cv2.height/2+24,0.42,42,'#ffe259',0.42);
+  const cs=skinItem('char',combo.char);
+  drawPreviewChar(c,cs.img?52:58,cs.img?70:(cs.anime?58:54),cs.img?0.95:(cs.anime?2.0:2.15),combo);
+}
 function renderLocker(){
   document.querySelectorAll('.lockerTab').forEach(b=>
     b.classList.toggle('active',b.dataset.cat===lockerTab));
   const grid=document.getElementById('lockerGrid');if(!grid)return;
   grid.innerHTML='';
+  if(lockerTab==='setpack'){
+    if(!lockerSelectedPack)lockerSelectedPack=(SET_PACKS.find(p=>setPackEquipped(p))||SET_PACKS[0]).id;
+    for(const pack of SET_PACKS){
+      const btn=document.createElement('button');
+      btn.className='skinCard setPackCard'+(lockerSelectedPack===pack.id?' selected':'');
+      btn.dataset.cat='setpack';btn.dataset.pack=pack.id;
+      const cv2=document.createElement('canvas');cv2.width=176;cv2.height=112;
+      btn.appendChild(cv2);
+      const label=document.createElement('div');label.textContent=(pack.badge?pack.badge+' ':'')+pack.label;btn.appendChild(label);
+      const sub=document.createElement('div');
+      sub.className=setPackEquipped(pack)?'owned':'price';
+      sub.textContent=setPackEquipped(pack)?'一式装備中':setPackPriceText(pack);
+      btn.appendChild(sub);
+      btn.addEventListener('pointerdown',e=>{
+        e.preventDefault();
+        lockerSelectedPack=pack.id;
+        lockerPreview=Object.assign({},settings.skins,pack.items);
+        renderLocker();playSfx('ui');
+      });
+      grid.appendChild(btn);
+      drawSetPackCard(cv2,pack);
+    }
+    drawLockerPreview();
+    return;
+  }
   // キャラは画像スキン（サイバージャケット＋設定画4体）を先頭に出す（スクロールの下に埋もれないように）
   const lockerItems=lockerTab==='char'
     ?[...SKIN_CATS.char].sort((a,b)=>(b.img?1:0)-(a.img?1:0))
@@ -11046,13 +11149,14 @@ function renderLocker(){
 let lockerAnimTimer=null;
 function openLocker(scrollCoinPack){
   lockerOpen=true;lockerPreview=Object.assign({},settings.skins);
+  if(scrollCoinPack){ lockerTab='setpack';
+    lockerSelectedPack=(SET_PACKS.find(p=>setPackEquipped(p))||SET_PACKS[0]).id;
+    lockerPreview=Object.assign({},settings.skins,setPackById(lockerSelectedPack).items); }
   if(!lockerAnimTimer)lockerAnimTimer=setInterval(()=>{ if(lockerOpen)drawLockerPreview(); },50);
   document.getElementById('lockerPanel').classList.remove('hidden');
   syncRewardedButtons();
   const st=document.getElementById('lockerStatus');if(st)st.textContent='';
-  renderLocker();renderSetPacks();playSfx('ui');
-  if(scrollCoinPack){ const box=document.getElementById('coinPackBox');
-    if(box)setTimeout(()=>box.scrollIntoView({block:'center'}),60); }
+  renderLocker();playSfx('ui');
 }
 function closeLocker(){
   lockerOpen=false;
@@ -11100,7 +11204,13 @@ function drawLobbyPreview(){
 function refreshLobby(){
   const r=loadRating();
   const rankEl=document.getElementById('lobbyRank');
-  if(rankEl)rankEl.textContent=rankName(r.rating)+' '+r.rating+'（'+r.wins+'勝'+r.losses+'敗）';
+  if(rankEl)rankEl.textContent=rankText(r);
+  const lvEl=document.getElementById('lobbyLevel');
+  if(lvEl)lvEl.textContent=playerLevelText();
+  const bpEl=document.getElementById('lobbyBpLevel');
+  if(bpEl)bpEl.textContent='バトルパスLv'+bpLevel()+'／最大'+BP_MAX_LEVEL+'（別枠）';
+  const bpSub=document.getElementById('lobbyBpSub');
+  if(bpSub)bpSub.textContent='バトルパスLv'+bpLevel()+'／最大'+BP_MAX_LEVEL+'・一式「オーロラ郵便」';
   const coinsEl=document.getElementById('lobbyCoins');
   if(coinsEl)coinsEl.textContent=coinsLabel();
   const rows=[['キャラ','char'],['武器','weapon'],['玉','bullet'],['弾道','trail'],['キル','kill'],['背景','bg']];
@@ -11160,6 +11270,7 @@ bindTitleTap('lobbySettingsBtn',()=>openSettings());
 bindTitleTap('lobbySetPackBtn',()=>openLocker(true));
 bindTitleTap('lobbyPreregBtn',()=>openPrereg());
 function lockerAction(){
+  if(lockerTab==='setpack'){ buySetPack(setPackById(lockerSelectedPack)); return; }
   const item=skinItem(lockerTab,lockerPreview[lockerTab]);
   const st=document.getElementById('lockerStatus');
   const owned=settings.ownedSkins[lockerTab].includes(item.id);
