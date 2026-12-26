@@ -808,7 +808,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-player-kb';
+const BUILD_VERSION='v2026.12.26-stream-player-only';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -7453,7 +7453,7 @@ function streamKeyboardFromInputs(in1,in2){
       let n=0;
       const kbSide=side===0; // キーボード音はplayer側（左）だけ。達人CPU側（右）は鳴らさない
       const press=(kind)=>{ if(!kbSide)return; playKeyboardClick(kind,side,n*0.035,n?0.8:1);n++; };
-      if(inp.shoot&&!prev.shoot){ // 打った時はマウス音（両側とも維持。オフ時のキーボード代用はplayer側だけ）
+      if(kbSide&&inp.shoot&&!prev.shoot){ // 打った時のマウス音もplayer側だけ（達人CPU側はキーボード・マウスとも無音）
         if(!playMouseClick(side,n*0.035,n?0.8:1))press('shoot'); else n++;
       }
       if(inp.counter&&!prev.counter)press('counter');
