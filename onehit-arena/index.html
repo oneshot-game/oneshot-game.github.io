@@ -412,7 +412,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-old-skins-vs';
+const BUILD_VERSION='v2026.12.26-hand-grip-hitbox';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -497,8 +497,8 @@ addEventListener('contextmenu',e=>e.preventDefault());
 // 段差はジャンプ（約173px）で届く高さに収めてある。
 const MAPS=[
  {id:'arena',label:'スタンダード',
-  spawn:[{x:210,y:420},{x:1002,y:420}],
-  bands:[447,335,241,155], // CPUが移りたがる段の中心Y（低→高）
+  spawn:[{x:205,y:405},{x:997,y:405}],
+  bands:[440,328,234,148], // CPUが移りたがる段の中心Y（低→高）
   platforms:[
     {x:170,y:468,w:900,h:30,main:true},
     {x:130,y:356,w:240,h:16},
@@ -510,8 +510,8 @@ const MAPS=[
  {id:'canyon',label:'峡谷ツインタワー',
   // 左右に分かれた地面と中央の橋。橋の両脇は底なしの峡谷で、
   // 落ちたら場外。左右の塔を登って中央上段を取り合う形。
-  spawn:[{x:190,y:404},{x:1022,y:404}],
-  bands:[431,359,309,217],
+  spawn:[{x:185,y:389},{x:1017,y:389}],
+  bands:[424,352,302,210],
   platforms:[
     {x:60,y:452,w:380,h:28,main:true},
     {x:800,y:452,w:380,h:28,main:true},
@@ -526,8 +526,8 @@ const MAPS=[
   // 中央の高い柱と左右の低い壁で地上の射線を切る。壁の陰に隠れて
   // 撃ち合いを仕切り直したり、柱を壁蹴りして上を取ったりできる。
   // 柱の上（316）へは地上からジャンプで届き、低い壁（372）は跳び越えられる。
-  spawn:[{x:210,y:420},{x:1002,y:420}],
-  bands:[447,335,219,147],
+  spawn:[{x:205,y:405},{x:997,y:405}],
+  bands:[440,328,212,140],
   platforms:[
     {x:170,y:468,w:900,h:30,main:true},
     {x:120,y:356,w:200,h:16},
@@ -734,7 +734,7 @@ function updateTapAim(e){
   const wx=camCX+(gx-W/2)/camScale, wy=camTop+gy/camScale;
   const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
   if(!self)return false;
-  const dx=wx-(self.x+self.w/2), dy=wy-(self.y+20), m=Math.hypot(dx,dy);
+  const dx=wx-(self.x+self.w/2), dy=wy-(self.y+27), m=Math.hypot(dx,dy);
   if(m<6)return false;
   tapAim.active=true;tapAim.x=dx/m;tapAim.y=dy/m;tapAim.wx=wx;tapAim.wy=wy;tapAim.at=performance.now();
   return true;
@@ -934,7 +934,7 @@ function playerInput(){
   }else if(mouseAim.seen&&typeof p1!=='undefined'){
     const self=(typeof mode!=='undefined'&&mode==='online'&&typeof online!=='undefined'&&online.role==='guest')?p2:p1;
     const mw=mouseWorldPos();
-    const dx=mw.x-(self.x+self.w/2), dy=mw.y-(self.y+20);
+    const dx=mw.x-(self.x+self.w/2), dy=mw.y-(self.y+27);
     const m=Math.hypot(dx,dy);
     if(m>4)aim={active:true,x:dx/m,y:dy/m};
   }
@@ -1758,52 +1758,113 @@ function drawAnimatedWeapon(c,skin,gripColor,pose,baseX,baseY,scaleMul){
 // 「キャラに武器をもたせるようにして」「今のままだと張り付けたみたい」）。
 // 奥の手→袖→接触影→武器→手前の指、の順で前後関係を作り、
 // グリップ中心を手位置データに合わせる。丸キャラ・アニメ描画は対象外。
+function shadeHex(hex,amt){
+  const n=parseInt(String(hex).replace('#',''),16);
+  if(!isFinite(n))return hex;
+  const cl=v=>Math.max(0,Math.min(255,Math.round(v)));
+  const r=cl((n>>16)+amt),g=cl(((n>>8)&255)+amt),b=cl((n&255)+amt);
+  return '#'+((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');
+}
 function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
   const p=pose||idleAnimePose(performance.now()/1000);
   const r=rect||ANIME_HITBOX_RECT;
   const hand=animeHandPos(charSkin,r,p);
   const d=ANIME_HAND_DATA[charSkin.img]||{hand:'#f2d7c4',sleeve:charSkin.dark||'#333'};
-  const sf=r.size/74; // 対戦表示74px基準の倍率
-  const gx=hand.x+p.wx,gy=hand.y+p.wy; // 反動・揺れで武器と指が一緒に動く
+  const sf=r.size/74;
+  const gx=hand.x+p.wx,gy=hand.y+p.wy;
   const rot=p.wrot||0;
+  const skin=d.hand, skinDark=shadeHex(skin,-42), skinLight=shadeHex(skin,26);
+  const isGlove=!(skin==='#ffe3d3'||skin==='#f0c8a8');
+  const outline=isGlove?shadeHex(skin,-70):'rgba(96,52,38,.75)';
+  // 指1本を「付け根→グリップ前面→指先が裏へ巻く」曲線の太い線で描く。
+  // まず濃い色で少し太く描いて輪郭にし、次に肌色、最後に細いハイライト。
+  function finger(x0,y0,x1,y1,x2,y2,w,col){
+    c.lineCap='round';c.lineJoin='round';
+    c.strokeStyle=outline;c.lineWidth=(w+0.85)*sf;
+    c.beginPath();c.moveTo(x0*sf,y0*sf);c.quadraticCurveTo(x1*sf,y1*sf,x2*sf,y2*sf);c.stroke();
+    c.strokeStyle=col||skin;c.lineWidth=w*sf;
+    c.beginPath();c.moveTo(x0*sf,y0*sf);c.quadraticCurveTo(x1*sf,y1*sf,x2*sf,y2*sf);c.stroke();
+    c.strokeStyle='rgba(255,255,255,.38)';c.lineWidth=Math.max(0.35,w*0.32)*sf;
+    c.beginPath();c.moveTo((x0+0.3)*sf,(y0-w*0.28)*sf);
+    c.quadraticCurveTo((x1+0.2)*sf,(y1-w*0.30)*sf,(x2-0.5)*sf,(y2-w*0.22)*sf);c.stroke();
+  }
   c.save();
-  // 袖口（武器の後ろ。腕からグリップへつながって見せる）
-  c.save();c.translate(gx-8.5*sf,gy-0.5*sf);c.rotate(rot-0.12);
-  c.fillStyle=d.sleeve;roundRectOn(c,-5*sf,-3.6*sf,10*sf,7.2*sf,3*sf);c.fill();
-  c.strokeStyle='rgba(20,16,32,.45)';c.lineWidth=0.9*sf;roundRectOn(c,-5*sf,-3.6*sf,10*sf,7.2*sf,3*sf);c.stroke();
-  c.fillStyle='rgba(255,255,255,.28)';roundRectOn(c,-5*sf,-3.6*sf,10*sf,2.2*sf,1.4*sf);c.fill();
+  c.translate(gx,gy);c.rotate(rot);
+  // 前腕と袖口（武器の後ろ）。袖は台形で、手首へ細く絞ってつなげる。
+  c.save();
+  c.fillStyle=shadeHex(d.sleeve,-18);c.strokeStyle='rgba(16,12,28,.55)';c.lineWidth=0.8*sf;
+  c.beginPath();
+  c.moveTo(-11.2*sf,-4.2*sf);c.lineTo(-6.2*sf,-3.1*sf);c.lineTo(-5.4*sf,2.8*sf);
+  c.lineTo(-10.6*sf,4.0*sf);c.quadraticCurveTo(-12.0*sf,0,-11.2*sf,-4.2*sf);
+  c.closePath();c.fill();c.stroke();
+  // 袖口の縁（明るい帯＋影）で腕の切り口に見えないようにする
+  c.fillStyle=shadeHex(d.sleeve,34);
+  c.beginPath();
+  c.moveTo(-8.6*sf,-3.7*sf);c.lineTo(-6.2*sf,-3.1*sf);c.lineTo(-5.4*sf,2.8*sf);c.lineTo(-7.8*sf,3.5*sf);
+  c.closePath();c.fill();
+  c.fillStyle='rgba(255,255,255,.30)';
+  c.beginPath();c.moveTo(-11.2*sf,-4.2*sf);c.lineTo(-6.2*sf,-3.1*sf);c.lineTo(-6.4*sf,-1.7*sf);c.lineTo(-11.0*sf,-2.8*sf);c.closePath();c.fill();
+  // 手首（袖口から手のひらへ）
+  c.fillStyle=skinDark;
+  c.beginPath();c.ellipse(-4.6*sf,0.4*sf,2.5*sf,2.9*sf,0.25,0,7);c.fill();
   c.restore();
-  // 奥の手（武器の後ろ側。少し暗く、左下にずらして見せる）
-  c.save();c.translate(gx-3.8*sf,gy+2.0*sf);c.rotate(rot+0.45);
-  c.fillStyle=d.hand;c.beginPath();c.ellipse(0,0,3.4*sf,2.7*sf,0,0,7);c.fill();
-  c.fillStyle='rgba(30,20,40,.28)';c.beginPath();c.ellipse(0,0,3.4*sf,2.7*sf,0,0,7);c.fill();
-  c.strokeStyle='rgba(90,50,35,.5)';c.lineWidth=0.8*sf;
-  c.beginPath();c.ellipse(0,0,3.4*sf,2.7*sf,0,0,7);c.stroke();
+  // 奥の手のひら（武器の後ろ・暗め）。指先だけグリップ下から覗かせる。
+  c.save();
+  c.fillStyle=skinDark;c.strokeStyle=outline;c.lineWidth=0.7*sf;
+  c.beginPath();c.ellipse(-0.8*sf,3.6*sf,3.6*sf,3.0*sf,0.35,0,7);c.fill();c.stroke();
   c.restore();
-  // 接触影（グリップの下に落ちる影で張り付け感を消す）
-  c.save();c.translate(gx+1.2*sf,gy+3.4*sf);c.rotate(rot);
-  c.fillStyle='rgba(10,8,24,.30)';c.beginPath();c.ellipse(0,0,7.5*sf,2.6*sf,0,0,7);c.fill();
+  // 接触影
+  c.save();c.translate(1.0*sf,4.2*sf);
+  c.fillStyle='rgba(10,8,24,.28)';c.beginPath();c.ellipse(0,0,7.2*sf,2.3*sf,0,0,7);c.fill();
   c.restore();
-  // 武器本体。グリップ中心(武器ローカル約(5,7))が手位置に来るよう置く
+  c.restore();
+  // 武器本体。グリップ中心が手位置に来るよう置く
   const wsc=weaponScaleFor(weaponSkin)*(scaleMul||1);
-  c.save();c.shadowColor='rgba(8,6,20,.45)';c.shadowBlur=3*sf;c.shadowOffsetX=1.2*sf;c.shadowOffsetY=2*sf;
+  c.save();c.shadowColor='rgba(8,6,20,.40)';c.shadowBlur=3*sf;c.shadowOffsetX=1.1*sf;c.shadowOffsetY=1.8*sf;
   drawAnimatedWeapon(c,weaponSkin,charSkin.dark||'#0d6e96',p,
     hand.x-5*wsc,hand.y-7*wsc,scaleMul);
   c.restore();
-  // 手前の指（グリップの上に巻き付く4本＋親指。武器より手前）
-  c.save();c.translate(gx,gy);c.rotate(rot+0.42);
-  c.strokeStyle='rgba(90,50,35,.55)';c.lineWidth=0.8*sf;
-  for(let i=0;i<4;i++){
-    const fy=(-2.4+i*1.65)*sf;
-    c.fillStyle=d.hand;c.beginPath();
-    c.ellipse(0.4*sf,fy,3.1*sf,1.05*sf,-0.25,0,7);c.fill();c.stroke();
-    c.fillStyle='rgba(255,255,255,.30)';c.beginPath();
-    c.ellipse(-0.4*sf,fy-0.35*sf,1.7*sf,0.42*sf,-0.25,0,7);c.fill();
-  }
-  // 親指（グリップの反対側から押さえる）
-  c.fillStyle=d.hand;c.beginPath();
-  c.ellipse(-2.9*sf,-2.2*sf,2.3*sf,1.15*sf,0.7,0,7);c.fill();c.stroke();
+  // 手前の手（武器より手前）
+  c.save();c.translate(gx,gy);c.rotate(rot);
+  // 奥の指先（グリップ前面の下側から少しだけ見える、暗め）
+  finger(1.8,4.6,3.9,4.9,4.3,3.4,1.55,skinDark);
+  finger(0.6,5.6,2.6,6.0,3.2,4.8,1.45,skinDark);
+  // 手のひらの背（グリップ背面を包む丸い形）
+  c.fillStyle=skin;c.strokeStyle=outline;c.lineWidth=0.8*sf;
+  c.beginPath();
+  c.moveTo(-4.9*sf,-2.6*sf);
+  c.quadraticCurveTo(-5.6*sf,1.2*sf,-3.9*sf,4.3*sf);
+  c.quadraticCurveTo(-1.8*sf,6.0*sf,0.6*sf,5.2*sf);
+  c.lineTo(0.2*sf,-3.4*sf);
+  c.quadraticCurveTo(-2.4*sf,-4.6*sf,-4.9*sf,-2.6*sf);
+  c.closePath();c.fill();c.stroke();
+  // 手のひらの陰影（下側を落として丸みを出す）
+  c.save();c.clip();
+  const pg=c.createLinearGradient(0,-4*sf,0,6*sf);
+  pg.addColorStop(0,'rgba(255,255,255,.28)');pg.addColorStop(0.55,'rgba(255,255,255,0)');
+  pg.addColorStop(1,'rgba(70,35,25,.30)');
+  c.fillStyle=pg;c.fillRect(-6*sf,-5*sf,8*sf,12*sf);
   c.restore();
+  // 4本指：グリップの傾きに沿って並べ、前面を回って指先が裏へ巻く。
+  // 人差し指は少し離してトリガー側、残り3本はそろえて握る。
+  finger(-2.6,-3.1, 1.6,-3.7, 3.6,-2.2, 1.85);           // 人差し指
+  finger(-2.9,-0.9, 1.9,-1.2, 3.9, 0.4, 1.95);           // 中指
+  finger(-2.9, 1.2, 1.8, 1.1, 3.7, 2.6, 1.85);           // 薬指
+  finger(-2.7, 3.2, 1.3, 3.4, 3.1, 4.7, 1.65);           // 小指（短め）
+  // 指の付け根の関節の影（指同士の境目）
+  c.strokeStyle='rgba(96,52,38,.38)';c.lineWidth=0.55*sf;c.lineCap='round';
+  for(const jy of[-2.0,0.15,2.25]){
+    c.beginPath();c.moveTo(-0.6*sf,jy*sf);c.quadraticCurveTo(1.4*sf,(jy+0.25)*sf,3.1*sf,(jy+0.9)*sf);c.stroke();
+  }
+  // 爪（素手のときだけ、指先に小さく）
+  if(!isGlove){
+    c.fillStyle='rgba(255,240,238,.92)';
+    for(const [nx,ny,na] of [[3.45,-2.35,0.7],[3.75,0.25,0.8],[3.55,2.45,0.85],[2.95,4.55,0.9]]){
+      c.beginPath();c.ellipse(nx*sf,ny*sf,0.62*sf,0.42*sf,na,0,7);c.fill();
+    }
+  }
+  // 親指：手のひら側から斜めに回してグリップ側面を押さえる
+  finger(-3.9,2.9,-1.4,0.9,0.7,-1.6,1.70,skin);
   c.restore();
 }
 function skinRarity(item){
@@ -3918,16 +3979,17 @@ const COUNTER_COOLDOWN=3.0;
 const COUNTER_RADIUS=56;
 const COUNTER_INPUT_BUFFER=0.20; // クールダウン終了直前の先行入力（秒）
 const OPENING_GUARD=1.0; // ラウンド開始直後の無敵時間（秒）
-// 弾の当たり判定は、見た目の胴体（幅28px・高さ42pxの外枠）より内側に
-// 置く。銃・マフラー・カウンターの輪・ダッシュ残像は判定に入れない。
-// しゃがみ／スライディングで見た目が低くなったら判定も低くするので、
-// 頭上をかすめた弾で死ぬことはない。弾側は白い芯の半径分だけ広げる。
+// 当たり判定は見た目の大きさに合わせる（2026-12-26 本人指示
+// 「当たり判定も大きくしよう」）。外枠は28x42から38x57へ、弾判定は
+// 20x37から27x50へ拡大した。銃・マフラー・カウンターの輪・ダッシュ
+// 残像は判定に入れない。しゃがみ／スライディングで見た目が低く
+// なったら判定も低くする。弾側は白い芯の半径分だけ広げる。
 const BULLET_CORE_RADIUS=3;
 function fighterHitbox(f,x,y){
   const px=x===undefined?f.x:x, py=y===undefined?f.y:y;
-  if(f.slideT>0)return {x:px-1,y:py+10,w:30,h:25}; // 低く横に伸びた姿勢
-  if(f.crouch)return {x:px+3,y:py+8,w:22,h:29};     // しゃがんだ姿勢
-  return {x:px+4,y:py+3,w:20,h:37};                 // 立ち／空中（胴体の内側）
+  if(f.slideT>0)return {x:px-2,y:py+16,w:42,h:34}; // 低く横に伸びた姿勢
+  if(f.crouch)return {x:px+4,y:py+12,w:30,h:40};    // しゃがんだ姿勢
+  return {x:px+5,y:py+4,w:27,h:50};                 // 立ち／空中（見た目の胴体）
 }
 // 天井（上限ライン）: 画面上端（y=0）よりずっと上（y=-200）に置く。
 // キャラ全体がこの線より上へ出たら上画面外（下端 f.y+f.h が線未満）。
@@ -3946,7 +4008,7 @@ let fightAge=0; // fight開始からの経過秒
 const WIN_SCORE=5;
 
 function makeFighter(x,color,dark,name,isCPU){
-  return {x,y:420,prevX:x,prevY:420,w:28,h:42,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinBullet:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',skinKill:'none',skinBg:'fantasy',motionHist:[],
+  return {x,y:405,prevX:x,prevY:405,w:38,h:57,vx:0,vy:0,face:isCPU?-1:1,color,dark,name,isCPU,skinChar:'standard',skinWeapon:'standard',skinTrail:'standard',skinBullet:'standard',skinAura:'none',skinMotion:'none',skinFoot:'none',skinKill:'none',skinBg:'fantasy',motionHist:[],
     params:Object.assign({},DEFAULT_GENOME),
     score:0,alive:true,ground:false,jumps:0,coyote:0,jumpBuf:0,
     dashCd:0,dashT:0,shootCd:0,counterCd:0,counterT:0,counterFxT:0,counterBufT:0,counterCount:0,slideT:0,wallDir:0,respawn:0,
@@ -6294,7 +6356,7 @@ function segRectHit(x1,y1,x2,y2,r){
   return true;
 }
 function platformBetween(f,foe){
-  const x1=f.x+f.w/2,y1=f.y+20,x2=foe.x+foe.w/2,y2=foe.y+foe.h/2;
+  const x1=f.x+f.w/2,y1=f.y+27,x2=foe.x+foe.w/2,y2=foe.y+foe.h/2;
   for(const p of platforms){
     if(segRectHit(x1,y1,x2,y2,{x:p.x,y:p.y,w:p.w,h:p.h}))return p;
   }
@@ -7119,7 +7181,7 @@ function updateFighter(f,foe,inp,dt){
       const habit=(mode==='player'&&!foe.isCPU&&cpuDifficulty!=='normal')?habitProfile():null;
       const hs=habit?habit.strength*(cpuDifficulty==='strongest'?0.7:1):0;
       const fx=foe.x+foe.w/2,fy=foe.y+foe.h/2;
-      const dist=Math.hypot(fx-(f.x+f.w/2),fy-(f.y+20));
+      const dist=Math.hypot(fx-(f.x+f.w/2),fy-(f.y+27));
       const travel=dist/bulletSpeed; // 予測撃ちは現在の弾速の到達時間で計算
       let tx=fx+foe.vx*travel*par.lead;
       let ty=fy+foe.vy*travel*par.lead*0.7;
@@ -7138,11 +7200,11 @@ function updateFighter(f,foe,inp,dt){
         ty+=(rand()<0.5?-1:1)*30*hs*Math.max(habit.counterT,habit.evadeCounter);
       }
       // 予測地点までの射線が足場に塞がれていたら撃たない（弾は足場を透けない）
-      if(platforms.some(pf=>segRectHit(f.x+f.w/2,f.y+20,tx,ty,pf))||
-         solids.some(pf=>segRectHit(f.x+f.w/2,f.y+20,tx,ty,pf))){
+      if(platforms.some(pf=>segRectHit(f.x+f.w/2,f.y+27,tx,ty,pf))||
+         solids.some(pf=>segRectHit(f.x+f.w/2,f.y+27,tx,ty,pf))){
         f.shootCd=0.14;f.prev={jump:inp.jump,dash:inp.dash,shoot:inp.shoot,counter:inp.counter};return;
       }
-      ang=Math.atan2(ty-(f.y+20),tx-(f.x+f.w/2));
+      ang=Math.atan2(ty-(f.y+27),tx-(f.x+f.w/2));
       const aimErr=Math.max(0.07,par.aimError*(1-0.22*hs)); // 誤差の下限は残す
       ang+=(rand()-0.5)*2*aimErr;
       f.face=Math.cos(ang)>=0?1:-1;
@@ -7157,7 +7219,7 @@ function updateFighter(f,foe,inp,dt){
       if(!simMode&&mode==='player')learn.actions.shoot++;
     }
     f._visAimAng=ang; // 武器アニメーション用（見た目だけ）
-    const gx=f.x+f.w/2+Math.cos(ang)*26, gy=f.y+20+Math.sin(ang)*26;
+    const gx=f.x+f.w/2+Math.cos(ang)*26, gy=f.y+27+Math.sin(ang)*26;
     bullets.push({id:++bulletSeq,x:gx,y:gy,px:gx,py:gy,
       vx:Math.cos(ang)*bulletSpeed,vy:Math.sin(ang)*bulletSpeed,owner:f,
       speed:bulletSpeed,life:Math.max(1.6,1500/bulletSpeed),
@@ -8886,11 +8948,11 @@ function drawFighter(f){
     ctx.restore();
     ctx.restore();
   }else if(charSkin.anime){
-    ctx.translate(0,21);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（判定不変・足元固定）
+    ctx.translate(0,28.5);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（足元は新しい判定下端）
     ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
     drawAnimeCharacter(ctx,charSkin,f.anim,lp);
   }else{
-  ctx.translate(0,21);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（判定不変・足元固定）
+  ctx.translate(0,28.5);ctx.scale(1.42,1.42);ctx.translate(0,-21); // 元スキンをイラスト版(高さ約69px)に合わせる（足元は新しい判定下端）
   ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
   // legs + shoes
   ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
@@ -9365,7 +9427,7 @@ function draw(){
     const self=(mode==='online'&&online.role==='guest')?p2:p1;
     if(self.alive){
       const mw=mouseWorldPos();
-      const sx=self.x+self.w/2, sy=self.y+20;
+      const sx=self.x+self.w/2, sy=self.y+27;
       const dx=mw.x-sx, dy=mw.y-sy, m=Math.hypot(dx,dy);
       if(m>4){
         ctx.save();
