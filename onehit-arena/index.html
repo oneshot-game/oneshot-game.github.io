@@ -817,7 +817,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-slide-anim-all';
+const BUILD_VERSION='v2026.12.26-stream-names';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4983,11 +4983,11 @@ function startSpectate(stream,auto){
   // 右側CPUだけ試合ごとにランダムに変わる。
   if(streamMode)applySkinsToFighter(p1,localSkinPayload());
   mode='spectate';gameEl.classList.add('spectating');
-  p1.isCPU=true;p2.isCPU=true; // 配信用は両方CPU（文字だけ無くす）
+  p1.isCPU=true;p2.isCPU=true; // 配信用は両方CPU（名前表示だけ青=player・赤=達人CPU）
   p1.showy=false;p2.showy=false; // 配信用も普通の達人らしい戦い（見せプレイの技コンボはしない）
   if(streamMode){
-    p1.name='';p1.params=streamGenome('left'); // 名前表示の文字は無し
-    p2.name='';p2.params=streamGenome('right');
+    p1.name='player';p1.params=streamGenome('left'); // 青側の名前表示だけplayer（中身はCPU）
+    p2.name='達人CPU';p2.params=streamGenome('right'); // 赤側の名前表示は達人CPU
     // 見た目も派手に: キルは「なし」以外からランダム（オーラ・足元は削除済み）。
     // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
     for(const f of [p2]){ // 左側は固定なのでキルモーションも変えない
@@ -10353,7 +10353,10 @@ function drawFighter(f){
   const hudLift=charSkin.img?28:(charSkin.anime?24:20); // 拡大した元スキンでも名前が頭に被らない
   ctx.textAlign='center';
   if(mode==='spectate'&&streamMode){
-    // 配信用: 名前表示の文字は無し。足元の色リングだけ（どっちがどっちか一目で分かる）
+    // 配信用: 頭上に名前（青=player・赤=達人CPU）＋足元の色リング
+    ctx.font='bold 16px sans-serif';
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillText(f.name,cx+1,f.y-11-hudLift);
+    ctx.fillStyle=f===p1?'#7fe3ff':'#ff9ec7';ctx.fillText(f.name,cx,f.y-12-hudLift);
     ctx.strokeStyle=f.color;ctx.lineWidth=3.5;
     ctx.beginPath();ctx.ellipse(cx,f.y+f.h+3,26,7,0,0,7);ctx.stroke();
   }else{
@@ -10482,9 +10485,9 @@ function drawVsBanner(){
     ctx.textAlign='center';
     ctx.font='bold 34px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=6;
-    if(!(mode==='spectate'&&streamMode)){ const isSelfName=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
+    { const isSelfName=mode==='online'?((online.role==='guest')?(f===p2):(f===p1)):(mode!=='spectate'&&f===p1);
       const dispName=isSelfName?myDisplayName():(mode==='online'?(online.oppName||'ゲスト'):f.name);
-      ctx.strokeText(dispName,sd.x,128);ctx.fillText(dispName,sd.x,128); } // 配信用は名前の文字なし
+      ctx.strokeText(dispName,sd.x,128);ctx.fillText(dispName,sd.x,128); } // 配信用も名前表示（青=player・赤=達人CPU）
     ctx.font='bold 17px sans-serif';ctx.fillStyle='#ffe9a8';
     ctx.fillText(cs.label,sd.x,156);
     ctx.font='14px sans-serif';ctx.fillStyle='rgba(255,255,255,.85)';
@@ -10568,7 +10571,10 @@ function drawHUD(){
     roundRect(W/2-330,6,660,84,18);ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
     roundRect(W/2-330,6,660,84,18);ctx.stroke();
-    // 配信用スコアボードに名前の文字は出さない
+    // 配信用スコアボードの名前（青=player・赤=達人CPU）
+    ctx.font='bold 26px sans-serif';
+    ctx.fillStyle='#7fe3ff';ctx.fillText(p1.name,W/2-232,44);
+    ctx.fillStyle='#ff9ec7';ctx.fillText(p2.name,W/2+232,44);
     ctx.font='bold 52px sans-serif';ctx.fillStyle='#fff';
     ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=6;
     ctx.strokeText(p1.score+' - '+p2.score,W/2,58);
@@ -10647,7 +10653,7 @@ function drawHUD(){
     ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=7;
     const localWin=mode==='online'?(online.role==='host'?p1.alive:p2.alive):p1.alive;
     const t=(p1.alive||p2.alive)
-      ?(mode==='spectate'?(streamMode?'勝ち！':((p1.alive?p1.name:p2.name)+'の勝ち！'))
+      ?(mode==='spectate'?((p1.alive?p1.name:p2.name)+'の勝ち！')
         :(localWin?'あなたの勝ち！':(mode==='online'?'相手の勝ち':'CPUの勝ち')))
       :'引き分け';
     ctx.strokeText(t,W/2,H/2+128);ctx.fillText(t,W/2,H/2+128); // ドパバナーと重ねない
@@ -10659,7 +10665,7 @@ function drawHUD(){
     ctx.font='italic bold 76px sans-serif';ctx.fillStyle='#ffe259';
     ctx.shadowColor='#ffd23d';ctx.shadowBlur=fxVal(32,15);
     ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=13;
-    const winText=mode==='spectate'?(streamMode?'WIN!':(winner.name+' WIN!')):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
+    const winText=mode==='spectate'?(winner.name+' WIN!'):((mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'YOU WIN!':(mode==='online'?'相手の勝ち':'CPU WIN'));
     ctx.strokeText(winText,0,0);ctx.fillText(winText,0,0);
     ctx.restore();ctx.shadowBlur=0;
     ctx.font='bold '+((mode==='spectate'&&streamMode)?40:20)+'px sans-serif';ctx.fillStyle='#fff';
