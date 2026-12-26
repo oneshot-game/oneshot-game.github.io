@@ -588,6 +588,10 @@
         <input type="range" id="streamBgmVolumeRange" min="0" max="150" step="5" value="100">
         <span class="volVal" id="streamBgmVolumeVal">100%</span>
       </div>
+      <div class="streamVolBtns">
+        <button id="streamAsmrBtn">ASMR自動（眠くなる12曲）</button>
+        <button id="streamNormalBgmBtn">通常BGM自動</button>
+      </div>
       <div class="volRow">
         <label for="streamBgmSelect">BGM曲</label>
         <select id="streamBgmSelect" aria-label="配信用BGM選択"></select>
@@ -817,7 +821,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-asmr-all';
+const BUILD_VERSION='v2026.12.26-stream-asmr-button';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4683,7 +4687,8 @@ function syncStreamBgmSelect(){
   try{
     const sel=document.getElementById('streamBgmSelect');
     if(sel){
-      if(!sel.options.length){
+      if(!sel.options.length||sel.options[0].value!=='asmr'||sel.options.length!==STREAM_ASMR_TRACKS.length+BGM_TRACKS.length+3){
+        sel.innerHTML='';
         const opts=[['asmr','ASMR自動（12曲）'],['auto','自動（通常12曲）'],...STREAM_ASMR_TRACKS.map(t=>[t.id,t.label]),...BGM_TRACKS.map(t=>[t.id,t.label]),['off','オフ']];
         for(const [v,label] of opts){
           const o=document.createElement('option');o.value=v;o.textContent=label;sel.appendChild(o);
@@ -4691,6 +4696,9 @@ function syncStreamBgmSelect(){
       }
       sel.value=streamBgmMode();
     }
+    const ab=document.getElementById('streamAsmrBtn'),nb=document.getElementById('streamNormalBgmBtn');
+    if(ab)ab.classList.toggle('active',streamBgmMode()==='asmr');
+    if(nb)nb.classList.toggle('active',streamBgmMode()==='auto');
     syncStreamCredit();
   }catch(e){}
 }
@@ -11554,10 +11562,12 @@ document.getElementById('footstepVolumeRange').addEventListener('change',()=>{ i
 document.getElementById('streamBgmVolumeRange').addEventListener('input',e=>setVolume('bgm',Number(e.target.value)));
 document.getElementById('streamBgmSelect').addEventListener('change',e=>setStreamBgmTrack(e.target.value));
 document.getElementById('streamBgmNextBtn').addEventListener('click',()=>nextStreamBgm());
+document.getElementById('streamAsmrBtn').addEventListener('click',()=>setStreamBgmTrack('asmr'));
+document.getElementById('streamNormalBgmBtn').addEventListener('click',()=>setStreamBgmTrack('auto'));
 document.getElementById('streamSfxVolumeRange').addEventListener('input',e=>setVolume('sfx',Number(e.target.value)));
 document.getElementById('streamSfxVolumeRange').addEventListener('change',()=>{ initAudio();playSfx('ui'); });
 document.getElementById('streamVolBtn').addEventListener('click',()=>{
-  initAudio();applyVolumeSetting();
+  initAudio();applyVolumeSetting();syncStreamBgmSelect();
   document.getElementById('streamVolPanel').classList.toggle('hidden');
 });
 document.getElementById('streamVolCloseBtn').addEventListener('click',()=>{
