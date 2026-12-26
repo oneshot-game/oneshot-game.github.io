@@ -808,7 +808,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-stream-player-only';
+const BUILD_VERSION='v2026.12.26-dash-sfx';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -4184,17 +4184,20 @@ function playSfx(name,opt){
         sfxNoise(0.16,0.034+sp*0.024,'bandpass',620*cp,1950*cp,0.02);
         sfxGrain(0.11,0.034,500*cp,1800*cp,0,9);
         sfxNote(494*cp,0,0.032,0.20);sfxNote(740*cp,0.06,0.030,0.22);sfxBell(988*cp,0.10,0.016,0.35);break; // 壁蹴りは中音域
-      case 'dash': // 風切り（速いほど強く）
-        sfxNoise(0.22,0.054+sp*0.044,'bandpass',(380+sp*600)*cp,(2250+sp*1100)*cp);
-        sfxNoise(0.15,0.026+sp*0.020,'highpass',1500,2800,0.01);
-        sfxSub(135*cp,70,0.13,0.038+sp*0.028);
-        sfxGrain(0.16,0.024+sp*0.018,600*cp,2300*cp,0,10);
-        sfxTone('triangle',659*cp,1319*cp,0.16,0.026+sp*0.014);
-        sfxArp([1047*cp,1319*cp],0.05,0.05,0.020+sp*0.010,0.18);break;
-      case 'slide': // 地面を擦る摩擦
-        sfxNoise(0.24,0.042+sp*0.030,'lowpass',1650+sp*650,300);
-        sfxGrain(0.24,0.034+sp*0.020,950,420,0,16);
-        sfxTone('triangle',392,262,0.22,0.020+sp*0.012);break;
+      case 'dash': // ダッシュの風切り（2026-12-26 本人「だっしゅしたときになるおととかなくね」で聞こえる音量に作り直し）
+        sfxNoise(0.26,0.115+sp*0.075,'bandpass',(340+sp*520)*cp,(2600+sp*1200)*cp);
+        sfxNoise(0.20,0.060+sp*0.040,'highpass',1300,3200,0.01);
+        sfxNoise(0.16,0.055+sp*0.035,'lowpass',2400,420,0.005);
+        sfxSub(150*cp,62,0.17,0.075+sp*0.045);
+        sfxGrain(0.20,0.045+sp*0.030,600*cp,2600*cp,0,14);
+        sfxTone('triangle',587*cp,1319*cp,0.19,0.045+sp*0.022);
+        sfxArp([1047*cp,1568*cp],0.05,0.05,0.034+sp*0.016,0.20);break;
+      case 'slide': // 地面を擦る摩擦（ダッシュの一種なので聞こえる音量に）
+        sfxNoise(0.28,0.085+sp*0.055,'lowpass',1900+sp*700,280);
+        sfxNoise(0.22,0.045+sp*0.030,'bandpass',700,2100,0.01);
+        sfxGrain(0.26,0.055+sp*0.035,950,420,0,18);
+        sfxSub(140,64,0.15,0.055+sp*0.035);
+        sfxTone('triangle',392,262,0.24,0.034+sp*0.018);break;
       case 'strafe': // 鋭く空気を切る切り返し
         sfxNoise(0.17,0.056+sp*0.040,'bandpass',(760+sp*500)*cp,(2850+sp*700)*cp);
         sfxNoise(0.07,0.032+sp*0.020,'highpass',2100,3300);
@@ -5440,6 +5443,15 @@ function onlineApplyFighter(f,st,isSelf){
   if(Math.hypot(dx,dy)>220||!online.targets||!st.alive){ f.x=tx;f.y=ty; }
   f.prevX=f.x;f.prevY=f.y;
   f.vx=st.vx;f.vy=st.vy;f.face=st.face;f.alive=st.alive;f.ground=st.ground;
+  // オンライン相手のダッシュ／スライディング開始でも音を鳴らす（状態同期だけでは鳴らなかった）
+  if(st.alive&&roundState==='fight'){
+    const nowMs=performance.now();
+    if(st.dashT>0.06&&(f.dashT||0)<=0.02&&nowMs-(f._dashSfxAt||0)>180){
+      f._dashSfxAt=nowMs;playSfx('dash',{speed:clamp(Math.hypot(st.vx,st.vy)/700,0,1)});
+    }else if(st.slideT>0.10&&(f.slideT||0)<=0.02&&nowMs-(f._dashSfxAt||0)>180){
+      f._dashSfxAt=nowMs;playSfx('slide',{speed:clamp(Math.abs(st.vx)/600,0,1)});
+    }
+  }
   f.crouch=st.crouch;f.slideT=st.slideT;f.dashT=st.dashT;f.strafeT=st.strafeT;
   f.fastFall=st.fastFall;f.wallSliding=st.wallSliding;f.dashStock=st.dashStock;
   f.counterCd=st.counterCd;f.counterT=st.counterT; // animはローカルで進める（受信ごとの巻き戻し防止）
