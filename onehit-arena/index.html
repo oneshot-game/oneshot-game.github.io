@@ -321,6 +321,125 @@
   #accountPanel input { width:min(260px,86%); padding:8px 12px; margin-top:7px; font-size:15px;
     color:#08122e; background:#fff; border:2px solid #8df5ff; border-radius:999px; text-align:center; }
   #accountStatus { min-height:2.2em; margin-top:7px; font-size:12px; color:#ffe9a8; line-height:1.45; }
+
+  /* PC版画面（2026-12-26 本人指示「pc版の画面も整えて」）
+     大画面ではスマホ向けの小さい固定pxのまま余白だけ広がっていたため、
+     マウス環境（hover可・幅1024px以上）だけ要素を大きくし、中央に寄せて
+     余白を均す。スマホ表示と当たり判定・物理には触れない。 */
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+    button { transition:filter .12s, transform .12s, background .12s; }
+    button:hover:not(:disabled) { filter:brightness(1.18); }
+    .lobbyModeBtn:hover, #lobbyFoot .smallBtn:hover, .skinCard:hover { transform:translateY(-2px); }
+    /* ロビー */
+    #lobbyPanel { padding:22px 36px 26px; gap:14px; }
+    #lobbyHead h2 { font-size:34px; }
+    .lobbyPill { font-size:16px; padding:9px 20px; }
+    #buildVersion { font-size:13px !important; }
+    #lobbyMain { grid-template-columns:minmax(300px,380px) 1fr minmax(460px,600px);
+      gap:28px; align-items:center; max-width:1720px; width:100%; margin:0 auto; }
+    .lobbyCard { padding:26px 28px; border-radius:20px; }
+    #lobbyProfileName { font-size:30px; }
+    #lobbyLevel { font-size:19px; margin-top:6px; }
+    #lobbyRank { font-size:20px; margin-top:4px; }
+    #lobbyBpLevel { font-size:15px; margin-top:4px; }
+    #lobbyEquipList { font-size:16px; gap:7px; margin-top:14px; line-height:1.5; }
+    #lobbyPanel #learnInfo { font-size:14px; margin-top:14px; line-height:1.6; }
+    #lobbyAccountName { font-size:14px !important; }
+    #lobbyPreview { width:min(100%,560px); border-radius:20px; }
+    #lobbyCharName { font-size:22px; margin-top:6px; }
+    #lobbyModes { gap:12px; overflow:visible; padding-right:0; }
+    #lobbyModes h3 { font-size:20px; }
+    .lobbyModeBtn { min-height:74px; padding:12px 18px; font-size:23px; border-radius:16px; }
+    .lobbyModeBtn small { font-size:14px; margin-top:3px; }
+    #lobbyDiffRow { gap:10px; }
+    #lobbyDiffRow .diffBtn { font-size:17px; padding:10px 6px; min-height:50px; }
+    #lobbyModes #trainCountRow { padding:10px 14px; gap:10px; }
+    #lobbyModes #trainCountRow .smallBtn { font-size:15px; padding:9px 16px; min-height:44px; }
+    #lobbyModes #trainCountRow span { font-size:15px !important; }
+    #lobbyModes #trainStatus { font-size:14px; }
+    #lobbyFoot { gap:12px; }
+    #lobbyFoot .smallBtn { font-size:18px; min-height:54px; padding:10px 26px; }
+    #lobbyMatchBar { width:min(680px,92%); padding:18px 22px; }
+    #lobbyMatchTitle { font-size:19px; }
+    #onlineStatus { font-size:15px; }
+    #onlineWaitCancelBtn { font-size:17px; padding:10px 34px; min-height:50px; }
+    #onlineJoinCode { width:190px; padding:10px 14px; font-size:18px; }
+    /* ロッカー／ショップ */
+    #lockerPanel { width:min(1240px,96%); padding:22px 28px; }
+    #lockerPanel h2 { font-size:30px; }
+    #lockerCloseTopBtn { font-size:16px; padding:10px 22px; min-height:48px; right:20px; top:18px; }
+    #lockerCoins { font-size:20px; }
+    #lockerNote { font-size:15px; }
+    .lockerTab { font-size:16px; padding:10px 20px; min-height:48px; }
+    #lockerMain { gap:26px; margin-top:16px; flex-wrap:nowrap; }
+    #lockerPreviewBox { width:400px; flex:0 0 400px; }
+    #lockerPreview { width:400px; height:272px; }
+    #lockerPreviewName { font-size:17px; margin-top:8px; }
+    #lockerActionBtn { font-size:19px; padding:13px 38px; min-height:56px; margin-top:8px; }
+    #lockerStatus { font-size:16px; }
+    #lockerGrid { grid-template-columns:repeat(4,158px); gap:12px; }
+    .skinCard { font-size:14px; padding:10px 6px 9px; border-radius:14px; }
+    .skinCard canvas { width:138px; height:88px; }
+    /* 設定・バトルパス・その他パネル */
+    #settingsPanel { width:min(860px,96%); padding:26px 34px; }
+    #settingsPanel h2 { font-size:30px; }
+    #settingsPanel h3 { font-size:18px; margin:16px 0 4px; }
+    .volRow { font-size:17px; gap:14px; margin-top:10px; }
+    .volRow label { min-width:120px; }
+    .volRow input[type=range] { width:min(400px,52%); height:28px; }
+    #settingsPanel .smallBtn, #settingsPanel select { font-size:16px; padding:10px 20px; min-height:48px; }
+    #battlePassBox { width:min(1020px,94%); padding:24px 30px; }
+    #battlePassBox h2 { font-size:30px; }
+    #bpLevel { font-size:19px; }
+    .bpRow { grid-template-columns:68px 1fr 1fr; gap:12px; margin-top:10px; }
+    .bpCell { font-size:16px; padding:11px 14px; }
+    .bpClaim { font-size:15px; padding:9px 16px; min-height:44px; }
+    #bpPremiumBtn { font-size:17px; padding:12px 22px; min-height:52px; }
+    #bpNote { font-size:15px; }
+    #bpCloseBtn { font-size:17px; padding:13px 34px; min-height:52px; }
+    #accountPanel { width:min(560px,94%); padding:26px 30px; }
+    #accountPanel h2 { font-size:26px; }
+    #accountPanel p { font-size:15px; }
+    #accountPanel input { width:min(360px,88%); padding:13px 18px; font-size:18px; }
+    #accountPanel .smallBtn { font-size:17px; padding:11px 24px; min-height:52px; }
+    #preregPanel { width:min(680px,96%); padding:28px 34px; }
+    #preregPanel h2 { font-size:28px; }
+    #preregPanel p { font-size:16px; }
+    #preregPanel .smallBtn { font-size:17px; padding:11px 26px; min-height:52px; }
+    #keyBindPanel { width:min(760px,94%); padding:24px 30px; }
+    #keyBindPanel h2 { font-size:28px; }
+    .keyBindRow { font-size:17px; }
+    .keyBindBtn { min-width:150px; padding:10px 16px; font-size:16px; min-height:48px; }
+    /* 対戦中 */
+    #stopBtn { font-size:17px; padding:12px 24px; min-height:52px; }
+    #fullscreenBtn { font-size:16px; padding:11px 22px; min-height:50px; }
+    #endPanel button { padding:18px 42px; font-size:22px; min-height:64px; }
+    #practiceTurretBtn, #practiceDelayBtn { font-size:18px; padding:14px 26px; min-height:58px; }
+    .smallBtn { min-height:40px; }
+  }
+  /* 1280x720級では一段小さくして収める */
+  @media (min-width:1024px) and (max-width:1439px) and (hover:hover) and (pointer:fine) {
+    #lobbyPanel { padding:14px 22px 16px; gap:8px; }
+    #lobbyHead h2 { font-size:26px; }
+    .lobbyPill { font-size:14px; padding:7px 16px; }
+    #lobbyMain { grid-template-columns:minmax(250px,310px) 1fr minmax(400px,500px); gap:18px; }
+    .lobbyCard { padding:18px 20px; }
+    #lobbyProfileName { font-size:24px; }
+    #lobbyLevel { font-size:16px; } #lobbyRank { font-size:17px; } #lobbyBpLevel { font-size:13px; }
+    #lobbyEquipList { font-size:14px; gap:5px; margin-top:10px; }
+    #lobbyPanel #learnInfo { font-size:12px; }
+    #lobbyPreview { width:min(100%,420px); }
+    #lobbyCharName { font-size:18px; }
+    #lobbyModes { gap:8px; }
+    .lobbyModeBtn { min-height:58px; padding:9px 14px; font-size:19px; }
+    .lobbyModeBtn small { font-size:12px; }
+    #lobbyDiffRow .diffBtn { font-size:15px; min-height:42px; }
+    #lobbyFoot .smallBtn { font-size:15px; min-height:46px; padding:8px 20px; }
+    #lockerGrid { grid-template-columns:repeat(4,138px); }
+    .skinCard canvas { width:118px; height:76px; }
+    #lockerPreviewBox { width:340px; flex-basis:340px; }
+    #lockerPreview { width:340px; height:232px; }
+  }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -625,7 +744,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-dev-only-bp-locked';
+const BUILD_VERSION='v2026.12.26-pc-layout';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
