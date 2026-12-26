@@ -34,7 +34,7 @@
   .touch:active { opacity:.95; }
   #game.layoutEditing .touch { opacity:1; }
   /* 観戦中は操作ボタンが邪魔なので隠す（配置編集中は除く） */
-  #game.spectating:not(.layoutEditing) .touch { display:none; }
+  body:not(.streamPreset) #game.spectating:not(.layoutEditing) .touch { display:none; } /* 配信用はplayerが人操作。タッチしたらボタン表示（PC配信では映らない） */
   /* OBS配信用プリセット（?stream=1）: ボタン類を映さない */
   body.streamPreset #fullscreenBtn, body.streamPreset #stopBtn { display:none !important; }
   body.streamPreset canvas { border-radius:0; }
@@ -49,13 +49,14 @@
   #streamVolPanel label { flex:0 0 74px; font-size:12px; font-weight:bold; text-align:left; }
   #streamVolPanel input[type=range] { flex:1; min-width:0; accent-color:#ffe259; }
   #streamVolPanel .volVal { flex:0 0 44px; font-size:12px; font-weight:bold; color:#ffe9a8; text-align:right; }
+  #streamVolPanel select { flex:1; min-width:0; padding:6px 8px; font-size:12px; font-weight:bold; color:#eaf1ff; background:rgba(20,30,70,.95); border:2px solid rgba(255,255,255,.35); border-radius:999px; }
   #streamVolPanel .streamVolBtns { display:flex; gap:8px; margin-top:10px; }
   #streamVolPanel .streamVolBtns button { flex:1; padding:8px 10px; font-size:12px; font-weight:bold; color:#eaf1ff; background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.35); border-radius:999px; cursor:pointer; }
   #streamVolPanel .streamVolBtns button.active { background:#ffe259; color:#08122e; border-color:#ffe259; }
   /* 配信用の宣伝バナー: 画面下に小さく出す（操作は邪魔しない） */
-  #streamPromo { display:none; position:absolute; z-index:20; left:50%; bottom:8px; transform:translateX(-50%); max-width:92%; padding:7px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.82); border:2px solid rgba(255,226,89,.75); border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden; }
+  #streamPromo { display:none; position:absolute; z-index:20; left:58%; bottom:8px; transform:translateX(-50%); max-width:92%; padding:7px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.82); border:2px solid rgba(255,226,89,.75); border-radius:999px; pointer-events:none; white-space:nowrap; overflow:hidden; }
   body.streamPreset #streamPromo:not(.hidden) { display:block; }
-  #streamCredit { display:none; position:absolute; z-index:20; left:8px; bottom:8px; max-width:31%; padding:4px 8px; color:rgba(255,255,255,.92); background:rgba(10,16,44,.68); border:1px solid rgba(255,255,255,.35); border-radius:8px; font-size:clamp(9px,1.15cqw,12px); line-height:1.35; pointer-events:none; }
+  #streamCredit { display:none; position:absolute; z-index:20; left:8px; bottom:8px; max-width:28%; padding:4px 8px; color:rgba(255,255,255,.92); background:rgba(10,16,44,.68); border:1px solid rgba(255,255,255,.35); border-radius:8px; font-size:clamp(9px,1.15cqw,12px); line-height:1.35; pointer-events:none; overflow-wrap:anywhere; }
   body.streamPreset #streamCredit { display:block; }
   #streamPromo b { color:#ffe259; letter-spacing:.08em; }
   #streamPromo .promoMsg { font-weight:bold; font-size:clamp(11px,1.6cqw,16px); }
@@ -588,6 +589,13 @@
         <span class="volVal" id="streamBgmVolumeVal">100%</span>
       </div>
       <div class="volRow">
+        <label for="streamBgmSelect">BGM曲</label>
+        <select id="streamBgmSelect" aria-label="配信用BGM選択"></select>
+      </div>
+      <div class="streamVolBtns">
+        <button id="streamBgmNextBtn">次の曲へ</button>
+      </div>
+      <div class="volRow">
         <label for="streamSfxVolumeRange">効果音音量</label>
         <input type="range" id="streamSfxVolumeRange" min="0" max="150" step="5" value="100">
         <span class="volVal" id="streamSfxVolumeVal">100%</span>
@@ -608,12 +616,13 @@
         <button id="streamBannerToggle">宣伝バナー：オン</button>
       </div>
       <div style="font-size:10px;opacity:.75;text-align:center">キーボード音：OtoLogic「PC-Keyboard06」／マウス音：OtoLogic「PC-Mouse06」（CC BY 4.0）</div>
+      <div id="streamBgmCredit" style="font-size:10px;opacity:.85;text-align:center;overflow-wrap:anywhere"></div>
       <div class="streamVolBtns">
         <button id="streamMuteToggle">ミュート：オフ</button>
         <button id="streamVolCloseBtn">閉じる</button>
       </div>
     </div>
-    <div id="streamCredit">キーボード音：OtoLogic「PC-Keyboard06」<br>マウス音：OtoLogic「PC-Mouse06」（CC BY 4.0）<br>BGM「RUN!RUN!RUN!」音楽：魔王魂</div>
+    <div id="streamCredit">キーボード音：OtoLogic「PC-Keyboard06」<br>マウス音：OtoLogic「PC-Mouse06」（CC BY 4.0）<br>BGM：読み込み中</div>
     <div id="streamPromo" aria-hidden="true"><span class="promoMsg"><b>ONE SHOT</b>　<span id="streamPromoMsg">弾1発即死の1v1シューティング</span></span><span class="promoUrl">oneshot-game.github.io/onehit-arena</span></div>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
     <div id="battlePassPanel" class="hidden">
@@ -808,7 +817,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-dash-sfx';
+const BUILD_VERSION='v2026.12.26-stream-bgm';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1137,7 +1146,7 @@ function updateTapAim(e){
 }
 addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||!tapAimEnabled)return;
-  if(typeof mode==='undefined'||mode==='spectate')return;
+  if(typeof mode==='undefined'||(mode==='spectate'&&!document.body.classList.contains('streamPreset')))return;
   if(typeof overlayEl!=='undefined'&&overlayEl&&!overlayEl.classList.contains('hidden'))return;
   if(e.target&&e.target.closest&&
      e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#battlePassPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
@@ -1282,7 +1291,7 @@ function queuePlayerCounter(){
     else if(p1.counterCd<=COUNTER_INPUT_BUFFER)p1.counterBufT=COUNTER_INPUT_BUFFER;
     return;
   }
-  if((mode!=='player'&&mode!=='practice')||!p1.alive)return;
+  if((mode!=='player'&&mode!=='practice'&&!(mode==='spectate'&&streamMode))||!p1.alive)return; // 配信用playerも人操作
   if(mode==='practice'&&settings.practiceDelayMs>0){
     // 人工遅延中はカウンターも入力キューを通す（短いタップは1フレーム分ラッチ）
     touch.counterQueued=true;return;
@@ -1626,7 +1635,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,keyboardOn:true,keyboardVolume:80,mouseOn:true,mouseVolume:80,streamBanner:true,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,keyboardOn:true,keyboardVolume:80,mouseOn:true,mouseVolume:80,streamBanner:true,streamBgmTrack:'auto',camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
@@ -2816,6 +2825,7 @@ function applyVolumeSetting(){
     skt.classList.toggle('active',!!settings.keyboardOn); }
   if(sbt){ sbt.textContent='宣伝バナー：'+(settings.streamBanner?'オン':'オフ');
     sbt.classList.toggle('active',!!settings.streamBanner); }
+  if(typeof syncStreamBgmSelect==='function')syncStreamBgmSelect();
   const promo=document.getElementById('streamPromo');
   if(promo)promo.classList.toggle('hidden',!settings.streamBanner);
   if(br)br.value=settings.bgmVolume;
@@ -2957,7 +2967,7 @@ function applyBgmLoopSetting(){
   if(t){ t.textContent='ループ：'+(settings.bgmLoop?'ON':'OFF');
     t.classList.toggle('active',!!settings.bgmLoop); }
   // Audio要素のネイティブloopで頭に戻す（ended待ちより継ぎ目が短い）
-  try{ if(bgmAudio)bgmAudio.loop=!!settings.bgmLoop; }catch(e){ /* 宣言前は無視 */ }
+  try{ if(bgmAudio)bgmAudio.loop=bgmLoopEffective(); }catch(e){ /* 宣言前は無視 */ }
 }
 function toggleBgmLoop(){
   settings.bgmLoop=!settings.bgmLoop;
@@ -4559,6 +4569,80 @@ const BGM_TRACKS=[
 ];
 let bgmAudio=null,bgmAudioTrack=null;
 let bgmCurrentTrack=null; // つなげ再生で今鳴っている曲（選択した曲から順に進む）
+// 配信用（?stream=1）だけBGMを別に選べる。既定は自動（12曲つなげ再生）で、
+// RUN!RUN!RUN!だけが流れ続けない形。曲を選んだらその曲をループ、オフも選べる。
+// 通常モードのBGM設定（bgmTrack/bgmLoop）には触らない。
+function isStreamPreset(){ return !!(document.body&&document.body.classList.contains('streamPreset')); }
+function streamBgmMode(){ return settings.streamBgmTrack||'auto'; }
+function bgmLoopEffective(){ return isStreamPreset()?streamBgmMode()!=='auto':!!settings.bgmLoop; }
+function bgmEffectiveOn(){ return isStreamPreset()?streamBgmMode()!=='off':(settings.bgmOn&&settings.bgmTrack!=='off'); }
+function bgmInitialTrackId(){
+  if(isStreamPreset()){
+    const m=streamBgmMode();
+    if(m==='auto')return BGM_TRACKS[Math.floor(Math.random()*BGM_TRACKS.length)].id; // 開くたび違う曲から始まる
+    return m;
+  }
+  return settings.bgmTrack;
+}
+function ensureBgmCurrentTrack(){
+  try{
+    if(bgmCurrentTrack&&bgmTrackInfo(bgmCurrentTrack)){
+      if(isStreamPreset()&&streamBgmMode()!=='auto'&&streamBgmMode()!=='off'&&bgmCurrentTrack!==streamBgmMode())
+        bgmCurrentTrack=streamBgmMode();
+      return bgmCurrentTrack;
+    }
+    const id=bgmInitialTrackId();
+    bgmCurrentTrack=(id&&id!=='off'&&bgmTrackInfo(id))?id:null;
+    return bgmCurrentTrack;
+  }catch(e){ return bgmCurrentTrack; }
+}
+function syncStreamCredit(){
+  try{
+    const info=bgmEffectiveOn()?bgmTrackInfo(ensureBgmCurrentTrack()):null;
+    const bgmLine=info?('BGM：'+info.credit):'BGM：オフ';
+    const el=document.getElementById('streamCredit');
+    if(el)el.innerHTML='キーボード音：OtoLogic「PC-Keyboard06」<br>マウス音：OtoLogic「PC-Mouse06」（CC BY 4.0）<br>'+bgmLine;
+    const pc=document.getElementById('streamBgmCredit');
+    if(pc)pc.textContent=bgmLine;
+  }catch(e){}
+}
+function syncStreamBgmSelect(){
+  try{
+    const sel=document.getElementById('streamBgmSelect');
+    if(sel){
+      if(!sel.options.length){
+        const opts=[['auto','自動（12曲つなげ再生）'],...BGM_TRACKS.map(t=>[t.id,t.label]),['off','オフ']];
+        for(const [v,label] of opts){
+          const o=document.createElement('option');o.value=v;o.textContent=label;sel.appendChild(o);
+        }
+      }
+      sel.value=streamBgmMode();
+    }
+    syncStreamCredit();
+  }catch(e){}
+}
+function setStreamBgmTrack(id){
+  if(id!=='auto'&&id!=='off'&&!bgmTrackInfo(id))id='auto';
+  settings.streamBgmTrack=id;
+  storageSet(SETTINGS_KEY,settings);
+  bgmFileMissing=false;
+  if(id==='off'){ stopBgm(); }
+  else{
+    if(id!=='auto')bgmCurrentTrack=id; // 選んだ曲から始める。自動は今の曲からつなげ再生
+    else ensureBgmCurrentTrack();
+    bgmAudioTrack=null;
+    initAudio(); updateBgm();
+  }
+  syncStreamBgmSelect(); syncBgmStatus();
+}
+function nextStreamBgm(){
+  if(streamBgmMode()==='off'){ setStreamBgmTrack('auto'); return; }
+  const next=bgmNextTrackId(ensureBgmCurrentTrack()||BGM_TRACKS[0].id);
+  if(streamBgmMode()==='auto'){
+    bgmCurrentTrack=next; bgmAudioTrack=null; bgmFileMissing=false;
+    initAudio(); updateBgm(); syncStreamBgmSelect(); syncBgmStatus();
+  }else setStreamBgmTrack(next);
+}
 const bgmPreloaded=new Set();
 function bgmNextTrackId(id){
   const i=BGM_TRACKS.findIndex(t=>t.id===id);
@@ -4605,10 +4689,10 @@ function preloadNextBgm(id){
 }
 function advanceBgmPlaylist(){
   // ループONではAudio要素が頭に戻すので次曲へ進まない（念のため二重に止める）。
-  if(settings.bgmLoop)return;
+  if(bgmLoopEffective())return;
   // 曲が終わったら次の曲へ。最後まで行ったら最初に戻る。
-  if(settings.bgmTrack==='off'||bgmFileMissing)return;
-  bgmCurrentTrack=bgmNextTrackId(bgmCurrentTrack||settings.bgmTrack);
+  if(!bgmEffectiveOn()||bgmFileMissing)return;
+  bgmCurrentTrack=bgmNextTrackId(ensureBgmCurrentTrack()||BGM_TRACKS[0].id);
   bgmAudioTrack=null;
   syncBgmSelect();
   updateBgm();
@@ -4617,15 +4701,17 @@ function bgmTrackInfo(id){ return BGM_TRACKS.find(t=>t.id===id)||null; }
 if(settings.bgmTrack!=='off'&&!bgmTrackInfo(settings.bgmTrack)) // 旧設定の合成BGM('synth')もここで既定曲へ移行
   settings.bgmTrack=settings.bgmOn===false?'off':'cyber16';
 settings.bgmOn=settings.bgmTrack!=='off';
+if(settings.streamBgmTrack!=='auto'&&settings.streamBgmTrack!=='off'&&!bgmTrackInfo(settings.streamBgmTrack))
+  settings.streamBgmTrack='auto'; // 配信用BGMの既定は自動（12曲つなげ再生）
 function syncBgmStatus(){
   const el=document.getElementById('bgmStatus');
   if(!el)return;
-  if(!settings.bgmOn||settings.bgmTrack==='off'){ el.textContent='BGM：オフ';return; }
+  if(!bgmEffectiveOn()){ el.textContent='BGM：オフ';return; }
   if(training){ el.textContent='BGM：鍛錬中は停止';return; }
   if(bgmFileMissing){ el.textContent='BGM：ファイルを読み込めなかった';return; }
   const playing=!!(bgmAudio&&!bgmAudio.paused);
-  const cur=bgmTrackInfo(bgmCurrentTrack||settings.bgmTrack);
-  const txt=playing?('BGM：再生中'+(settings.bgmLoop?'・ループ':'')+(cur?'（'+cur.label+'）':'')):'BGM：画面をタップすると再生';
+  const cur=bgmTrackInfo(ensureBgmCurrentTrack());
+  const txt=playing?('BGM：再生中'+(bgmLoopEffective()?'・ループ':'・つなげ再生')+(cur?'（'+cur.label+'）':'')):'BGM：画面をタップすると再生';
   if(el.textContent!==txt)el.textContent=txt;
 }
 function syncBgmSelect(){
@@ -4641,29 +4727,30 @@ function syncBgmSelect(){
   }
   const c=document.getElementById('bgmCredit');
   if(c){
-    const info=bgmTrackInfo(bgmCurrentTrack||settings.bgmTrack);
+    const info=bgmEffectiveOn()?bgmTrackInfo(ensureBgmCurrentTrack()):null;
     c.textContent=(info?('♪ '+info.label+'｜'+info.credit):'')+
       (bgmFileMissing?' ※BGMファイルが見つからない（bgm/フォルダをindex.htmlと同じ場所に置いてください）':'');
   }
   if(typeof applyBgmLoopSetting==='function')applyBgmLoopSetting();
+  syncStreamBgmSelect();
   syncBgmStatus();
 }
 function stopMp3Bgm(){ if(bgmAudio){ try{bgmAudio.pause();}catch(e){} } }
 function bgmIsPlaying(){
-  if(!settings.bgmOn||simMode||training)return true; // 鳴らすべきでない状態は「対応済み」
-  if(settings.bgmTrack==='off'||bgmFileMissing)return true;
-  return !!(bgmAudio&&!bgmAudio.paused&&bgmAudioTrack===(bgmCurrentTrack||settings.bgmTrack));
+  if(simMode||training)return true; // 鳴らすべきでない状態は「対応済み」
+  if(!bgmEffectiveOn()||bgmFileMissing)return true;
+  return !!(bgmAudio&&!bgmAudio.paused&&bgmAudioTrack===ensureBgmCurrentTrack());
 }
 function mp3BgmFailed(trackId){
   // 古い曲の読み込みエラーで、今選んでいる曲まで失敗扱いにしない
-  if((bgmCurrentTrack||settings.bgmTrack)!==trackId||bgmFileMissing)return;
+  if(ensureBgmCurrentTrack()!==trackId||bgmFileMissing)return;
   bgmFileMissing=true; stopMp3Bgm(); syncBgmSelect(); updateBgm();
 }
 function updateMp3Bgm(){
-  if(!bgmCurrentTrack)bgmCurrentTrack=settings.bgmTrack;
-  const info=bgmTrackInfo(bgmCurrentTrack);
+  const info=bgmTrackInfo(ensureBgmCurrentTrack());
+  syncStreamCredit(); // 流れている曲にクレジットを合わせる
   if(!info)return false;
-  if(!bgmAudio){ bgmAudio=new Audio(); bgmAudio.loop=!!settings.bgmLoop; bgmAudio.preload='auto';
+  if(!bgmAudio){ bgmAudio=new Audio(); bgmAudio.loop=bgmLoopEffective(); bgmAudio.preload='auto';
     bgmAudio.addEventListener('error',()=>mp3BgmFailed(bgmAudioTrack));
     bgmAudio.addEventListener('ended',advanceBgmPlaylist); }
   if(bgmAudioTrack!==info.id){
@@ -4681,9 +4768,9 @@ function updateMp3Bgm(){
       return true; // 読み込み完了後に再生する
     }
   }
-  bgmAudio.loop=!!settings.bgmLoop;
+  bgmAudio.loop=bgmLoopEffective();
   bgmAudio.volume=((typeof roundState!=='undefined'&&roundState!=='title')?0.26:0.11)*bgmVolumeMul();
-  if(!settings.bgmLoop&&(roundState==='title'||roundState==='over'))preloadNextBgm(info.id); // ループ中は次曲不要。対戦中も読み込まない
+  if(!bgmLoopEffective()&&(roundState==='title'||roundState==='over'))preloadNextBgm(info.id); // ループ中は次曲不要。対戦中も読み込まない
   syncBgmStatus();
   if(bgmAudio.paused){
     const trackId=info.id;
@@ -4706,14 +4793,14 @@ function stopBgm(){
 }
 function updateBgm(){
   try{
-    if(!settings.bgmOn||settings.bgmTrack==='off'||bgmFileMissing||simMode||training){ stopBgm();return; }
+    if(!bgmEffectiveOn()||bgmFileMissing||simMode||training){ stopBgm();syncStreamCredit();return; }
     updateMp3Bgm();
   }catch(e){ /* BGMの失敗でゲームを止めない */ }
 }
 
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopBgm();
-  else { initAudio(true); if(settings.bgmOn&&!simMode&&!training)updateBgm(); }
+  else { initAudio(true); if(bgmEffectiveOn()&&!simMode&&!training)updateBgm(); }
 });
 
 // ---------- entities ----------
@@ -4888,10 +4975,10 @@ function startSpectate(stream,auto){
   // 右側CPUだけ試合ごとにランダムに変わる。
   if(streamMode)applySkinsToFighter(p1,localSkinPayload());
   mode='spectate';gameEl.classList.add('spectating');
-  p1.isCPU=true;p2.isCPU=true;
+  p1.isCPU=!streamMode;p2.isCPU=true; // 配信用はplayer側CPUなし・人が操作、達人CPUだけCPU
   p1.showy=false;p2.showy=false; // 配信用も普通の達人らしい戦い（見せプレイの技コンボはしない）
   if(streamMode){
-    p1.name='player';p1.params=streamGenome('left');
+    p1.name='player';p1.params=Object.assign({},DEFAULT_GENOME); // playerは人操作（CPUパラメータ不使用）
     p2.name='達人CPU';p2.params=streamGenome('right');
     // 見た目も派手に: キルは「なし」以外からランダム（オーラ・足元は削除済み）。
     // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
@@ -8303,7 +8390,7 @@ function updateFighter(f,foe,inp,dt){
   if(inp.shoot&&!f.prev.shoot){ f.shootBuf=Math.max(0.15,Math.min(f.shootCd+0.08,1.0));f.shootBufY=inp.y; }
   if((inp.shoot||f.shootBuf>0)&&f.shootCd<=0){
     const shootY=inp.shoot?inp.y:f.shootBufY;f.shootBuf=0;
-    f.shootCd=(mode==='spectate'&&streamMode)?1.6:0.65; // 連射間隔（配信用は弾幕で即決着しないよう長め）
+    f.shootCd=(mode==='spectate'&&streamMode&&f.isCPU)?1.6:0.65; // 連射間隔（配信用CPUは長め、playerは通常）
     const bulletSpeed=currentBulletSpeed(); // 撃った瞬間の進行度で決まる（飛行中は一定）
     let ang;
     if(f.isCPU){
@@ -10478,7 +10565,7 @@ function drawHUD(){
     ctx.fillText('オンライン対戦　'+(online.serverAuth?'サーバー判定':(online.role==='host'?'ホスト（青）':'ゲスト（ピンク）'))+'　'+via+
       (stale?'　相手の通信待ち…':'　ping '+Math.round(online.rtt)+'ms ±'+Math.round(online.jitter||0)),W/2,66);
   }else if(mode==='spectate'){
-    ctx.fillText(streamMode?('配信用CPU同士　第'+Math.max(1,streamMatches)+'試合　アクロバット vs トリックスター'+(roundState==='over'?'　次の試合へ…':'')+'　'+BUILD_VERSION):('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION),W/2,66);
+    ctx.fillText(streamMode?('配信用 player vs 達人CPU　第'+Math.max(1,streamMatches)+'試合　player vs 達人CPU'+(roundState==='over'?'　次の試合へ…':'')+'　'+BUILD_VERSION):('最強CPU同士を観戦中　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合で学習　'+BUILD_VERSION),W/2,66);
   }else if(cpuDifficulty==='strongest'){
     ctx.fillText('最強CPU　第'+champion.generation+'世代・自己対戦'+champion.simMatches+'試合／癖学習Lv'+learnLevel(),W/2,66);
   }else if(cpuDifficulty==='learn'){
@@ -10627,7 +10714,7 @@ function draw(){
   // マウスカーソルの代わりで、指を離してもその場に残って見える。
   {
     const useTap=tapAimEnabled&&tapAim.active;
-    if((useTap||mouseAim.seen)&&mode!=='spectate'&&
+    if((useTap||mouseAim.seen)&&(mode!=='spectate'||streamMode)&&
        overlayEl.classList.contains('hidden')&&
        (roundState==='fight'||roundState==='count')){
       const self=(mode==='online'&&online.role==='guest')?p2:p1;
@@ -11285,6 +11372,8 @@ document.getElementById('killVolumeRange').addEventListener('change',()=>{ initA
 document.getElementById('footstepVolumeRange').addEventListener('input',e=>setVolume('foot',Number(e.target.value)));
 document.getElementById('footstepVolumeRange').addEventListener('change',()=>{ initAudio();const c=(settings.skins&&settings.skins.char)||'standard';playSfx('footstep',{char:c,gain:1,foot:0});setTimeout(()=>playSfx('footstep',{char:c,gain:1,foot:1}),190); });
 document.getElementById('streamBgmVolumeRange').addEventListener('input',e=>setVolume('bgm',Number(e.target.value)));
+document.getElementById('streamBgmSelect').addEventListener('change',e=>setStreamBgmTrack(e.target.value));
+document.getElementById('streamBgmNextBtn').addEventListener('click',()=>nextStreamBgm());
 document.getElementById('streamSfxVolumeRange').addEventListener('input',e=>setVolume('sfx',Number(e.target.value)));
 document.getElementById('streamSfxVolumeRange').addEventListener('change',()=>{ initAudio();playSfx('ui'); });
 document.getElementById('streamVolBtn').addEventListener('click',()=>{
@@ -12045,8 +12134,8 @@ window.OneHitArena={
   simulate:(a,b,seed,target)=>simulateMatch(a||champion.genome,b||DEFAULT_GENOME,seed||1,target||3),
   startMatch,startSpectate,startPractice,stopToTitle,resetLearning,toggleJumpButton,skipVs,vsState:()=>({active:vsActive(),roundState,roundTimer:+roundTimer.toFixed(2),countDur,vsDur}),
   startStreamSpectate:()=>startSpectate(true),
-  streamState:()=>({streamMode,streamMatches,streamAutoT:+streamAutoT.toFixed(2),ghosts:0,mode,p1:{name:p1.name,showy:!!p1.showy,attack:!!p1.ai.streamAttack,tricks:p1.ai.trickCount||0,score:p1.score},
-    p2:{name:p2.name,showy:!!p2.showy,attack:!!p2.ai.streamAttack,tricks:p2.ai.trickCount||0,score:p2.score},roundState}),
+  streamState:()=>({streamMode,streamMatches,streamAutoT:+streamAutoT.toFixed(2),ghosts:0,mode,p1:{name:p1.name,isCPU:!!p1.isCPU,showy:!!p1.showy,attack:!!p1.ai.streamAttack,tricks:p1.ai.trickCount||0,score:p1.score},
+    p2:{name:p2.name,isCPU:!!p2.isCPU,showy:!!p2.showy,attack:!!p2.ai.streamAttack,tricks:p2.ai.trickCount||0,score:p2.score},roundState}),
   onlineState:()=>({mode,role:online.role,transport:online.transport,connectMs:online.connectMs||0,connected:online.connected,
     connecting:online.connecting,code:online.code,rtt:Math.round(online.rtt),jitter:Math.round(online.jitter||0),
     snapCount:online.snapCount||0,snapBurst:online.snapBurstCount||0,snapGap:online.snapGapCount||0,
@@ -12082,11 +12171,11 @@ window.OneHitArena={
   audioCtxRef:()=>audioCtx,audioAnalyserRef:()=>audioAnalyser,
   audioPeak:()=>{ if(!audioAnalyser)return 0; const d=new Float32Array(audioAnalyser.fftSize);
     audioAnalyser.getFloatTimeDomainData(d); let m=0; for(const v of d)m=Math.max(m,Math.abs(v)); return m; },
-  bgmState:()=>({on:settings.bgmOn,track:settings.bgmTrack,
+  bgmState:()=>({on:settings.bgmOn,track:settings.bgmTrack,streamTrack:settings.streamBgmTrack,currentTrack:bgmCurrentTrack,loopEffective:bgmLoopEffective(),effectiveOn:bgmEffectiveOn(),streamCredit:(document.getElementById('streamCredit')||{}).textContent||'',streamOptions:[...(document.getElementById('streamBgmSelect')||{options:[]}).options].map(o=>o.value),
     tracks:[...BGM_TRACKS.map(t=>t.id),'off'],
     playing:!!(bgmAudio&&!bgmAudio.paused), fileMissing:bgmFileMissing,
     mp3Track:bgmAudioTrack,mp3Time:bgmAudio?+bgmAudio.currentTime.toFixed(2):0,
-    mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null}),
+    mp3Volume:bgmAudio?bgmAudio.volume:0,mp3Paused:bgmAudio?bgmAudio.paused:null,mp3Loop:bgmAudio?bgmAudio.loop:null,mp3Duration:bgmAudio&&isFinite(bgmAudio.duration)?+bgmAudio.duration.toFixed(1):null}),
   toggleBgm,setBgmTrack,setMap,openSettings,closeSettings,openLobby,closeLobby,refreshLobby,lobbyState:()=>({open:lobbyOpen,rank:document.getElementById('lobbyRank').textContent,coins:document.getElementById('lobbyCoins').textContent,prereg:document.getElementById('lobbyPreregCount').textContent,equip:document.getElementById('lobbyEquipList').textContent}),setVolume,toggleMute,setStickSensitivity,setCamFollow,setPracticeDelay,setDopaMode,toggleDopaMode,openLocker,closeLocker,grantSkin,
     dopaModeState:()=>({on:!!settings.dopaMode,flashMul:fxVal(1,0.52),shakeMul:fxVal(1,0.52),zoomMul:fxVal(0.05,0.026),ringAlpha:fxVal(0.95,0.60),lineCount:fxVal(28,16)}),
     devMode:()=>accountDev,accountState:()=>({name:accountName,dev:accountDev}),bpUnlocked:()=>bpUnlocked(),
@@ -12221,7 +12310,7 @@ function simStep(rawDt,now){
     fightAge+=dt;goFlashT=Math.max(0,goFlashT-dt);
     if(mode==='spectate'){
       try{
-        const in1=cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt);
+        const in1=streamMode?playerInput():cpuInput(p1,p2,dt),in2=cpuInput(p2,p1,dt); // 配信用playerは人操作
         streamKeyboardFromInputs(in1,in2);
         updateFighter(p1,p2,in1,dt);
         if(roundState==='fight')updateFighter(p2,p1,in2,dt);
@@ -12273,8 +12362,8 @@ function simStep(rawDt,now){
       if(p1.score>=WIN_SCORE||p2.score>=WIN_SCORE){
         winner=p1.score>=WIN_SCORE?p1:p2; roundState='over';
         if(mode==='spectate'&&streamMode)streamAutoT=2.4; // 優勝演出を見せてから次試合へ
-        playSfx(mode==='spectate'||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
-        if(mode==='spectate'&&streamMode)playSfx('streamWin'); // 配信用: 優勝ファンファーレを重ねる
+        playSfx((mode==='spectate'&&!streamMode)||(mode==='online'?(online.role==='host'?winner===p1:winner===p2):winner===p1)?'win':'lose');
+        if(mode==='spectate'&&streamMode&&winner===p1)playSfx('streamWin'); // 配信用: player優勝でファンファーレ
       }else{
         resetPositions();
         if(mode==='online'&&online.role==='host')online.ackState=null; // 前ラウンドのack姿を送らない
@@ -12321,7 +12410,11 @@ try{
   if(qp.get('stream')==='1'){
     document.body.classList.add('streamPreset');
     if(qp.get('dopa')==='1')settings.dopaMode=true;
-    if(qp.get('bgm')==='off'){ settings.bgmOn=false; settings.bgmTrack='off'; }
+    if(qp.get('bgm')==='off'){ settings.bgmOn=false; settings.bgmTrack='off'; settings.streamBgmTrack='off'; }
+    else if(qp.get('bgm')==='auto')settings.streamBgmTrack='auto';
+    else if(qp.get('bgm')&&bgmTrackInfo(qp.get('bgm')))settings.streamBgmTrack=qp.get('bgm');
+    if(settings.streamBgmTrack==='auto'){ bgmCurrentTrack=null; bgmAudioTrack=null; } // 自動は開くたび違う曲から
+    syncStreamBgmSelect();
     const bv=Number(qp.get('bgmvol')),sv=Number(qp.get('sfxvol'));
     if(qp.has('bgmvol')&&isFinite(bv))settings.bgmVolume=clamp(Math.round(bv),0,150);
     if(qp.has('sfxvol')&&isFinite(sv))settings.sfxVolume=clamp(Math.round(sv),0,150);
