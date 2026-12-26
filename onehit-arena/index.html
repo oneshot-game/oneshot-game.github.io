@@ -369,7 +369,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-new4chars';
+const BUILD_VERSION='v2026.12.26-kagura-big';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1594,7 +1594,11 @@ function weaponScaleFor(skin){
   // 手元の位置は変わらず、判定・性能・物理も不変（見た目だけ）。
   const sh=skin&&skin.shape;
   if(sh==='trophy')return 0.82;
-  return Math.max(0.78,Math.min(1.24,31/weaponTipX(skin)));
+  const base=Math.max(0.78,Math.min(1.24,31/weaponTipX(skin)));
+  // 神楽鈴ブラスターだけ約1.5倍（2026-12-26 10:20 本人指示「神楽鈴ブラスターで隠して」「デカくして」）。
+  // グリップ原点で拡大するので手元の位置は変わらず、手元周りが武器で隠れる。
+  if(skin&&skin.id==='miko_bell')return base*1.5;
+  return base;
 }
 // 武器スキンの銃だけを表示し、手元への追従・反動・銃口の火花まで動かす
 function drawAnimatedWeapon(c,skin,gripColor,pose,baseX,baseY,scaleMul){
@@ -9454,7 +9458,9 @@ function drawSkinCard(cv2,cat,item){
   else if(cat==='char')drawPreviewChar(c,cv2.width/2-(item.anime?18:14),cv2.height/2+4,item.img?1.05:(item.anime?1.28:1.05),combo);
   else if(cat==='weapon'){
     drawPreviewChar(c,42,cv2.height/2+4,0.85,combo);
-    c.save();c.translate(78,cv2.height/2);c.scale(1.7,1.7);
+    // 神楽鈴はカードでも約1.5倍（左へ寄せてカードからはみ出さないようにする）
+    const cardBig=item.id==='miko_bell';
+    c.save();c.translate(cardBig?60:78,cv2.height/2);c.scale(cardBig?2.55:1.7,cardBig?2.55:1.7);
     drawWeaponShape(c,item,'#2b3550');c.restore();
   }else if(cat==='aura'){
     drawPreviewChar(c,cv2.width/2-8,cv2.height/2+6,1.05,combo);
