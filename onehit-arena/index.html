@@ -120,7 +120,8 @@
   #coinPackBox { margin-top:10px; padding:10px 12px; background:rgba(255,210,61,.10); border:2px solid rgba(255,210,61,.55); border-radius:14px; }
   #coinPackBox h3 { font-size:14px; color:#ffe9a8; margin-bottom:2px; }
   #coinPackNote { font-size:11px; color:#cfdcff; margin-bottom:7px; }
-  #coinPackGrid { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+  #coinPackGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .coinPackBtn .packItems { font-size:10px; line-height:1.45; color:#cfdcff; font-weight:normal; }
   .coinPackBtn { display:flex; flex-direction:column; align-items:center; gap:1px; padding:8px 4px; color:#fff; background:rgba(255,255,255,.10); border:2px solid rgba(255,210,61,.6); border-radius:12px; cursor:pointer; font-size:12px; font-weight:bold; }
   .coinPackBtn b { font-size:15px; color:#ffe259; }
   .coinPackPrice { color:#ffe9a8; }
@@ -142,6 +143,24 @@
   .volRow label { min-width:86px; text-align:right; }
   .volRow input[type=range] { width:min(280px,46%); accent-color:#ffe259; }
   .volRow .volVal { min-width:44px; text-align:left; color:#ffe9a8; }
+  #battlePassPanel{position:absolute;inset:0;z-index:21;display:flex;align-items:center;justify-content:center;background:rgba(8,12,28,.55)}
+  #battlePassPanel.hidden{display:none}
+  #battlePassBox{width:min(680px,94%);max-height:94%;overflow:auto;background:linear-gradient(160deg,rgba(26,32,68,.97),rgba(14,18,40,.97));border:2px solid rgba(255,214,90,.65);border-radius:16px;padding:12px 16px;color:#fff;box-shadow:0 14px 44px rgba(0,0,0,.55)}
+  #battlePassBox h2{margin:0;font-size:22px;letter-spacing:.1em;color:#ffe9a8}
+  #bpHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  #bpLevel{font-size:15px;font-weight:bold}
+  #bpBarWrap{flex:1;min-width:140px;height:14px;background:rgba(255,255,255,.14);border-radius:8px;overflow:hidden}
+  #bpBar{height:100%;background:linear-gradient(90deg,#ffd65a,#ff9d5c);border-radius:8px}
+  #bpPremiumBtn{border:0;border-radius:10px;padding:8px 14px;background:linear-gradient(180deg,#ffe259,#ffa751);color:#3a2400;font-weight:bold;cursor:pointer}
+  .bpRow{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;margin-top:7px;align-items:stretch}
+  .bpLv{display:flex;align-items:center;justify-content:center;font-weight:bold;background:rgba(255,255,255,.1);border-radius:10px}
+  .bpCell{border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:7px 10px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,.06)}
+  .bpCell.premium{border-color:rgba(255,214,90,.7);background:rgba(255,214,90,.1)}
+  .bpCell.locked{opacity:.55}
+  .bpClaim{border:0;border-radius:8px;padding:5px 10px;background:#37c978;color:#fff;font-weight:bold;cursor:pointer;white-space:nowrap}
+  .bpClaim:disabled{background:rgba(255,255,255,.2);cursor:default}
+  #bpNote{font-size:12px;color:#cfe0ff;margin-top:8px;line-height:1.5}
+  #bpCloseBtn{margin-top:10px;border:0;border-radius:10px;padding:9px 22px;background:rgba(255,255,255,.16);color:#fff;font-weight:bold;cursor:pointer}
   #preregPanel { position:absolute; z-index:21; left:50%; top:50%; transform:translate(-50%,-50%); width:min(520px,96%); max-height:96%; overflow-y:auto; padding:16px 18px; text-align:center; color:#fff; background:rgba(10,16,44,.97); border:2px solid rgba(141,255,176,.75); border-radius:18px; }
   #preregPanel h2 { font-size:clamp(16px,2.6cqw,22px); margin-bottom:6px; }
   #preregPanel p { font-size:13px; line-height:1.6; color:#e6eeff; margin:6px 0; }
@@ -243,9 +262,9 @@
      設定／ロッカー／事前登録／キー設定／iPhoneガイドを開いている間は、
      パネルの外にはみ出して見えるロビーのボタンとタッチ操作・全画面ボタンを
      押せないようにする（パネル外のタップで裏の対戦モードが始まらない）。 */
-  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #lobbyPanel { pointer-events:none; }
-  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) .touch,
-  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #fullscreenBtn { visibility:hidden; pointer-events:none; }
+  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #lobbyPanel { pointer-events:none; }
+  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) .touch,
+  #game:has(>#settingsPanel:not(.hidden),>#lockerPanel:not(.hidden),>#preregPanel:not(.hidden),>#battlePassPanel:not(.hidden),>#keyBindPanel:not(.hidden),>#iosGuide:not(.hidden)) #fullscreenBtn { visibility:hidden; pointer-events:none; }
   .hidden { display:none !important; }
 </style>
 </head>
@@ -327,6 +346,7 @@
           <button class="lobbyModeBtn" id="lobbyRoomBtn">ルームコード<small>部屋／コード参加</small></button>
           <button class="lobbyModeBtn" id="lobbyPracticeBtn">訓練場<small>キャラコン練習</small></button>
           <button class="lobbyModeBtn" id="lobbySpectateBtn">観戦<small>最強CPU同士を観る</small></button>
+          <button class="lobbyModeBtn" id="lobbyBattlePassBtn">バトルパス<small id="lobbyBpSub">試合で経験値を貯めよう</small></button>
       <div class="btnRow" id="trainCountRow">
         <button class="smallBtn trainCountBtn" data-count="100">100試合</button>
         <button class="smallBtn trainCountBtn" data-count="1000">1000試合</button>
@@ -340,13 +360,23 @@
       <div id="lobbyFoot">
         <button class="smallBtn" id="lobbyLockerBtn" style="border-color:#ffe259;background:rgba(255,226,89,.22)">スキン／ショップ</button>
         <button class="smallBtn" id="lobbySettingsBtn">設定</button>
-        <button class="smallBtn" id="lobbyCoinPackBtn" style="border-color:#ffd23d;background:rgba(255,210,61,.25)">コインパック</button>
+        <button class="smallBtn" id="lobbySetPackBtn" style="border-color:#ffd23d;background:rgba(255,210,61,.25)">一式パック</button>
         <button class="smallBtn" id="lobbyPreregBtn" style="border-color:#8dffb0;background:rgba(80,255,160,.25)">事前登録</button>
         <button class="smallBtn" id="lobbyFullscreenBtn">全画面</button>
       </div>
     </div>
     <button id="fullscreenBtn" aria-label="全画面表示の切り替え">全画面</button>
     <div id="iosGuide" class="hidden">iPhoneはこのボタンで全画面にできないよ。<br><b>Safariで開いて → 共有ボタン → ホーム画面に追加</b><br>追加したアイコンから開くと全画面になる。<br><button id="iosGuideClose">わかった</button></div>
+    <div id="battlePassPanel" class="hidden">
+      <div id="battlePassBox">
+        <div id="bpHead"><h2>バトルパス</h2><span id="bpLevel"></span><div id="bpBarWrap"><div id="bpBar"></div></div><span id="bpXpLabel"></span>
+        <button id="bpPremiumBtn">有料枠 500円（準備中）</button></div>
+        <div class="bpRow"><div class="bpLv">Lv</div><div class="bpCell"><b>無料枠</b></div><div class="bpCell premium"><b>有料枠</b></div></div>
+        <div id="bpRows"></div>
+        <div id="bpNote">経験値は試合終了で+100、勝つとさらに+50。300経験値で1レベル上がります。有料枠は購入準備中で、今は無料枠の報酬だけ受け取れます。</div>
+        <button id="bpCloseBtn">閉じる</button>
+      </div>
+    </div>
     <div id="preregPanel" class="hidden">
       <h2>ONE SHOT 事前登録</h2>
       <p>アプリ公開時に、<b>事前登録限定スキンのコード</b>をメールで送るよ。<br>登録すると<b>認証メール</b>が届くから、リンクを開いて確定してね。</p>
@@ -477,14 +507,9 @@
         <div id="lockerGrid"></div>
       </div>
       <div id="coinPackBox">
-        <h3>コインパック</h3>
-        <div id="coinPackNote">購入は準備中だよ。1,000コイン（1,000円）でSSR一式が揃うぐらいの価格だよ。今はコイン無限で全部買えるよ。</div>
-        <div id="coinPackGrid">
-          <button class="coinPackBtn" data-pack="small"><b>小</b><span>500コイン</span><span class="coinPackPrice">500円</span><span class="coinPackSoon">準備中</span></button>
-          <button class="coinPackBtn" data-pack="medium"><b>中</b><span>1,000コイン</span><span class="coinPackPrice">1,000円</span><span class="coinPackSoon">準備中</span></button>
-          <button class="coinPackBtn" data-pack="large"><b>大</b><span>3,000コイン</span><span class="coinPackPrice">2,700円</span><span class="coinPackSoon">準備中</span></button>
-          <button class="coinPackBtn" data-pack="xlarge"><b>特大</b><span>10,000コイン</span><span class="coinPackPrice">8,000円</span><span class="coinPackSoon">準備中</span></button>
-        </div>
+        <h3>一式パック</h3>
+        <div id="coinPackNote">キャラ＋武器＋玉＋弾道＋キルモーション＋背景が揃ったテーマ別パック。1,000コイン＝1,000円で一式揃う価格だよ。今はコイン無限で買えるよ。</div>
+        <div id="coinPackGrid"></div>
       </div>
       <div class="btnRow" style="margin-top:8px">
         <button class="smallBtn" id="rewardedLockerBtn">広告を見て +100コイン</button>
@@ -503,6 +528,7 @@
     </div>
     <button id="stopBtn" class="hidden">ロビーへ</button>
     <div id="endPanel" class="hidden">
+      <div id="endXp" style="position:absolute;left:50%;top:-30px;transform:translateX(-50%);white-space:nowrap;font-size:15px;font-weight:bold;color:#ffe9a8;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <div id="rankResult" class="hidden" style="position:absolute;left:50%;top:-54px;transform:translateX(-50%);white-space:nowrap;font-size:18px;font-weight:bold;color:#ffe259;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div>
       <button id="rematchBtn">再戦</button>
       <button id="rewardedBtn">広告を見て +100コイン</button>
@@ -538,7 +564,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-coin-pack';
+const BUILD_VERSION='v2026.12.26-battle-pass';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -833,7 +859,7 @@ addEventListener('pointerdown',e=>{
   }
   // UIボタン・パネル・タッチ操作の上でのクリックは射撃にしない
   if(e.target&&e.target.closest&&
-     e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
+     e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#battlePassPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
   const code='Mouse'+e.button;
   pressCode(code,false);
   // 左クリック射撃（左ボタンが別アクションに割り当て済みの場合はそちら優先）。
@@ -870,7 +896,7 @@ addEventListener('pointerdown',e=>{
   if(typeof mode==='undefined'||mode==='spectate')return;
   if(typeof overlayEl!=='undefined'&&overlayEl&&!overlayEl.classList.contains('hidden'))return;
   if(e.target&&e.target.closest&&
-     e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
+     e.target.closest('button,select,input,textarea,#overlay,#lobbyPanel,#settingsPanel,#preregPanel,#battlePassPanel,#keyBindPanel,#lockerPanel,#layoutOverlay,#iosGuide,#endPanel,#practiceCenterControls,#stopBtn,.touch'))return;
   if(updateTapAim(e)){ tapAim.pointerId=e.pointerId;tapAim.held=true;touch.shootQueued=true; }
 },true);
 addEventListener('pointermove',e=>{
@@ -1356,7 +1382,7 @@ function sanitizeLayout(raw){
   return out;
 }
 const savedSettings=storageGet(SETTINGS_KEY)||{};
-let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
+let settings=Object.assign({showJumpButton:true,soundOn:true,bgmOn:true,bgmTrack:'cyber16',bgmLoop:true,trainMatches:100,mapId:'arena',attackMode:'stick',tapAim:true,bgmVolume:100,sfxVolume:100,gunVolume:100,killVolume:100,footstepVolume:100,camFollow:100,muted:false,stickSensitivity:130,practiceDelayMs:0,dopaMode:false,coins:300,noAds:false,bpXp:0,bpPremium:false,bpClaimed:{free:[],premium:[]},skins:{char:'standard',weapon:'standard',trail:'standard',bullet:'standard',aura:'none',motion:'none',foot:'none',kill:'none',bg:'fantasy'},ownedSkins:{char:['standard'],weapon:['standard'],trail:['standard'],bullet:['standard'],aura:['none'],motion:['none'],foot:['none'],kill:['none'],bg:['fantasy']}},savedSettings);
 if(settings.attackMode!=='button')settings.attackMode='stick'; // 攻撃方式はスティック／ボタンの2択、既定はスティック
 attackMode=settings.attackMode;
 if(typeof settings.tapAim!=='boolean')settings.tapAim=true; // タップエイム（PCマウス式）既定オン
@@ -4546,6 +4572,8 @@ function syncEndPanel(){
   if(show&&!_endPanelShown){
     const meWon=mode==='online'?(winner===(online.role==='host'?p1:p2)):(mode==='player'&&winner===p1);
     if(meWon)addCoins(50); // 試合勝利ボーナス
+    if(mode!=='spectate'){ const xp=100+(meWon?50:0); settings.bpXp=(settings.bpXp||0)+xp; storageSet(SETTINGS_KEY,settings);
+      const ex=document.getElementById('endXp'); if(ex)ex.textContent='バトルパス経験値 +'+xp+'（Lv'+bpLevel()+'）'; }
     // 試合の合間の報酬広告は1試合に1回。観戦では出さない。
     matchRewardClaimed=(mode==='spectate');
     setRewardedStatus('');
@@ -10211,6 +10239,60 @@ document.getElementById('soundToggle').addEventListener('pointerdown',e=>{
 bindTitleTap('settingsBtn',()=>openSettings());
 bindTitleTap('lockerBtn',()=>openLocker());
 // ===== 事前登録 =====
+
+// ===== バトルパス（2026-12-26 本人指示「バトルパスは」） =====
+// 無料枠と有料枠、20レベル。経験値は試合終了+100／勝利+50、300で1レベル。
+// 有料枠の購入は決済未導入のため準備中（課金・登録はしない）。
+const BP_XP_PER_LEVEL=300, BP_MAX_LEVEL=20;
+const BP_FREE=[null,
+ {coins:50},{coins:50},{coins:80},{coins:80},{skin:['char','mint'],label:'キャラ「ミントキャップ」'},
+ {coins:100},{coins:100},{coins:120},{coins:120},{skin:['bullet','star'],label:'玉「星玉」'},
+ {coins:150},{coins:150},{coins:180},{coins:180},{skin:['trail','sakura'],label:'軌跡「桜の軌跡」'},
+ {coins:200},{coins:200},{coins:250},{coins:250},{skin:['bg','sakura'],label:'背景「桜吹雪の空」'}];
+const BP_PREMIUM=[null,
+ {coins:100},{coins:100},{skin:['weapon','candy'],label:'武器「キャンディブラスター」'},{coins:150},{skin:['char','sunset'],label:'キャラ「サンセット」'},
+ {coins:200},{skin:['bullet','heart'],label:'玉「ハート玉」'},{coins:250},{skin:['kill','heart'],label:'キル「ハートバースト」'},{skin:['char','img_magical'],label:'キャラ「魔法少女」'},
+ {coins:300},{skin:['weapon','star_ribbon'],label:'武器「スターリボン」'},{coins:350},{skin:['motion','sakura'],label:'弾道「さくら」'},{coins:400},
+ {skin:['char','img_idol'],label:'キャラ「アイドル」'},{coins:500},{skin:['kill','sakura'],label:'キル「桜吹雪フィニッシュ」'},{coins:600},{skin:['char','img_xmas'],label:'キャラ「ノエル・サンタ少女」'}];
+function bpLevel(){ return Math.min(BP_MAX_LEVEL,Math.floor((settings.bpXp||0)/BP_XP_PER_LEVEL)+1); }
+function bpRewardLabel(r){ return r?(r.coins?r.coins+'コイン':r.label):'-'; }
+function bpClaim(track,lv){
+  const claimed=settings.bpClaimed[track]; if(claimed.includes(lv))return;
+  if(bpLevel()<lv)return; if(track==='premium'&&!settings.bpPremium)return;
+  const r=(track==='free'?BP_FREE:BP_PREMIUM)[lv]; if(!r)return;
+  if(r.coins)addCoins(r.coins); if(r.skin)grantSkin(r.skin[0],r.skin[1]);
+  claimed.push(lv); storageSet(SETTINGS_KEY,settings); renderBattlePass(); refreshLobby();
+}
+function renderBattlePass(){
+  const lv=bpLevel(), xp=settings.bpXp||0, inLv=xp%BP_XP_PER_LEVEL;
+  document.getElementById('bpLevel').textContent='Lv'+lv+(lv>=BP_MAX_LEVEL?'（最大）':'');
+  document.getElementById('bpBar').style.width=(lv>=BP_MAX_LEVEL?100:inLv/BP_XP_PER_LEVEL*100)+'%';
+  document.getElementById('bpXpLabel').textContent=lv>=BP_MAX_LEVEL?('経験値 '+xp):('次のレベルまで '+(BP_XP_PER_LEVEL-inLv));
+  document.getElementById('bpPremiumBtn').textContent=settings.bpPremium?'有料枠 解放済み':'有料枠 500円（準備中）';
+  const rows=document.getElementById('bpRows'); rows.innerHTML='';
+  for(let i=1;i<=BP_MAX_LEVEL;i++){
+    const row=document.createElement('div'); row.className='bpRow';
+    const lvEl=document.createElement('div'); lvEl.className='bpLv'; lvEl.textContent=i; row.appendChild(lvEl);
+    for(const track of ['free','premium']){
+      const r=(track==='free'?BP_FREE:BP_PREMIUM)[i];
+      const cell=document.createElement('div'); cell.className='bpCell'+(track==='premium'?' premium':'');
+      const reached=lv>=i, claimed=settings.bpClaimed[track].includes(i);
+      const locked=track==='premium'&&!settings.bpPremium;
+      if(!reached||locked)cell.classList.add('locked');
+      const lab=document.createElement('span'); lab.textContent=bpRewardLabel(r); cell.appendChild(lab);
+      const btn=document.createElement('button'); btn.className='bpClaim';
+      btn.textContent=claimed?'受取済み':locked?'有料枠':reached?'受け取る':'Lv'+i+'で解放';
+      btn.disabled=claimed||locked||!reached;
+      btn.onclick=()=>bpClaim(track,i);
+      cell.appendChild(btn); row.appendChild(cell);
+    }
+    rows.appendChild(row);
+  }
+}
+document.getElementById('lobbyBattlePassBtn').addEventListener('click',()=>{ renderBattlePass(); document.getElementById('battlePassPanel').classList.remove('hidden'); });
+document.getElementById('bpCloseBtn').addEventListener('click',()=>document.getElementById('battlePassPanel').classList.add('hidden'));
+document.getElementById('bpPremiumBtn').addEventListener('click',()=>{ document.getElementById('bpNote').textContent='有料枠の購入は準備中です（決済はまだ導入していません）。無料枠の報酬は今すぐ受け取れます。'; });
+
 const PREREG_API='https://onehit-prereg.yopiki44ki04.workers.dev';
 function preregSetCount(n){
   const el=document.getElementById('preregCount');
@@ -10332,11 +10414,50 @@ document.getElementById('backTitleBtn').addEventListener('pointerdown',e=>{
 document.getElementById('rewardedBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();e.stopPropagation();claimRewardedCoins(true);
 });
-document.querySelectorAll('.coinPackBtn').forEach(b=>b.addEventListener('pointerdown',e=>{
-  e.preventDefault();
-  setRewardedStatus('コインパックは準備中だよ。今はコイン無限で全部のスキンを買えるよ。');
+// 一式パック（2026-12-26 本人指示「パックで出すのは一式パック」）。
+// 1,000コイン=1,000円。SSR一式の単品合計990コイン前後を、パックは900コインで出す。
+const SET_PACKS=[
+ {id:'cyber',label:'サイバー一式',price:900,items:{char:'img_silver',weapon:'cb01',bullet:'galaxy',trail:'galaxy',kill:'galaxy',bg:'galaxy'}},
+ {id:'xmas',label:'クリスマス一式',price:900,items:{char:'img_xmas',weapon:'xmas_snowman',bullet:'snow',trail:'xmas',kill:'xmas',bg:'sakura'}},
+ {id:'galaxy',label:'銀河一式',price:900,items:{char:'shadow',weapon:'void',bullet:'galaxy',trail:'galaxy',kill:'galaxy',bg:'galaxy'}},
+ {id:'abyss',label:'深淵一式',price:900,items:{char:'img_witch',weapon:'moon_witch',bullet:'galaxy',trail:'galaxy',kill:'void',bg:'ocean'}},
+ {id:'magical',label:'魔法少女一式',price:700,items:{char:'img_magical',weapon:'wand',bullet:'heart',trail:'heart',kill:'heart',bg:'sakura'}},
+ {id:'wa',label:'和風一式',price:700,items:{char:'img_kon',weapon:'kon_wa_pistol',bullet:'sakura',trail:'sakura',kill:'sakura',bg:'sakura'}},
+];
+function setPackSingleTotal(pack){
+  return Object.entries(pack.items).reduce((sum,[cat,id])=>sum+(skinItem(cat,id).price||0),0);
+}
+function renderSetPacks(){
+  const grid=document.getElementById('coinPackGrid');if(!grid)return;
+  grid.innerHTML='';
+  for(const pack of SET_PACKS){
+    const btn=document.createElement('button');
+    btn.className='coinPackBtn';btn.dataset.pack=pack.id;
+    const names=Object.entries(pack.items).map(([cat,id])=>skinItem(cat,id).label).join('／');
+    btn.innerHTML='<b>'+pack.label+'</b><span class="packItems">'+names+'</span>'+
+      '<span class="coinPackPrice">'+pack.price.toLocaleString()+'コイン</span>'+
+      '<span class="coinPackSoon">単品合計 '+setPackSingleTotal(pack).toLocaleString()+'コイン</span>';
+    btn.addEventListener('pointerdown',e=>{ e.preventDefault();buySetPack(pack); });
+    grid.appendChild(btn);
+  }
+}
+function buySetPack(pack){
+  if(!COINS_INFINITE&&settings.coins<pack.price){
+    setRewardedStatus('コインが足りない（あと'+(pack.price-settings.coins)+'コイン）。');
+    playSfx('ui');return;
+  }
+  if(!COINS_INFINITE)settings.coins-=pack.price;
+  for(const [cat,id] of Object.entries(pack.items)){
+    if(!settings.ownedSkins[cat].includes(id))settings.ownedSkins[cat].push(id);
+    settings.skins[cat]=id;
+  }
+  storageSet(SETTINGS_KEY,settings);
+  lockerPreview=Object.assign({},settings.skins);
+  renderLocker();syncRewardedButtons();
+  if(typeof lobbyOpen!=='undefined'&&lobbyOpen)refreshLobby();
+  setRewardedStatus(pack.label+'を装備したよ（'+pack.price.toLocaleString()+'コイン'+(COINS_INFINITE?'／今はコイン無限':'')+'）。');
   playSfx('ui');
-}));
+}
 document.getElementById('rewardedLockerBtn').addEventListener('pointerdown',e=>{
   e.preventDefault();e.stopPropagation();claimRewardedCoins(false);
 });
@@ -10755,7 +10876,7 @@ function openLocker(scrollCoinPack){
   document.getElementById('lockerPanel').classList.remove('hidden');
   syncRewardedButtons();
   const st=document.getElementById('lockerStatus');if(st)st.textContent='';
-  renderLocker();playSfx('ui');
+  renderLocker();renderSetPacks();playSfx('ui');
   if(scrollCoinPack){ const box=document.getElementById('coinPackBox');
     if(box)setTimeout(()=>box.scrollIntoView({block:'center'}),60); }
 }
@@ -10862,7 +10983,7 @@ bindTitleTap('lobbySpectateBtn',async()=>{
 });
 bindTitleTap('lobbyLockerBtn',()=>openLocker());
 bindTitleTap('lobbySettingsBtn',()=>openSettings());
-bindTitleTap('lobbyCoinPackBtn',()=>openLocker(true));
+bindTitleTap('lobbySetPackBtn',()=>openLocker(true));
 bindTitleTap('lobbyPreregBtn',()=>openPrereg());
 function lockerAction(){
   const item=skinItem(lockerTab,lockerPreview[lockerTab]);
