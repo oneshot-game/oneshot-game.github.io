@@ -412,7 +412,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-illust-layers';
+const BUILD_VERSION='v2026.12.26-hand-align-fix';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1447,17 +1447,19 @@ WEAPON_IMGS.xmas_snowman=new Image();WEAPON_IMGS.xmas_snowman.src='data:image/we
 // base=待機コマの両手中心（コマ内比率）、hand=手/手袋の色、sleeve=袖の色。
 // コマ別オフセットは下の ANIME_HAND_COL_OFFSET（走り1-8は上半身が同じ絵なので0、
 // ジャンプ9/落下10/ダッシュ11/スライド12は体の前傾・沈みに合わせて手作業でずらした）。
+// 2026-12-26 本人指摘「ずれてるやついる」で、アトラス待機コマを拡大して
+// 拳の中心を測り直した（旧値は silver/magical/rei/sora が右へ、hero/xmas が左へずれていた）。
 const ANIME_HAND_DATA={
- img_silver:{base:[0.743,0.511],hand:'#f4f6f8',sleeve:'#23262c'},
- img_magical:{base:[0.737,0.490],hand:'#ffe3d3',sleeve:'#ff8fc7'},
- img_witch:{base:[0.708,0.419],hand:'#ffe3d3',sleeve:'#3d1f8a'},
- img_idol:{base:[0.716,0.448],hand:'#ffe3d3',sleeve:'#54d8ff'},
- img_hero:{base:[0.727,0.469],hand:'#ffe3d3',sleeve:'#2f6bff'},
- img_ruby:{base:[0.724,0.422],hand:'#f0c8a8',sleeve:'#a31621'},
- img_rei:{base:[0.724,0.586],hand:'#f0c8a8',sleeve:'#6b4a2f'},
- img_sora:{base:[0.724,0.630],hand:'#ffe3d3',sleeve:'#c47a4a'},
- img_kon:{base:[0.724,0.392],hand:'#ffe3d3',sleeve:'#2b3260'},
- img_xmas:{base:[0.724,0.440],hand:'#c62f3b',sleeve:'#a31621'},
+ img_silver:{base:[0.630,0.480],hand:'#f4f6f8',sleeve:'#23262c'},
+ img_magical:{base:[0.700,0.500],hand:'#ffe3d3',sleeve:'#ff8fc7'},
+ img_witch:{base:[0.725,0.430],hand:'#ffe3d3',sleeve:'#3d1f8a'},
+ img_idol:{base:[0.720,0.460],hand:'#ffe3d3',sleeve:'#54d8ff'},
+ img_hero:{base:[0.770,0.465],hand:'#ffe3d3',sleeve:'#2f6bff'},
+ img_ruby:{base:[0.720,0.420],hand:'#f0c8a8',sleeve:'#a31621'},
+ img_rei:{base:[0.665,0.585],hand:'#f0c8a8',sleeve:'#6b4a2f'},
+ img_sora:{base:[0.690,0.580],hand:'#ffe3d3',sleeve:'#c47a4a'},
+ img_kon:{base:[0.725,0.390],hand:'#ffe3d3',sleeve:'#2b3260'},
+ img_xmas:{base:[0.770,0.475],hand:'#c62f3b',sleeve:'#a31621'},
 };
 // コマ番号(0待機,1-8走り,9ジャンプ,10落下,11ダッシュ,12スライド)ごとの手位置オフセット（比率）
 const ANIME_HAND_COL_OFFSET={
@@ -1466,11 +1468,11 @@ const ANIME_HAND_COL_OFFSET={
  img_witch:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
  img_idol:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
  img_hero:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.004,-0.008],[0.004,0.008],[0.012,0.010],[0.010,0.038]],
- img_ruby:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.030,0.020],[0.020,0.058]],
- img_rei:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.026,0.016],[0.020,0.055]],
- img_sora:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.026,0.016],[0.020,0.055]],
- img_kon:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.028,0.018],[0.020,0.058]],
- img_xmas:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.006,-0.010],[0.006,0.010],[0.028,0.018],[0.020,0.055]],
+ img_ruby:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.040,0.100],[0.040,0.200]],
+ img_rei:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.025,-0.145],[0.025,-0.145],[0.085,0.025],[0.045,0.115]],
+ img_sora:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,-0.040],[0,-0.040],[0.050,-0.030],[0.015,0.050]],
+ img_kon:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.045,-0.110],[0.065,-0.090],[0.085,0.060],[0.035,0.150]],
+ img_xmas:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0.015],[0,0.025],[0.050,0.045],[0.030,0.195]],
 };
 function animeHandPos(skin,rect,pose){
   const r=rect||ANIME_HITBOX_RECT;
@@ -1683,17 +1685,18 @@ function animeCol(p){
 // の順に描き、武器を腕で挟む。切り分け範囲はキャラごとに肩の位置を
 // 手作業で指定した多角形（コマ内比率）。元絵に両腕が別々に描かれている
 // わけではないので、奥の腕は手前の腕の複製をずらしたもの。
+// 切り分けは腕の太さだけに絞る（旧範囲は胴・髪まで含み、武器の上に胴の断片が重なってずれていた）。
 const ANIME_ARM_DATA={
- img_silver:{sx:0.575,top:-0.078,bottom:0.088},
- img_magical:{sx:0.585,top:-0.072,bottom:0.082},
- img_witch:{sx:0.545,top:-0.075,bottom:0.085},
- img_idol:{sx:0.575,top:-0.070,bottom:0.080},
- img_hero:{sx:0.565,top:-0.075,bottom:0.085},
- img_ruby:{sx:0.555,top:-0.075,bottom:0.088},
- img_rei:{sx:0.565,top:-0.070,bottom:0.082},
- img_sora:{sx:0.555,top:-0.072,bottom:0.085},
- img_kon:{sx:0.525,top:-0.082,bottom:0.095},
- img_xmas:{sx:0.565,top:-0.075,bottom:0.088},
+ img_silver:{sx:0.535,top:-0.055,bottom:0.050},
+ img_magical:{sx:0.585,top:-0.040,bottom:0.045},
+ img_witch:{sx:0.580,top:-0.035,bottom:0.040},
+ img_idol:{sx:0.575,top:-0.040,bottom:0.040},
+ img_hero:{sx:0.555,top:-0.045,bottom:0.045},
+ img_ruby:{sx:0.555,top:-0.035,bottom:0.040},
+ img_rei:{sx:0.525,top:-0.040,bottom:0.040},
+ img_sora:{sx:0.555,top:-0.050,bottom:0.050},
+ img_kon:{sx:0.545,top:-0.030,bottom:0.055},
+ img_xmas:{sx:0.575,top:-0.040,bottom:0.045},
 };
 function animeArmPolygon(skin,rect,pose,bodyCut){
   const r=rect||ANIME_HITBOX_RECT;
@@ -1702,11 +1705,12 @@ function animeArmPolygon(skin,rect,pose,bodyCut){
   const col=pose&&typeof pose.col==='number'?pose.col:0;
   const off=(ANIME_HAND_COL_OFFSET[skin.img]||[])[col]||[0,0];
   const hx=d.base[0]+off[0],hy=d.base[1]+off[1];
-  // 体側は胴体の内側まで切り取らないよう、肩より右から除く
-  const sx=a.sx+(bodyCut?0.055:0)+off[0]*0.5;
+  // 体側は胴体の内側まで切り取らないよう、肩より右から除く。
+  // ダッシュ/スライドは肩も拳と一緒に動くのでオフセットの大半を肩へ反映する。
+  const sx=a.sx+(bodyCut?0.030:0)+off[0]*0.75;
   const pts=[
-    [sx,hy+a.top+0.018],[hx+0.045,hy-0.058],[hx+0.078,hy-0.005],
-    [hx+0.052,hy+0.062],[sx-0.012,hy+a.bottom],[sx-0.030,hy+0.010],
+    [sx,hy+a.top],[hx+0.020,hy+a.top-0.004],[hx+0.045,hy-0.010],
+    [hx+0.040,hy+a.bottom-0.010],[sx+0.010,hy+a.bottom],[sx-0.020,hy+0.005],
   ];
   return pts.map(([x,y])=>[r.x+x*r.size,r.y+y*r.size]);
 }
@@ -1730,7 +1734,7 @@ function drawAnimeIllust(c,skin,anim,pose,rect,layer){
   const sx=col*ANIME_FRAME,sy=row*ANIME_FRAME;
   c.save();
   if(layer)clipAnimeArm(c,skin,r,p,layer==='body');
-  if(layer==='far'){c.translate(-r.size*0.020,-r.size*0.024);try{c.filter='brightness(0.72) saturate(0.85)';}catch(e){}}
+  if(layer==='far'){c.translate(-r.size*0.014,r.size*0.012);try{c.filter='brightness(0.72) saturate(0.85)';}catch(e){}}
   // ダッシュ残像（本体より先に、薄く後ろへ）。配信用は残像なし（2026-12-26 本人指示）
   if(p.ghost>0.15&&!(mode==='spectate'&&streamMode)){
     for(let i=2;i>=1;i--){
@@ -1803,6 +1807,63 @@ function drawAnimatedWeapon(c,skin,gripColor,pose,baseX,baseY,scaleMul){
   c.restore();
 }
 
+// 顔が見えるようにする（2026-12-26 本人指示「かおをみえるようにできる？」）。
+// 武器を描いた後に、元イラストの顔の範囲だけを少し横に広げて（カメラ寄りに）
+// 上から描き直す。銃身後端やトロフィーのカップが顔に被っても顔が分かる。
+// 顔中心はアトラス待機コマを拡大して目視指定。ダッシュ/スライドで頭が動く
+// 後半5体はコマ別オフセットを持つ（前半5体は上半身が同じ絵なので0）。
+const ANIME_FACE_DATA={
+ img_silver:{c:[0.625,0.305],r:[0.070,0.100]},
+ img_magical:{c:[0.650,0.320],r:[0.090,0.110]},
+ img_witch:{c:[0.600,0.320],r:[0.085,0.105]},
+ img_idol:{c:[0.620,0.350],r:[0.090,0.110]},
+ img_hero:{c:[0.660,0.340],r:[0.090,0.110]},
+ img_ruby:{c:[0.600,0.350],r:[0.085,0.105]},
+ img_rei:{c:[0.600,0.350],r:[0.085,0.105]},
+ img_sora:{c:[0.620,0.360],r:[0.090,0.110]},
+ img_kon:{c:[0.600,0.330],r:[0.085,0.110]},
+ img_xmas:{c:[0.660,0.380],r:[0.090,0.110]},
+};
+const ANIME_FACE_COL_OFFSET={
+ img_ruby:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.020,0.030],[0.040,0.130]],
+ img_rei:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.010,-0.020],[0.010,-0.020],[0.060,0.070],[0.040,0.150]],
+ img_sora:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.040,0],[0.020,0.060]],
+ img_kon:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0.020,-0.040],[0.030,-0.030],[0.060,0.070],[0.040,0.150]],
+ img_xmas:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0.010],[0,0.010],[0.040,0.060],[0.020,0.140]],
+};
+function drawAnimeFace(c,skin,pose,rect){
+  const row=skin?ANIME_ORDER.indexOf(skin.img):-1;
+  const d=skin&&ANIME_FACE_DATA[skin.img];
+  if(row<0||!d||!ANIME_ATLAS.complete||!ANIME_ATLAS.naturalWidth)return;
+  const p=pose||idleAnimePose(performance.now()/1000);
+  const col=(typeof p.col==='number')?p.col:animeCol(p);
+  const r=rect||ANIME_HITBOX_RECT;
+  const off=(ANIME_FACE_COL_OFFSET[skin.img]||[])[col]||[0,0];
+  const cx=r.x+(d.c[0]+off[0])*r.size,cy=r.y+(d.c[1]+off[1])*r.size;
+  c.save();
+  c.beginPath();c.ellipse(cx,cy,d.r[0]*r.size,d.r[1]*r.size,0,0,7);c.clip();
+  // 横向きで細く見える顔を、中心を軸に少し広げてカメラ寄りに見せる
+  c.translate(cx,cy);c.scale(1.18,1.05);c.translate(-cx,-cy);
+  c.drawImage(ANIME_ATLAS,col*ANIME_FRAME,row*ANIME_FRAME,ANIME_FRAME,ANIME_FRAME,r.x,r.y,r.size,r.size);
+  c.restore();
+}
+// 武器ローカル座標でのグリップ中心（drawWeaponShape の原点基準）。
+// 描画武器はグリップ矩形 x2..9,y3..12.5 の中心、トロフィーは台座、
+// 画像武器は絵の中の握り位置を目視で指定した。
+function weaponGripPoint(skin){
+  const sh=skin&&skin.shape;
+  if(sh==='trophy')return [5,13.5];
+  if(sh==='cb01')return [-0.4,14];
+  if(sh==='katana'||sh==='beam')return [4,0];
+  if(sh==='img'){
+    const g={star_ribbon:[-3.8,10.2],moon_witch:[0.6,8.4],melody_mic:[2,8.4],
+      hero_star:[-1.4,12],sailor_star:[2,8.4],miko_bell:[2,8.4],cat_paw:[3.4,9],
+      ninja_scroll:[2,9],ruby_flint:[-0.4,12],rei_revolver:[2,10],
+      sora_raygun:[4.4,10],kon_wa_pistol:[4.4,10],xmas_snowman:[2,13.8]};
+    return g[skin.img]||[0,10];
+  }
+  return [5.5,5.5];
+}
 // 追加イラストキャラが武器を持っているように描く（2026-12-26 本人指示
 // 「キャラに武器をもたせるようにして」「今のままだと張り付けたみたい」）。
 // 奥の手→袖→接触影→武器→手前の指、の順で前後関係を作り、
@@ -1813,15 +1874,19 @@ function drawIllustHeldWeapon(c,charSkin,weaponSkin,pose,rect,scaleMul){
   const hand=animeHandPos(charSkin,r,p);
   // 奥の腕（元イラストの腕を切り分けて、少し上・後ろへずらして暗く）
   drawAnimeIllust(c,charSkin,0,p,r,'far');
-  // 武器本体。グリップ中心が手位置に来るよう置く
+  // 武器本体。武器ごとのグリップ中心が拳の中心に来るよう置く
+  // （旧配置は全武器でグリップが拳の左上へずれ、銃が顔の高さに浮いていた）。
   const wsc=weaponScaleFor(weaponSkin)*(scaleMul||1);
+  const grip=weaponGripPoint(weaponSkin);
   c.save();c.shadowColor='rgba(8,6,20,.40)';
   c.shadowBlur=3*(r.size/74);c.shadowOffsetX=1.1*(r.size/74);c.shadowOffsetY=1.8*(r.size/74);
   drawAnimatedWeapon(c,weaponSkin,charSkin.dark||'#0d6e96',p,
-    hand.x-9.5*wsc,hand.y-13.5*wsc,scaleMul);
+    hand.x-grip[0]*wsc+((charSkin.img==='img_silver'?4:charSkin.img==='img_magical'?2:0)*(r.size/74)),hand.y-grip[1]*wsc,scaleMul); // 拳が体に近い2体だけ銃身後端が顔に被らないよう前へ
   c.restore();
   // 手前の腕・手（元イラストそのまま。グリップの上に重なる）
   drawAnimeIllust(c,charSkin,0,p,r,'near');
+  // 顔は武器より前に出して常に見えるようにする
+  drawAnimeFace(c,charSkin,p,r);
 }
 function skinRarity(item){
   if(!item)return '';
