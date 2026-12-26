@@ -348,9 +348,7 @@
         <button class="smallBtn lockerTab" data-cat="char">キャラスキン</button>
         <button class="smallBtn lockerTab" data-cat="weapon">武器スキン</button>
         <button class="smallBtn lockerTab" data-cat="trail">弾道スキン</button>
-        <button class="smallBtn lockerTab" data-cat="aura">オーラ</button>
         <button class="smallBtn lockerTab" data-cat="motion">軌跡</button>
-        <button class="smallBtn lockerTab" data-cat="foot">足元</button>
         <button class="smallBtn lockerTab" data-cat="kill">キルモーション</button>
         <button class="smallBtn lockerTab" data-cat="bg">背景</button>
       </div>
@@ -413,7 +411,7 @@
 </div>
 <script>
 "use strict";
-const BUILD_VERSION='v2026.12.26-kill-sound-learned';
+const BUILD_VERSION='v2026.12.26-roblox-ssr-kill';
 const W=960,H=540; // 画面（キャンバス）の大きさ
 const WORLD_W=1240,WORLD_CX=WORLD_W/2; // ステージ（ワールド）の横幅。画面より広く、カメラを引いて全体を見渡す
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -1351,7 +1349,9 @@ const BG_SKINS=[
  {id:'galaxy',label:'銀河深宇宙',price:650},
  {id:'divine',label:'天空神殿',price:null,reward:'大会報酬'},
 ];
-const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA_SKINS,motion:MOTION_SKINS,foot:FOOT_SKINS,kill:KILL_SKINS,bg:BG_SKINS};
+// オーラ・足元は2026-12-26 本人指示でカテゴリ削除。AURA_SKINS/FOOT_SKINS配列は
+// オンライン同期のindex位置（a[3]/a[5]）互換のためだけに残し、表示・装備はしない。
+const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,motion:MOTION_SKINS,kill:KILL_SKINS,bg:BG_SKINS};
 // サイバージャケット＋設定画4体＋新キャラ4体（ルビー/レイ/ソラ/コン）の13コマを埋め込み。
 // 新キャラ4体は足アニメーションをコマごとに描き分け済み（2026-12-26 10:35 本人指示
 // 「足のアニメーション分けて描いて」）。待機はイラストそのまま、走り8コマと
@@ -1360,13 +1360,13 @@ const SKIN_CATS={char:CHAR_SKINS,weapon:WEAPON_SKINS,trail:TRAIL_SKINS,aura:AURA
 // 手元に表示する。判定・性能は不変。
 const ANIME_ORDER=['img_silver','img_magical','img_witch','img_idol','img_hero','img_ruby','img_rei','img_sora','img_kon','img_xmas'];
 const ANIME_FRAME=192,ANIME_COLS=13;
-// 対戦中の表示サイズ（2026-12-25 21:11 本人指示「65px」）。
-// 当たり判定（外枠28x42px・弾判定20x37px）は変えず、見た目だけ65pxにする。
-// 52px→78px→96px→65px。192pxコマ内のキャラ実寸は約102x179pxなので、
-// 65pxで描くと約35x61px。待機コマの靴底はコマ内y=181なので、
-// 判定の下端（中心+21px）に靴底が来るよう y=21-65*181/192=-40.28 とする。
-// （旧y=-46.58は96px時の位置を比例縮小したため靴底が判定下端より約6.3px浮いていた）
-const ANIME_HITBOX_RECT={x:-32.5,y:-40.28,size:65};
+// 対戦中の表示サイズ（2026-12-26 本人指示「キャラサイズと玉のサイズ
+// もうちょっと大きくして」「全体的に」）。65px→74px。
+// 当たり判定（外枠28x42px・弾判定20x37px）は変えず、見た目だけ大きくする。
+// 192pxコマ内のキャラ実寸は約102x179pxなので、74pxで描くと約39x69px。
+// 待機コマの靴底はコマ内y=181なので、判定の下端（中心+21px）に靴底が
+// 来るよう y=21-74*181/192=-48.76 とする。
+const ANIME_HITBOX_RECT={x:-37,y:-48.76,size:74};
 const ANIME_PREVIEW_RECT={x:-53,y:-72,size:110}; // ロッカーでは大きく見せる
 const ANIME_DRAW_SCALE=ANIME_HITBOX_RECT.size/ANIME_PREVIEW_RECT.size;
 const ANIME_ATLAS=new Image();
@@ -1704,6 +1704,7 @@ function sanitizeSkins(){
     if(!settings.ownedSkins[cat].includes(defId))settings.ownedSkins[cat].push(defId);
     if(!settings.ownedSkins[cat].includes(settings.skins[cat]))settings.skins[cat]=defId;
   }
+  settings.skins.aura='none';settings.skins.foot='none'; // 削除済みカテゴリは装備解除
   settings.coins=isFinite(settings.coins)?Math.max(0,Math.floor(settings.coins)):300;
 }
 sanitizeSkins();
@@ -1804,16 +1805,16 @@ window.__oneShotNoAdsResult=function(owned,error,priceLabel){
   syncRewardedButtons();
 };
 function coinsLabel(){ return COINS_INFINITE?'コイン ∞':'コイン '+settings.coins; }
-function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:settings.skins.aura,motion:settings.skins.motion,foot:settings.skins.foot,kill:settings.skins.kill,bg:settings.skins.bg}; }
+function localSkinPayload(){ return {char:settings.skins.char,weapon:settings.skins.weapon,trail:settings.skins.trail,aura:'none',motion:settings.skins.motion,foot:'none',kill:settings.skins.kill,bg:settings.skins.bg}; }
 function applySkinsToFighter(f,skins){
   if(!f)return;
   const sk=skins||{};
   f.skinChar=skinItem('char',sk.char).id;
   f.skinWeapon=skinItem('weapon',sk.weapon).id;
   f.skinTrail=skinItem('trail',sk.trail).id;
-  f.skinAura=skinItem('aura',sk.aura).id;
+  f.skinAura='none'; // オーラ削除済み（相手の申告があっても表示しない）
   f.skinMotion=skinItem('motion',sk.motion).id;
-  f.skinFoot=skinItem('foot',sk.foot).id;
+  f.skinFoot='none'; // 足元削除済み（相手の申告があっても表示しない）
   f.skinKill=skinItem('kill',sk.kill).id;
   f.skinBg=skinItem('bg',sk.bg).id;
   f._grad=null;f._gradKey='';
@@ -2769,6 +2770,25 @@ function sfxKillCore(opt){
   sfxSub(body*0.95,30,0.42,0.26*w,0.012);                          // サブの落下
   if(grit>0)sfxGrain(0.30,0.055*grit,700,2600,0.02,Math.round(8+14*grit)); // 破片テール（小さい）
 }
+
+// Roblox系カートゥーン素材（2026-12-26 本人指示「robloxとかのゲームのほうが
+// 向いてる」「ssrだけ変えて」/ kill-sound-notes.md Roblox編）:
+// SSR以上のキル音だけ、短い一発ネタ＋小さい報酬ジングルに寄せる。
+function sfxBonk(delay,vol,fq){ // ボンク: 木/金属が跳ねるカートゥーン打撃
+  const f=fq||520;
+  sfxTone('sine',f*1.9,f*0.72,0.16,vol,delay||0);
+  sfxTone('triangle',f*3.1,f*1.4,0.07,vol*0.45,delay||0);
+  sfxNoise(0.025,vol*0.5,'bandpass',Math.min(3200,f*4),Math.min(3200,f*2.2),delay||0);
+}
+function sfxBoing(delay,vol,up){ // 跳ねる/落ちるピッチ（笑い・煽りの余地）
+  if(up)sfxTone('sine',320,980,0.18,vol,delay||0);
+  else sfxTone('sine',880,180,0.26,vol,delay||0);
+  sfxTone('triangle',up?640:1320,up?1470:270,0.14,vol*0.35,delay||0);
+}
+function sfxSparkle(delay,vol,n){ // キラキラの粒（報酬の締め）
+  const base=[1568,2093,2637,3136,2093];
+  for(let i=0;i<(n||4);i++)sfxGlass(base[i%base.length],(delay||0)+i*0.045,vol,0.45);
+}
 function sfxSeq(seq,delay,step,fn,vol,dur){ seq.forEach((fq,i)=>{ if(fq)fn(fq,(delay||0)+i*(step||0.1),vol,dur); }); }
 function sfxPiano(fq,delay,vol,dur){ // ピアノ: ハンマーの芯＋弦の倍音、長く減衰
   if(!audioCtx)return; const t0=audioCtx.currentTime+(delay||0),d=dur||0.9;
@@ -3194,7 +3214,7 @@ function playSfx(name,opt){
         // 実測ピーク（音量100%）を約0.78にそろえた係数。音量150%でも上限1.20で約0.94止まり。
         // 2026-12-26 キル芯追加後に実測（コンプレッサー後ピーク）して約0.78へ再正規化
         const KILL_NORM={none:2.94,explosion:1.91,confetti:3.21,heart:3.94,sakura:2.30,lightning:2.30,
-          rainbow:3.99,galaxy:2.01,void:2.08,divine:1.60,xmas:3.73};
+          rainbow:3.99,galaxy:2.01,void:2.08,divine:1.60,xmas:3.27};
         if(killBus){ try{ const kb=killBus,t=audioCtx.currentTime;
           kb.gain.cancelScheduledValues(t);
           kb.gain.setValueAtTime(Math.max(0.0001,kb.gain.value),t);
@@ -3273,69 +3293,40 @@ function playSfx(name,opt){
           sfxSeq([784,988,1175,1568,2093],0.35,0.05,(fq,at,v,d)=>sfxHarp(fq,at,v,d),0.065,0.8);
           sfxSub(196,44,0.4,0.120,0.10); sfxSub(262,48,0.45,0.120,0.78);
           sfxShaker(0.4,0.035,0.3); sfxShaker(0.85,0.035,0.3);
-        }else if(kid==='galaxy'){ // 銀河爆発: 0msで爆発→パッド＋テルミン＋ガラスの星屑
-          sfxKillCore({crack:2600,body:131,weight:1.25,grit:0.8});
-          sfxTheremin(1568,392,0.02,0.038,0.32);
-          sfxDrum(65,0.02,0.150,0.85);
-          sfxNoise(0.55,0.090,'lowpass',2600,90,0.02);
-          [392,494,587,740].forEach(fq=>sfxPad(fq,0.12,0.026,1.1));
-          sfxSeq([587,740,880,1175,880,740],0.20,0.15,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.075,0.95);
-          sfxTheremin(587,1175,0.55,0.036,0.6);
-          sfxGrain(0.80,0.030,1000,3100,0.14,24);
-        }else if(kid==='void'){ // 深淵: 0msで崩壊＋低い合唱＋オルガン＋沈む鐘
-          sfxKillCore({crack:1700,body:110,weight:1.3,grit:0.6});
-          sfxNoise(0.45,0.070,'bandpass',2700,210,0.02);
-          sfxTheremin(980,110,0.02,0.050,0.5);
-          sfxChoir(147,0.06,0.080,1.05); sfxChoir(220,0.06,0.060,1.05);
-          sfxOrgan(55,0.06,0.050,1.25);
-          sfxDrum(55,0.30,0.150,0.9);
-          sfxNoise(0.55,0.085,'lowpass',2400,80,0.30);
-          sfxBell(196,0.34,0.050,1.05); sfxBell(147,0.50,0.040,0.95);
-          sfxSeq([440,415,349,330,262],0.38,0.16,(fq,at,v,d)=>sfxClarinet(fq,at,v,d),0.075,0.6);
-        }else if(kid==='xmas'){ // 聖夜のプレゼント: キル芯＋箱ポップ→グロッケン主旋律
-          sfxKillCore({crack:3100,body:262,weight:0.85,grit:0.4});
-          sfxPop(700,1400,0.01,0.085);
-          const xm=[659,784,1047,988,784,880,988,1047];
-          xm.forEach((fq,i)=>sfxGlass(fq,0.09+i*0.14+(i>2?0.14:0),0.095,0.9));
-          sfxSeq([523,659,784],0.06,0.02,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.055,0.9);
-          sfxSeq([349,440,523],0.62,0.02,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.050,0.85);
-          sfxSeq([392,494,587],0.92,0.02,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.050,0.8);
-          [0.02,0.30,0.58,0.86,1.14].forEach(at=>sfxSleighBell(at,0.055));
-          sfxBassGtr(131,0.06,0.075,0.55); sfxBassGtr(175,0.62,0.070,0.5);
-          sfxBassGtr(196,0.92,0.070,0.5); sfxBassGtr(262,1.20,0.075,0.65);
-          sfxGlass(1568,1.20,0.060,0.8);
-          sfxGrain(0.80,0.020,1400,3200,0.08,16);
-        }else if(kid==='divine'){ // 神罰: キル芯＋大聖堂の鐘＋弦楽＋オルガン＋合唱
-          sfxKillCore({crack:2200,body:123,weight:1.25,grit:0.5});
-          sfxDrum(65,0,0.150,0.65);
-          sfxBell(110,0,0.040,1.20);
-          sfxOrgan(55,0,0.030,1.55);
-          [110,220,262,330].forEach(fq=>sfxStrings(fq,0,0.055,0.42,0.016));
-          [220,330].forEach(fq=>sfxBrass(fq,0.015,0.028,0.42));
-          sfxChoir(440,0.05,0.012,0.55);
-          sfxDrum(82,0.36,0.130,0.55);
-          sfxBell(165,0.36,0.032,1.00);
-          [165,247,330,415].forEach(fq=>sfxStrings(fq,0.36,0.052,0.40,0.016));
-          [247,415].forEach(fq=>sfxBrass(fq,0.375,0.026,0.38));
-          sfxDrum(65,0.72,0.140,0.60);
-          sfxBell(110,0.72,0.036,1.15);
-          [110,220,262,330].forEach(fq=>sfxStrings(fq,0.72,0.054,0.48,0.016));
-          [220,330].forEach(fq=>sfxBrass(fq,0.735,0.027,0.45));
-          sfxChoir(523,0.77,0.012,0.60);
-          [[880,0],[831,0.36],[659,0.72],[587,0.90],[523,1.06],[440,1.22]]
-            .forEach(([fq,at],i)=>sfxStrings(fq,at,i===0||i===5?0.060:0.052,i===5?0.45:0.36,0.045));
-          [659,440].forEach((fq,i)=>sfxHarp(fq,0.04+i*0.06,0.026,0.55));
-          [659,415].forEach((fq,i)=>sfxHarp(fq,0.40+i*0.06,0.024,0.50));
-          [523,330].forEach((fq,i)=>sfxHarp(fq,0.76+i*0.06,0.025,0.55));
-          sfxDrum(65,1.38,0.150,0.70);
-          sfxSub(170,30,0.50,0.120,1.38);sfxNoise(0.05,0.090,'highpass',1900,850,1.38);
-          [110,220,277,330,440].forEach(fq=>sfxStrings(fq,1.38,0.044,0.72,0.06));
-          [220,330].forEach(fq=>sfxBrass(fq,1.38,0.034,0.65));
-          sfxChoir(659,1.42,0.014,0.68);
-          sfxOrgan(55,1.38,0.028,0.78);
-          [440,659,880].forEach((fq,i)=>sfxHarp(fq,1.38+i*0.05,0.028,0.60));
-          sfxBell(440,1.38,0.030,0.80);
-          sfxGrain(0.80,0.020,1200,2900,0.08,14);
+        }else if(kid==='galaxy'){ // 銀河爆発 SSR: 宇宙スウープ＋ガラス4音＋コイン（Roblox編）
+          sfxKillCore({crack:2600,body:131,weight:1.15,grit:0.7});
+          sfxTheremin(392,1568,0.01,0.05,0.30);
+          sfxDrum(65,0.02,0.15,0.6);
+          sfxSeq([587,880,1175,1568],0.10,0.085,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.095,0.7);
+          [392,587].forEach(fq=>sfxPad(fq,0.10,0.03,0.65));
+          sfxCoin(0.48,0.065); sfxSparkle(0.50,0.045,4);
+        }else if(kid==='void'){ // 深淵 SSR: 落ちるブーン＋低い合唱2音＋沈む鐘（Roblox編・短く暗く）
+          sfxKillCore({crack:1700,body:110,weight:1.2,grit:0.5});
+          sfxBoing(0.01,0.11,false);
+          sfxTheremin(740,110,0.01,0.055,0.38);
+          sfxChoir(147,0.05,0.09,0.65); sfxChoir(220,0.05,0.065,0.65);
+          sfxOrgan(55,0.05,0.05,0.75);
+          sfxSeq([440,349,262],0.16,0.10,(fq,at,v,d)=>sfxClarinet(fq,at,v,d),0.085,0.42);
+          sfxBell(196,0.42,0.055,0.7); sfxDrum(55,0.24,0.14,0.6);
+        }else if(kid==='xmas'){ // 聖夜のプレゼント SSR: 箱ポップ＋グロッケン5音＋そりの鈴（Roblox編）
+          sfxKillCore({crack:3100,body:262,weight:0.8,grit:0.35});
+          sfxPop(700,1500,0.01,0.095); sfxBonk(0.02,0.09,660);
+          sfxSeq([784,1047,988,1175,1568],0.07,0.085,(fq,at,v,d)=>sfxGlass(fq,at,v,d),0.11,0.68);
+          sfxSeq([523,659,784],0.05,0.02,(fq,at,v,d)=>sfxPiano(fq,at,v,d),0.06,0.65);
+          [0.02,0.20,0.38,0.54].forEach(at=>sfxSleighBell(at,0.06));
+          sfxSparkle(0.52,0.05,4);
+        }else if(kid==='divine'){ // 神罰 LEGEND: 鐘ボンク＋弦楽/金管3打＋合唱（Roblox編・特別枠で少し長め）
+          sfxKillCore({crack:2200,body:123,weight:1.2,grit:0.45});
+          sfxBonk(0.01,0.13,262);
+          [0,0.22,0.44].forEach((at,i)=>{
+            sfxDrum(i===1?82:65,at,0.15,0.5);
+            sfxBell(i===1?165:110,at,0.045,0.85);
+            [110,220,262,330].forEach(fq=>sfxStrings(fq,at,0.055,0.34,0.014));
+            [220,330].forEach(fq=>sfxBrass(fq,at+0.015,0.032,0.34));
+          });
+          sfxOrgan(55,0,0.032,0.95); sfxChoir(523,0.48,0.035,0.55);
+          sfxSeq([880,1047,1319],0.46,0.07,(fq,at,v,d)=>sfxHarp(fq,at,v,d),0.05,0.55);
+          sfxSparkle(0.66,0.045,3);
         }
         sfxBus=null;
         break;}
@@ -3742,12 +3733,12 @@ function startSpectate(stream,auto){
   if(streamMode){
     p1.name='アクロバット';p1.params=streamGenome('acrobat');
     p2.name='トリックスター';p2.params=streamGenome('trickster');
-    // 見た目も派手に: オーラ・足元・キルは「なし」以外からランダム。
+    // 見た目も派手に: キルは「なし」以外からランダム（オーラ・足元は削除済み）。
     // 軌跡（残像みたいな尾）は配信用では付けない（2026-12-26 本人指示）
     for(const f of [p1,p2]){
       const pick=(list)=>list[1+Math.floor(Math.random()*(list.length-1))].id;
-      f.skinAura=pick(AURA_SKINS);f.skinMotion='none';f.motionHist=[];
-      f.skinFoot=pick(FOOT_SKINS);f.skinKill=pick(KILL_SKINS);
+      f.skinAura='none';f.skinMotion='none';f.motionHist=[];
+      f.skinFoot='none';f.skinKill=pick(KILL_SKINS);
       f.ai.trickCd=0.3+Math.random()*0.6;f.ai.trickQueue=null;f.ai.trickCount=0;
     }
   }else{
@@ -8529,12 +8520,6 @@ function drawFighter(f){
   const cx=f.x+f.w/2, cy=f.y+f.h/2;
   // 軌跡スキン（移動・ダッシュの光の尾。体の後ろに描く）
   updateAndDrawMotionTrail(f);
-  // 足元エフェクト（魔法陣・光の輪。体の後ろ・足元に置く）
-  if(f.skinFoot&&f.skinFoot!=='none'){
-    ctx.save();ctx.translate(cx,f.y+f.h+1);
-    drawFootEffect(ctx,f.skinFoot,timeMs/1000+(f.isCPU?2.7:0));
-    ctx.restore();
-  }
   // dash trail（軌跡なしの時の従来表示）
   if(f.dashT>0&&(!f.skinMotion||f.skinMotion==='none')&&!(mode==='spectate'&&streamMode)){
     ctx.globalAlpha=0.35;ctx.fillStyle=f.color;
@@ -8556,12 +8541,6 @@ function drawFighter(f){
     ctx.beginPath();ctx.moveTo(cx,wy+12);ctx.lineTo(cx-10,wy-4);ctx.lineTo(cx+10,wy-4);ctx.closePath();ctx.fill();
     ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';
     ctx.fillText('!',cx,wy+8);
-    ctx.restore();
-  }
-  // オーラ（体の後ろ。判定・性能は不変）
-  if(f.skinAura&&f.skinAura!=='none'){
-    ctx.save();ctx.translate(cx,cy);
-    drawAura(ctx,f.skinAura,timeMs/1000+(f.isCPU?2.7:0));
     ctx.restore();
   }
   ctx.save();ctx.translate(cx,cy);
@@ -8595,16 +8574,18 @@ function drawFighter(f){
     ctx.save();ctx.translate(hand.x,hand.y);ctx.scale(1/pose.sx,1/pose.sy);ctx.translate(-hand.x,-hand.y);
     const aim=animeAimPose(charSkin);
     drawAnimatedWeapon(ctx,skinItem('weapon',f.skinWeapon),bodyDark,pose,
-      hand.x-(aim?7:4.1),hand.y-(aim?1:0),65/60);
+      hand.x-(aim?7:4.1),hand.y-(aim?1:0),74/60);
     // 握った手（指）を銃のグリップの上に重ねて、持っているように見せる
     ctx.fillStyle='#f2d7c4';ctx.beginPath();
     ctx.ellipse(hand.x+pose.wx,hand.y+pose.wy,aim?2.9:3.0,aim?2.5:2.6,0,0,7);ctx.fill();if(aim){ctx.strokeStyle='rgba(120,72,52,.55)';ctx.lineWidth=.7;for(const fy of[-1.2,0,1.2]){ctx.beginPath();ctx.moveTo(hand.x+pose.wx-2.2,hand.y+pose.wy+fy);ctx.lineTo(hand.x+pose.wx+2.2,hand.y+pose.wy+fy);ctx.stroke();}}
     ctx.restore();
     ctx.restore();
   }else if(charSkin.anime){
+    ctx.translate(0,21);ctx.scale(1.14,1.14);ctx.translate(0,-21); // 全体的に少し大きく（判定不変・足元固定）
     ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
     drawAnimeCharacter(ctx,charSkin,f.anim,lp);
   }else{
+  ctx.translate(0,21);ctx.scale(1.14,1.14);ctx.translate(0,-21); // 全体的に少し大きく（判定不変・足元固定）
   ctx.scale(f.face*(sliding?1.25:(f.crouch?1.08:(2-squash>1.12?1.12:2-squash))),sliding?0.62:(f.crouch?0.72:squash));
   // legs + shoes
   ctx.strokeStyle=charSkin.dark||f.dark;ctx.lineWidth=7;ctx.lineCap='round';
@@ -8932,7 +8913,9 @@ function draw(){
   // 0.18/frame@60Hz ≒ 減衰率11.9/秒）
   camBaseTop+=(wantTop-camBaseTop)*(1-Math.exp(-11.9*Math.max(lastRealDt,0.001)));
   if(Math.abs(wantTop-camBaseTop)<0.6)camBaseTop=wantTop;
-  const viewH=CAMERA_BASE_BOTTOM-camBaseTop;
+  // 全体的に大きく見せるため視点を約10%寄せる（2026-12-26 本人指示）。
+  // 両者が画面内に収まる制限と背景範囲クランプは従来通り効く。
+  const viewH=(CAMERA_BASE_BOTTOM-camBaseTop)/1.10;
   camScale=H/viewH;
   // 視点の寄せ（2026-12-26 12:08 本人指摘「立ち位置に視点を寄せることできる
   // 指と重なる」）: 自キャラの立ち位置へ視点中心を滑らかに寄せ、画面左右下の
@@ -8943,7 +8926,7 @@ function draw(){
   // 観戦・配信用とタイトルでは寄せない。強さは設定「視点の寄せ」0〜150%。
   const followS=(mode==='spectate'||roundState==='title')?0:clamp(settings.camFollow,0,150)/100;
   const me=(mode==='online'&&online.role==='guest')?p2:p1;
-  const baseCY=camBaseTop+viewH/2;
+  const baseCY=camBaseTop+(CAMERA_BASE_BOTTOM-CAMERA_BASE_TOP)/2; // 寄せても中心は従来位置
   let wantCX=WORLD_CX,wantCY=baseCY;
   if(followS>0&&me.alive){
     wantCX=WORLD_CX+clamp((me.x+me.w/2-WORLD_CX)*0.42,-185,185)*followS;
@@ -9033,19 +9016,19 @@ function draw(){
       (BULLET_SPEED_MAX-BULLET_SPEED_START),0,1);
     if(bRatio>0.05&&!(mode==='spectate'&&streamMode)){ // 速い弾ほど黄色い残像が付く（配信用はなし）
       ctx.strokeStyle='rgba(255,226,89,'+(0.25+0.45*bRatio)+')';
-      ctx.lineWidth=8+4*bRatio;ctx.lineCap='round';
+      ctx.lineWidth=10+5*bRatio;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(b.x-b.vx*(0.045+0.025*bRatio),b.y-b.vy*(0.045+0.025*bRatio));
       ctx.lineTo(b.x,b.y);ctx.stroke();
     }
     drawTrailShape(ctx,b.x-b.vx*(0.045+0.02*bRatio),b.y-b.vy*(0.045+0.02*bRatio),
       b.x,b.y,b.owner.skinTrail||'standard',(b.id||0)+timeMs/700,
-      b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color),5+2.5*bRatio);
+      b.countered?'#ffe259':(skinItem('char',b.owner.skinChar).color||b.owner.color),6.5+3*bRatio);
     if(mode==='spectate'&&streamMode){
-      ctx.fillStyle=b.owner.color;ctx.beginPath();ctx.arc(b.x,b.y,8.5+2*bRatio,0,7);ctx.fill();
+      ctx.fillStyle=b.owner.color;ctx.beginPath();ctx.arc(b.x,b.y,10+2.4*bRatio,0,7);ctx.fill();
       ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,5.2+1.4*bRatio,0,7);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,6.2+1.6*bRatio,0,7);ctx.fill();
     }else{
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,4.2+1.3*bRatio,0,7);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,5.6+1.6*bRatio,0,7);ctx.fill();
     }
   }
   for(const pt of particles){
@@ -9662,10 +9645,6 @@ let lockerOpen=false,lockerTab='char',lockerPreview=null;
 function drawPreviewChar(c,x,y,scale,combo){
   const cs=skinItem('char',combo.char),ws=skinItem('weapon',combo.weapon);
   c.save();c.translate(x,y);c.scale(scale,scale);
-  if(combo.foot&&combo.foot!=='none'){
-    c.save();c.translate(0,23);drawFootEffect(c,combo.foot,performance.now()/1000);c.restore();
-  }
-  drawAura(c,combo.aura||'none',performance.now()/1000);
   const previewPose=idleAnimePose(performance.now()/1000);
   if(cs.img){
     c.save();applyAnimePose(c,previewPose);
@@ -9883,10 +9862,6 @@ function drawSkinCard(cv2,cat,item){
     const cardBig=item.id==='miko_bell';
     c.save();c.translate(cardBig?60:78,cv2.height/2);c.scale(cardBig?2.55:1.7,cardBig?2.55:1.7);
     drawWeaponShape(c,item,'#2b3550');c.restore();
-  }else if(cat==='aura'){
-    drawPreviewChar(c,cv2.width/2-8,cv2.height/2+6,1.05,combo);
-  }else if(cat==='foot'){
-    drawPreviewChar(c,cv2.width/2-8,cv2.height/2-2,1.05,combo);
   }else if(cat==='kill'){
     // 的キャラ＋キル演出の決定的な一瞬（進行度0.42）
     const kx=cv2.width/2,ky=cv2.height/2+2;
